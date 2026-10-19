@@ -20,16 +20,22 @@ export async function allowEmail(email: string, role: 'admin' | 'member' = 'memb
   if (!res.ok) throw new Error(`allowEmail failed: ${res.status} ${await res.text()}`)
 }
 
-/** Opens the newest verification link the emulator "sent" to this address. */
+/** Opens the newest verification link the emulator "sent" to this address (waits up to 5 s for it). */
 export async function verifyEmail(email: string) {
-  const res = await fetch(`${AUTH_ADMIN}/oobCodes`)
-  const { oobCodes } = (await res.json()) as {
-    oobCodes: { email: string; requestType: string; oobLink: string }[]
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const res = await fetch(`${AUTH_ADMIN}/oobCodes`)
+    const { oobCodes } = (await res.json()) as {
+      oobCodes: { email: string; requestType: string; oobLink: string }[]
+    }
+    const mail = oobCodes.filter((c) => c.email === email && c.requestType === 'VERIFY_EMAIL').pop()
+    if (mail) {
+      const done = await fetch(mail.oobLink)
+      if (!done.ok) throw new Error(`Verification link failed: ${done.status}`)
+      return
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200))
   }
-  const mail = oobCodes.filter((c) => c.email === email && c.requestType === 'VERIFY_EMAIL').pop()
-  if (!mail) throw new Error(`No verification email for ${email}`)
-  const done = await fetch(mail.oobLink)
-  if (!done.ok) throw new Error(`Verification link failed: ${done.status}`)
+  throw new Error(`No verification email for ${email}`)
 }
 
 export const uniqueEmail = (tag: string) =>

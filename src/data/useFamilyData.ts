@@ -1,23 +1,25 @@
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { FAMILY_ID, services } from '../firebase'
-import { entryConverter, storeConverter } from './converters'
+import { entryConverter, itemConverter, storeConverter } from './converters'
 import type { WithId } from './group'
-import type { Entry, Store } from './types'
+import type { Entry, Item, Store } from './types'
 
 export interface FamilyData {
   stores: WithId<Store>[]
   entries: WithId<Entry>[]
-  /** True once both listeners have delivered a first snapshot (from cache or server). */
+  items: WithId<Item>[]
+  /** True once all three listeners have delivered a first snapshot (from cache or server). */
   loaded: boolean
   error: boolean
 }
 
-/** Two of the three listeners (the items listener arrives in M4). Detached on unmount. */
+/** The three listeners (stores, entries, items), detached on unmount. */
 export function useFamilyData(): FamilyData {
   const [stores, setStores] = useState<WithId<Store>[]>([])
   const [entries, setEntries] = useState<WithId<Entry>[]>([])
-  const [ready, setReady] = useState({ stores: false, entries: false })
+  const [items, setItems] = useState<WithId<Item>[]>([])
+  const [ready, setReady] = useState({ stores: false, entries: false, items: false })
   const [error, setError] = useState(false)
 
   useEffect(() => {
@@ -43,11 +45,26 @@ export function useFamilyData(): FamilyData {
       },
       fail,
     )
+    const offItems = onSnapshot(
+      collection(db, `${base}/items`).withConverter(itemConverter),
+      (snap) => {
+        setItems(snap.docs.map((d) => ({ ...d.data(), id: d.id })))
+        setReady((r) => ({ ...r, items: true }))
+      },
+      fail,
+    )
     return () => {
       offStores()
       offEntries()
+      offItems()
     }
   }, [])
 
-  return { stores, entries, loaded: ready.stores && ready.entries, error }
+  return {
+    stores,
+    entries,
+    items,
+    loaded: ready.stores && ready.entries && ready.items,
+    error,
+  }
 }

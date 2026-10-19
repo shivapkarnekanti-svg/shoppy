@@ -1,0 +1,262 @@
+import { describe, expect, it } from 'vitest'
+import seed from '../../seed/seed.json'
+import { learn, match, mergeFields, normalize, route, type RoutableItem } from './index'
+
+/** The starter data from seed/seed.json, with the store key standing in for the store id. */
+function seedItems(): RoutableItem[] {
+  return seed.items.map((i) => ({
+    id: i.canonicalName,
+    canonicalName: i.canonicalName,
+    aliases: [...i.aliases],
+    storeIds: i.store ? [i.store] : [],
+    primaryStoreId: i.store,
+    timesChosen: {},
+  }))
+}
+
+type Outcome =
+  | { kind: 'store'; storeId: string; quantity: string }
+  | { kind: 'ask'; quantity: string }
+  | { kind: 'suggest'; item: string }
+
+/** Runs the whole pipeline the way the add box does. */
+function file(typed: string, items: RoutableItem[] = seedItems()): Outcome {
+  const { name, quantity } = normalize(typed)
+  const found = match(name, items)
+  if (found.kind === 'suggestion') return { kind: 'suggest', item: found.item.canonicalName }
+  if (found.kind === 'none') return { kind: 'ask', quantity }
+  const routed = route(found.item)
+  return routed.kind === 'store'
+    ? { kind: 'store', storeId: routed.storeId, quantity }
+    : { kind: 'ask', quantity }
+}
+
+describe('brief section 7 table', () => {
+  it.each(['Milk', 'whole milk', '2% milk', 'eggs'])('%s goes to Costco', (typed) => {
+    expect(file(typed)).toMatchObject({ kind: 'store', storeId: 'costco' })
+  })
+
+  it('"a dozen eggs" goes to Costco with quantity "a dozen"', () => {
+    expect(file('a dozen eggs')).toEqual({ kind: 'store', storeId: 'costco', quantity: 'a dozen' })
+  })
+
+  it.each(['bread', 'cheese'])('%s goes to Trader Joe’s', (typed) => {
+    expect(file(typed)).toMatchObject({ kind: 'store', storeId: 'trader-joes' })
+  })
+
+  it.each(['ladysfinger', "lady's finger", 'bhindi', 'Okra'])(
+    '%s goes to the Indian store',
+    (t) => {
+      expect(file(t)).toMatchObject({ kind: 'store', storeId: 'indian-store' })
+    },
+  )
+
+  it('"bhendi" suggests okra when it is not a known alias', () => {
+    const items = seedItems()
+    const okra = items.find((i) => i.id === 'okra')!
+    okra.aliases = okra.aliases.filter((a) => a !== 'bhendi')
+    expect(file('bhendi', items)).toEqual({ kind: 'suggest', item: 'okra' })
+  })
+
+  it('"bhendi" is an exact match while the seed lists it as an alias', () => {
+    expect(file('bhendi')).toMatchObject({ kind: 'store', storeId: 'indian-store' })
+  })
+
+  it('"dahi" asks for a store', () => {
+    expect(file('dahi')).toEqual({ kind: 'ask', quantity: '' })
+  })
+
+  it('a brand-new word asks for a store', () => {
+    expect(file('quinoa')).toEqual({ kind: 'ask', quantity: '' })
+  })
+
+  it('the same new word routes automatically once a store was chosen', () => {
+    const items = seedItems()
+    expect(file('kale', items).kind).toBe('ask')
+    items.push({ id: 'new', ...learn(null, 'kale', 'costco') })
+    expect(file('kale', items)).toMatchObject({ kind: 'store', storeId: 'costco' })
+    expect(file('2 kales', items)).toMatchObject({
+      kind: 'store',
+      storeId: 'costco',
+      quantity: '2',
+    })
+  })
+})
+
+describe('normalize', () => {
+  it('lowercases, trims and collapses spaces', () => {
+    expect(normalize('  Whole   MILK ')).toEqual({ name: 'whole milk', quantity: '' })
+  })
+
+  it.each([
+    ['2 x milk', '2', 'milk'],
+    ['2x milk', '2', 'milk'],
+    ['3 apples', '3', 'apple'],
+    ['1 gallon milk', '1 gallon', 'milk'],
+    ['2 lbs onions', '2 lbs', 'onion'],
+    ['a dozen eggs', 'a dozen', 'egg'],
+    ['dozen eggs', 'dozen', 'egg'],
+  ])('pulls the quantity out of "%s"', (typed, quantity, name) => {
+    expect(normalize(typed)).toEqual({ name, quantity })
+  })
+
+  it('does not take "2%" for a quantity', () => {
+    expect(normalize('2% milk')).toEqual({ name: '2% milk', quantity: '' })
+  })
+
+  it('keeps the text when it is only a number', () => {
+    expect(normalize('7')).toEqual({ name: '7', quantity: '' })
+  })
+
+  it.each([
+    ['eggs', 'egg'],
+    ['tomatoes', 'tomato'],
+    ['cherries', 'cherry'],
+    ['peaches', 'peach'],
+    ['boxes', 'box'],
+    ['cheeses', 'cheese'],
+    ['glasses', 'glass'],
+  ])('makes "%s" singular', (plural, singular) => {
+    expect(normalize(plural).name).toBe(singular)
+  })
+
+  it.each(['hummus', 'swiss cheese', 'asparagus', 'couscous', 'molasses', 'bass'])(
+    'leaves "%s" alone',
+    (word) => {
+      expect(normalize(word).name).toBe(word)
+    },
+  )
+})
+
+describe('match', () => {
+  it('strips descriptor words and retries', () => {
+    const items = seedItems()
+    for (const typed of ['organic eggs', 'large eggs', 'skim milk', '1% milk', 'fresh bread']) {
+      expect(match(normalize(typed).name, items).kind).toBe('exact')
+    }
+  })
+
+  it('suggests, never silently merges, on a typo', () => {
+    const found = match(normalize('okara').name, seedItems())
+    expect(found).toMatchObject({ kind: 'suggestion', item: { canonicalName: 'okra' } })
+  })
+
+  it('allows only one edit on short words', () => {
+    expect(match('mllk', seedItems()).kind).toBe('suggestion')
+    expect(match('mxxk', seedItems()).kind).toBe('none')
+  })
+
+  it('finds nothing for an unrelated word', () => {
+    expect(match('quinoa', seedItems()).kind).toBe('none')
+  })
+})
+
+describe('route', () => {
+  const base: RoutableItem = {
+    id: 'i',
+    canonicalName: 'rice',
+    aliases: [],
+    storeIds: [],
+    primaryStoreId: null,
+    timesChosen: {},
+  }
+
+  it('asks when the item has no store', () => {
+    expect(route(base)).toEqual({ kind: 'ask' })
+  })
+
+  it('files at the only store', () => {
+    expect(route({ ...base, storeIds: ['a'], primaryStoreId: 'a' })).toEqual({
+      kind: 'store',
+      storeId: 'a',
+      others: [],
+    })
+  })
+
+  it('uses the primary store and offers the others as chips', () => {
+    expect(route({ ...base, storeIds: ['a', 'b', 'c'], primaryStoreId: 'b' })).toEqual({
+      kind: 'store',
+      storeId: 'b',
+      others: ['a', 'c'],
+    })
+  })
+
+  it('falls back to the most chosen store when there is no primary', () => {
+    const item = { ...base, storeIds: ['a', 'b'], timesChosen: { a: 1, b: 4 } }
+    expect(route(item)).toMatchObject({ storeId: 'b', others: ['a'] })
+  })
+
+  it('ignores stores that are archived or gone', () => {
+    const item = { ...base, storeIds: ['a', 'b'], primaryStoreId: 'a' }
+    expect(route(item, new Set(['b']))).toMatchObject({ storeId: 'b', others: [] })
+    expect(route(item, new Set())).toEqual({ kind: 'ask' })
+  })
+})
+
+describe('learn', () => {
+  it('creates an item remembered at the chosen store', () => {
+    expect(learn(null, 'Kale', 'costco')).toEqual({
+      canonicalName: 'kale',
+      aliases: [],
+      storeIds: ['costco'],
+      primaryStoreId: 'costco',
+      timesChosen: { costco: 1 },
+    })
+  })
+
+  it('adds a second store without taking over as primary, unless asked', () => {
+    const item = { ...seedItems()[0]!, timesChosen: { costco: 2 } }
+    const added = learn(item, 'milk', 'trader-joes')
+    expect(added.storeIds).toEqual(['costco', 'trader-joes'])
+    expect(added.primaryStoreId).toBe('costco')
+    expect(added.timesChosen).toEqual({ costco: 2, 'trader-joes': 1 })
+    expect(learn(item, 'milk', 'trader-joes', { primary: true }).primaryStoreId).toBe('trader-joes')
+  })
+
+  it('remembers the typed text as an alias when it differs, up to 20', () => {
+    const item = seedItems().find((i) => i.id === 'okra')!
+    expect(learn(item, 'okara', 'indian-store', { alias: true }).aliases).toContain('okara')
+    const full = { ...item, aliases: Array.from({ length: 20 }, (_, n) => `a${n}`) }
+    expect(learn(full, 'okara', 'indian-store', { alias: true }).aliases).toHaveLength(20)
+  })
+})
+
+describe('mergeFields', () => {
+  const item = (
+    canonicalName: string,
+    aliases: string[],
+    storeIds: string[],
+    p: string | null,
+  ) => ({
+    canonicalName,
+    aliases,
+    storeIds,
+    primaryStoreId: p,
+    timesChosen: Object.fromEntries(storeIds.map((id) => [id, 1])),
+  })
+
+  it('turns the source into aliases of the target and joins the stores', () => {
+    const merged = mergeFields(
+      item('yogurt', ['dahi'], [], null),
+      item('curd', ['thayir'], ['indian-store'], 'indian-store'),
+    )
+    expect(merged.aliases).toEqual(['dahi', 'curd', 'thayir'])
+    expect(merged.storeIds).toEqual(['indian-store'])
+    expect(merged.primaryStoreId).toBe('indian-store')
+    expect(merged.timesChosen).toEqual({ 'indian-store': 1 })
+  })
+
+  it('keeps the target primary, drops duplicates, and caps aliases at 20', () => {
+    const target = item(
+      'milk',
+      Array.from({ length: 19 }, (_, n) => `m${n}`),
+      ['costco'],
+      'costco',
+    )
+    const merged = mergeFields(target, item('Milks', ['milk', 'x', 'y'], ['costco', 'tj'], 'tj'))
+    expect(merged.aliases).toHaveLength(20)
+    expect(merged.aliases).not.toContain('milk')
+    expect(merged.primaryStoreId).toBe('costco')
+    expect(merged.timesChosen).toEqual({ costco: 2, tj: 1 })
+  })
+})

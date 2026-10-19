@@ -2,17 +2,17 @@
 
 ## Current milestone and step
 
-**M3 done and approved by the user. Next: M4, routing (src/routing, test first) and the Items & stores screen, plus the third (items) listener.** Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34. Not yet done: `firebase login` (only needed by M6).
+**M4 done and approved by the user.** Next: M5 (realtime, offline, duplicate merge, shopping mode, PWA install, speed). Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34. Not yet done: `firebase login` (only needed by M6).
 
 ## Last `npm run verify` result
 
-Passed (M3): lint, typecheck, 14 unit tests, 42 rules tests, 6 Playwright tests on the Auth+Firestore emulators (non-allowlisted user sees nothing; allowlisted user adds 5, checks 2, deletes and undoes 1, edits; still signed in after a simulated browser restart; axe clean in light and dark on login and list), build, JS 256.7 KB gz (budget 300), `npm audit` 0 vulnerabilities.
+Passed (M4): lint, typecheck, 67 unit tests (53 routing), 42 rules tests, 8 Playwright tests (2 viewports) on the emulators, build, JS 261.8 KB gz (budget 300; Items screen is a separate 1.5 KB chunk), `npm audit` 0 vulnerabilities. Screenshots: screenshots/pixel-*-store-chips-{light,dark}.png, items-{light,dark}.png.
 
 ## Next 3 steps
 
-1. Routing pure functions in `src/routing/` (normalize, match, route), test first, using the brief section 7 table.
-2. Wire routing into the add box (store-picker chips, per-entry override) and add the items listener.
-3. "Items & stores" screen (lazy-loaded), screenshot of the chips.
+1. Start M5.
+2. M5: realtime sync check across two contexts, offline test, duplicate merge, shopping mode, PWA install.
+3. M5: the `or()` 30-day entries query, read counter, Lighthouse, axe on all screens.
 
 ## Decisions made
 
@@ -23,6 +23,10 @@ Passed (M3): lint, typecheck, 14 unit tests, 42 rules tests, 6 Playwright tests 
 - Adding items via Claude: option 1 only (Claude drives the signed-in app in a browser; the user signs in, Claude never enters passwords). A script or admin import is not planned.
 
 ## Known issues
+
+- Seed lists "bhendi" as an okra alias, but brief 7 says "bhendi" should only suggest okra. Tests cover both (exact with the seed, suggestion without the alias). Remove it from seed/seed.json if suggestion is wanted.
+- Routing: quantity is stored apart from displayText ("a dozen eggs" shows "eggs × a dozen"). Entries added before M4 have itemId null; the badge override matches them by name.
+- Add box is disabled while an "ask" or "did you mean" prompt is open (Cancel restores the text).
 
 - JS is now 256.7 KB gz of the 300 budget (Firebase Auth + Firestore). Little headroom: M4/M5 must lazy-load Settings and avoid new deps.
 - Family id comes from `VITE_FAMILY_ID` (default `family`). The allowlist is unreadable to new users, so the app tries role `member` then `admin` when creating the member doc and lets the rules decide.
@@ -42,4 +46,4 @@ Passed (M3): lint, typecheck, 14 unit tests, 42 rules tests, 6 Playwright tests 
 
 ## Last commit and tag
 
-feat: m3 auth flows, verify gate, shopping list, tag m3-done
+feat: m4 routing and items screen, tag m4-done
