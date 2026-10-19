@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "ask": [
+      "PowerShell(firebase deploy *)",
+      "PowerShell(firebase projects *)",
+      "PowerShell(firebase projects:*)",
+      "PowerShell(firebase firestore:delete *)",
+      "PowerShell(gcloud *)",
+      "PowerShell(git push *)",
+      "PowerShell(npm publish *)",
+      "Bash(firebase deploy *)",
+      "Bash(firebase projects *)",
+      "Bash(firebase projects:*)",
+      "Bash(firebase firestore:delete *)",
+      "Bash(gcloud *)",
+      "Bash(git push *)",
+      "Bash(npm publish *)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(rm -r *)",
+      "PowerShell(Remove-Item * -Recurse *)",
+      "PowerShell(Remove-Item -Recurse *)",
+      "Read(**/*service-account*.json)",
+      "Read(**/*serviceAccount*.json)",
+      "Read(**/*-firebase-adminsdk-*.json)",
+      "Read(**/*credentials*.json)",
+      "Read(**/application_default_credentials.json)"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+# Dependencies and build output
+node_modules/
+dist/
+dev-dist/
+coverage/
+stats.html
+playwright-report/
+test-results/
+
+# Local env (the Firebase web config is public, but keep local overrides out)
+.env.local
+.env.*.local
+
+# Secrets: never commit these
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+*credentials*.json
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*.log
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
