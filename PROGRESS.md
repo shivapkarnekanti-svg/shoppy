@@ -20,6 +20,8 @@ Passed (M3): lint, typecheck, 14 unit tests, 42 rules tests, 6 Playwright tests 
 - App Check token lifetime: set to 1 day in the console at M6.
 - Rules confirmed: an admin cannot delete their own member doc or change their own role. Entries are never hard-deleted (soft delete only), so "Done shopping" soft-deletes.
 
+- Adding items via Claude: option 1 only (Claude drives the signed-in app in a browser; the user signs in, Claude never enters passwords). A script or admin import is not planned.
+
 ## Known issues
 
 - JS is now 256.7 KB gz of the 300 budget (Firebase Auth + Firestore). Little headroom: M4/M5 must lazy-load Settings and avoid new deps.
