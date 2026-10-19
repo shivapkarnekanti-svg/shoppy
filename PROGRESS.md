@@ -2,28 +2,23 @@
 
 ## Current milestone and step
 
-**M6 is mostly live; waiting on your phone tests and a few console steps.** Live at https://shoppy-winr.web.app (project `shoppy-winr`, Spark, Firestore Standard us-west1, rules + 2 indexes + site deployed, App Check in monitor, Analytics off). Lighthouse live: 100 / 100 / 100. Admin account (shiva.p.karnekanti@gmail.com) created and signed in. API key referrers done. Offline banner bug fixed live (listeners now use includeMetadataChanges; the emulator cannot reproduce it). Not done yet: non-family account test, real iPhone + Android checklist, README/SECURITY-REVIEW final pass, `m6-done` tag after approval. M7 about 2026-10-26.
+**M6 is live and nearly finished. Now: the real-phone checklist (PHONE-TEST-CHECKLIST.md).** The site is at https://shoppy-winr.web.app (Firebase project shoppy-winr, Spark plan). Everything Claude can check is done and recorded in SECURITY-REVIEW.md. Left for M6: the user runs the phone checklist (iPhone + Android, including restart and the next-day "no login screen" check), the non-family account test, a live export click, then approves; only then tag m6-done. M7 (review App Check metrics, then enforce) is about 2026-10-26.
+
+Session note: this session reports model claude-sonnet-5-5 although the user asked for Opus for M6 part 2; the switch never took effect. Three commits carry a wrong "Claude Opus 5.5" trailer. Harmless, not rewritten.
 
 ## Last `npm run verify` result
 
-Passed (M6 part 1): lint, typecheck, 100 unit tests, rules tests, 30 Playwright tests (2 viewports) on the emulators, build, JS 276.5 KB gz in total (budget 300), `npm audit` 0 vulnerabilities.
+Passed on the last code change (commit 9739c4a): lint, typecheck, 102 unit tests, 42 rules tests, 32 Playwright tests (2 viewports) on the emulators, build, JS 276.8 KB gz in total (budget 300), npm audit 0 vulnerabilities. Docs-only commits since then.
 
-M5 evidence:
+Live checks (2026-10-19, https://shoppy-winr.web.app): Lighthouse mobile Performance 100, Accessibility 100, Best Practices 100, LCP 1.4 s, TBT 0 ms, CLS 0 (before the App Check fix: 83 / 100 / 77). Headers all present (curl -I). Signed in, list loads, offline banner clears, "new version" notice works. First open of a day with no cached App Check token: token exchange at about 2.3 s, Firestore connected at about 2.7 s.
 
-- Sync between two contexts: add 160 ms, check 148 ms, edit 160 ms, delete 148 ms (limit 2000).
-- Offline test (brief 9) passes: add, check, edit offline, close the tab, reopen offline (list back in about 0.4-0.7 s), go online, the other phone agrees.
-- Duplicate merge: two people add milk, one offline, after sync one entry "× 2 + 1" on both phones.
-- One check re-renders only that row (milk +2 renders, the 4 other rows +0).
-- Counters (emulator, 5 adds + 1 check + 1 edit): 15 reads, 16 writes. Warm reopen: 0-1 reads.
-- Lighthouse mobile, local build, login screen: Performance 99, Accessibility 100, Best Practices 100 (96 only because the debug App Check call fails on localhost), LCP 1.8 s, TBT 0-10 ms, CLS 0. Run again on the live site in M6.
-- axe clean (both themes): login, list, items, shopping mode, offline banner, Android install notice, iPhone install hint.
-- Screenshots: screenshots/pixel-*-{shop,offline,install-android,install-ios}-{light,dark}.png, pixel-390-merged-duplicate.png.
+Older evidence (M5, emulator): sync between two contexts 132-160 ms; offline reopen 0.4-0.7 s; one check re-renders one row; typical session 15 reads and 16 writes; warm reopen 0-1 reads. Screenshots are in screenshots/ (gitignored).
 
 ## Next 3 steps (M6 part 2, use Opus)
 
-1. Write `SECURITY-REVIEW.md`: go through SPEC section 4 item by item, mark done / partly done / not done with evidence (test name, file, header check). Do this BEFORE any deploy (14.10).
-2. Ask before each irreversible step: check `shoppy-winr` is free, create the project (Analytics OFF, Spark), Firestore location (propose us-west1), deploy rules + indexes first, then the site. Then App Check monitor mode (token lifetime 1 day), API key referrers, Auth quota, verify headers on the live site, bootstrap the admin (README step 9).
-3. Check the composite index on the real project (emulator does not enforce indexes), Lighthouse on the live URL, write the iPhone/Android test checklist for the user. Then M7 about a week later.
+1. User runs PHONE-TEST-CHECKLIST.md on a real iPhone and Android phone and reports. Includes: install to home screen, log in, close app, restart phone, open the next day with no login screen. Also the non-family account test and one live export click (admin, Settings, Backup).
+2. If all passes and the user approves: update SECURITY-REVIEW.md and this file, commit, tag m6-done. Do not git push (asks first; no remote yet).
+3. M7 about 2026-10-26: App Check console, Apps / APIs tabs, look at verified vs unverified requests for Firestore and Authentication, then Enforce Firestore (and Authentication if offered). The runbook for undoing it is in the README. Also add John (README runbook "Add a family member") if not done.
 
 ## Decisions made
 
@@ -35,6 +30,8 @@ M5 evidence:
 
 ## Known issues
 
+- Offline banner: relies on includeMetadataChanges; if it ever shows while online again, look at src/data/useFamilyData.ts and src/list/ConnectionBanner.tsx (4 s grace).
+- reCAPTCHA Enterprise free tier is 10,000 assessments a month; at a 1-day token the family uses a few hundred. Check before enforcing in M7.
 - Two Shoppy tabs in one browser share one server connection (multi-tab cache), so network timings measured in a second tab look empty. Test timing with a single tab.
 - The emulator does not enforce indexes and answers too fast to show cache-then-server ordering: always check the live site after a deploy.
 
@@ -60,7 +57,38 @@ M5 evidence:
 
 ## Last commit and tag
 
-feat: m6 part 1 settings, export/import, README runbooks, clean-up (tag m5-done is the last milestone tag; m6-done comes after the deploy)
+Docs commits after bad57b3 (phone test checklist). Last milestone tag: m5-done. m6-done is not tagged yet. Nothing has been pushed (no remote).
+
+## M6 part 2 notes (live deploy)
+
+Cloud state, created with the user's OK each time:
+
+- Firebase project shoppy-winr (display name "shoppy", number 987483700688), created by the user in the console (the CLI failed: Google Cloud terms not yet accepted). Analytics OFF (the web app config has no measurementId), Spark plan ("No-cost" shown in the console). No billing, no free-trial click, no Storage, no Functions.
+- Firestore (default): Standard edition, native mode, us-west1. Rules and indexes deployed with firebase deploy --only firestore:rules,firestore:indexes. Two composite indexes on entries: (deletedAt, checkedAt) and (deletedAt, checked, checkedAt). The second was missing at first: the live app said "query requires an index" and the emulator cannot catch that.
+- Web app "Shoppy" registered (app id 1:987483700688:web:f83cc663a3e167f0924dd5). Public config is in .env.local (gitignored, checked), template in .env.example.
+- Authentication: Email/Password is the only provider; email enumeration protection on; sign-up enabled (the allowlist and rules gate the data). Sign-up first failed with CONFIGURATION_NOT_FOUND until Authentication was set up in the console.
+- Bootstrap done by the user in the console: families/family and allowedEmails/shiva.p.karnekanti@gmail.com (admin). Admin account created and verified. Test items were added, and the starter stores exist.
+- App Check: reCAPTCHA Enterprise key 6LfAPvctAAAAAN90Zzwd26sPEler6-Z1AGtHwJ_j (public; website type, domains shoppy-winr.web.app and shoppy-winr.firebaseapp.com, no checkbox, no AMP, no WAF). Registered for the web app ("Fraud Defense" in the console). Token lifetime 1 day (read in the console). Monitor mode: Firestore "Unenforced", Authentication "Monitoring" (100% verified, 0% unverified at the time).
+- Google Cloud: Browser key restricted to Websites https://shoppy-winr.web.app/* and https://shoppy-winr.firebaseapp.com/* (no localhost on purpose); the API restriction is Firebase's default 25 APIs. Checked with curl: other referers and no referer get 403, ours pass. Identity Toolkit quotas lowered to 600 per minute and 120 per minute per user (user chose "looser"; defaults were 180,000 and 30,000). There is an auto-created firebase-adminsdk service account; no keys were created.
+- Hosting deployed three times (initial, App Check load fix, Offline-banner fix). Headers verified live on /, sw.js, hashed assets, manifest. Hosting adds its own HSTS with preload.
+
+Code changes made during part 2:
+
+- startAppCheck() (src/firebase.ts, src/appCheck.ts): the reCAPTCHA script loads on the first touch, or at once when Firebase Auth has a saved session (hasSavedSession). Reason: loading it on every page view cost 1.8 s CPU and a third-party cookie (Lighthouse live 83 and 77).
+- firebase.json: added "/" to the no-cache rules (it was cached for an hour).
+- useFamilyData.ts: listeners use includeMetadataChanges: true, skipping the state copy when no document changed. Reason: on the live site the "Offline" banner stayed on although online. The emulator test (e2e/m6.spec.ts "reopening online with a saved list...") passes without the fix, so it does not prove it; the live site did.
+- package.json scripts and playwright.config.ts pin the emulators and the e2e build to demo-shoppy with demo values, because .firebaserc now points at shoppy-winr and .env.local holds real values. Tests can never touch real data.
+- .firebaserc default project is now shoppy-winr.
+
+Windows and tooling notes:
+
+- The Firebase CLI was not installed on the user's real machine (Claude's shell saw a different file view). Installed globally in the user's terminal: npm.cmd install -g firebase-tools@15.34.0 (MIT). PowerShell blocks .ps1 scripts, so use firebase.cmd and npm.cmd, for example: & "C:\Users\shiva\AppData\Roaming\npm\firebase.cmd" deploy --only hosting --project shoppy-winr. Login is stored by the CLI on the laptop; CLI usage reporting was declined.
+- The user prefers Claude in Chrome (mcp__claude-in-chrome__*) over the built-in browser pane for browser work. Claude never types passwords; the user typed them in the Chrome tab. Changing security settings (API key restrictions, quotas) is done by the user; Claude reads the page and guides.
+- Two tabs of Shoppy in one browser share one Firestore connection (multi-tab cache), so network timing in the second tab looks empty. Test timing with one tab.
+
+Reviews and docs written: SECURITY-REVIEW.md (all of SPEC section 4; only "Partly done" items left: addedByName not bound to the writer, export/import admin-only is UI-only), README.md (setup steps, runbooks, troubleshooting), PHONE-TEST-CHECKLIST.md.
+
+Not built (never assigned a milestone, still in the spec): the "All | store" filter row and "Recently bought" chips on the main list; swipe or long-press delete; emoji editing for stores. Worth deciding before calling the app finished.
 
 ## M6 part 1 notes
 
@@ -85,5 +113,5 @@ feat: m6 part 1 settings, export/import, README runbooks, clean-up (tag m5-done 
 - Shopping mode: the "Shop" button in each store header on the list. Back button works (history entries). Only that store's items; "Any store" items are not in it.
 - Not in M5 (nobody assigned them): the All | store filter row and "Recently bought" chips on the main list, swipe or long-press delete, the Settings screen (M6, with export/import and the allowlist).
 - `npm run icons` regenerates the PNG icons from `public/icon.svg`.
-- The "new version" notice (UpdateNotice) is built but has no automated test; try it by deploying twice in M6.
+- The "new version" notice (UpdateNotice) has no automated test; it was tried live in M6 (old build showed the notice, tapping Refresh loaded the new build).
 - Lighthouse was run with `npx lighthouse@13.5.0` (Apache-2.0), not installed in the project.
