@@ -35,3 +35,20 @@ function attach(app: FirebaseApp, siteKey: string): boolean {
   })
   return true
 }
+
+/**
+ * True when Firebase Auth has a signed-in user saved in this browser (Auth's own storage key
+ * prefix). Such a visitor is about to talk to the backend, so App Check must start at once.
+ */
+export function hasSavedSession(storage: Pick<Storage, 'length' | 'key'> | undefined): boolean {
+  try {
+    if (!storage) return false
+    for (let i = 0; i < storage.length; i++) {
+      if (storage.key(i)?.startsWith('firebase:authUser:')) return true
+    }
+  } catch (e) {
+    // Storage can be blocked (private mode); then the first interaction starts App Check instead.
+    console.debug('Could not look for a saved session', e)
+  }
+  return false
+}

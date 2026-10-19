@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
-import { services } from './firebase'
+import { services, startAppCheck } from './firebase'
 import type { Role } from './data/types'
 
 export type Session =
@@ -20,6 +20,7 @@ export function useSession(): { session: Session; recheck: () => Promise<void> }
     const mine = ++run.current
     // Signed out or unverified: nothing to read, so Firestore is not even downloaded.
     if (!user) return setSession({ status: 'signedOut' })
+    startAppCheck()
     if (!user.emailVerified) {
       return setSession({ status: 'unverified', email: (user.email ?? '').toLowerCase() })
     }

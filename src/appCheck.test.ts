@@ -1,7 +1,7 @@
 import type { FirebaseApp } from 'firebase/app'
 import { initializeAppCheck } from 'firebase/app-check'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { setUpAppCheck } from './appCheck'
+import { hasSavedSession, setUpAppCheck } from './appCheck'
 
 vi.mock('firebase/app-check', () => ({
   initializeAppCheck: vi.fn(),
@@ -36,5 +36,26 @@ describe('setUpAppCheck', () => {
     expect(setUpAppCheck(app, undefined, 'shoppy-winr.web.app')).toBe(false)
     expect(initializeAppCheck).not.toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+describe('hasSavedSession', () => {
+  const storage = (keys: string[]) => ({ length: keys.length, key: (i: number) => keys[i] ?? null })
+
+  it('finds a signed-in user saved by Firebase Auth', () => {
+    expect(hasSavedSession(storage(['theme', 'firebase:authUser:key:[DEFAULT]']))).toBe(true)
+  })
+
+  it('is false for an empty or unrelated storage, or when storage is missing or blocked', () => {
+    expect(hasSavedSession(storage([]))).toBe(false)
+    expect(hasSavedSession(storage(['firebase:host:x', 'theme']))).toBe(false)
+    expect(hasSavedSession(undefined)).toBe(false)
+    const blocked = {
+      get length(): number {
+        throw new Error('blocked')
+      },
+      key: () => null,
+    }
+    expect(hasSavedSession(blocked)).toBe(false)
   })
 })

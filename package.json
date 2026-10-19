@@ -32,13 +32,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "emulators": "firebase emulators:start --only auth,firestore",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-shoppy",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts\"",
-    "test:e2e": "firebase emulators:exec --only auth,firestore \"playwright test\"",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-shoppy \"vitest run --config vitest.rules.config.ts\"",
+    "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-shoppy \"playwright test\"",
     "build": "tsc --noEmit && vite build && node scripts/check-size.mjs",
     "verify": "npm run lint && npm run typecheck && npm test && npm run test:rules && npm run test:e2e && npm run build && npm audit --audit-level=low",
     "icons": "node scripts/make-icons.mjs"

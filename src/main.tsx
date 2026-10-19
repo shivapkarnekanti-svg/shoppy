@@ -1,7 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { startAppCheck } from './firebase'
 import './styles.css'
+
+// The first touch means the visitor is about to use the form, so App Check can start loading.
+for (const type of ['pointerdown', 'keydown', 'focusin'] as const) {
+  window.addEventListener(type, startAppCheck, { once: true, capture: true })
+}
 
 const root = document.getElementById('root')
 if (root) {

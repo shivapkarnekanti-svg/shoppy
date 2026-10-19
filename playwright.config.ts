@@ -6,7 +6,17 @@ export default defineConfig({
     command: 'npx vite build && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: false,
-    env: { VITE_USE_EMULATORS: 'true', VITE_DEV_COUNTERS: 'true' },
+    // Explicit demo values, so a local .env.local with the real project can never leak into tests.
+    env: {
+      VITE_USE_EMULATORS: 'true',
+      VITE_DEV_COUNTERS: 'true',
+      VITE_FIREBASE_API_KEY: 'demo-key',
+      VITE_FIREBASE_AUTH_DOMAIN: 'demo-shoppy.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'demo-shoppy',
+      VITE_FIREBASE_APP_ID: 'demo-app-id',
+      VITE_RECAPTCHA_SITE_KEY: '',
+      VITE_FAMILY_ID: 'family',
+    },
     timeout: 120_000,
   },
   workers: 1,
