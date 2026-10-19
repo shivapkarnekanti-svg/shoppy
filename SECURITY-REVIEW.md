@@ -63,12 +63,12 @@ Gaps found while reviewing the rules:
 
 ## 4.4 API key and auth limits
 
-| Item                                                                 | Status   | Evidence                                                                         |
-| -------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
-| Web config is public; `.env.example` committed, `.env.local` ignored | Done     | `.env.example` in git; `.gitignore` has `.env.local`.                            |
-| Key restricted to our referrers                                      | Not done | Google Cloud console step after the project exists (README "Security settings"). |
-| Firebase API restrictions confirmed                                  | Not done | Same console step.                                                               |
-| Auth (Identity Toolkit) quota lowered                                | Not done | Needs your OK on the trade-off first; documented in README.                      |
+| Item                                                                 | Status   | Evidence                                                                                                                                              |
+| -------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web config is public; `.env.example` committed, `.env.local` ignored | Done     | `.env.example` in git; `.gitignore` has `.env.local`.                                                                                                 |
+| Key restricted to our referrers                                      | Done     | Websites restriction: `https://shoppy-winr.web.app/*`, `https://shoppy-winr.firebaseapp.com/*`. Checked with curl (see "What the live checks found"). |
+| Firebase API restrictions confirmed                                  | Done     | The key is limited to 25 Firebase APIs (Google Cloud console, Credentials, Browser key). Could be trimmed to the ones we use; not required.           |
+| Auth (Identity Toolkit) quota lowered                                | Not done | Needs your OK on the trade-off first; documented in README.                                                                                           |
 
 ## 4.5 Secrets
 
@@ -134,6 +134,9 @@ README says so.
 - Headers verified live (4.6). Lighthouse on https://shoppy-winr.web.app after the App Check fix: Performance 100, Accessibility 100, Best Practices 100 (before the fix: 83, 100, 77, because the reCAPTCHA script loaded on every page view).
 - The emulator does not enforce indexes. The live app needed a second composite index on `entries` (`deletedAt`, `checked`, `checkedAt`); it is now in `firestore.indexes.json`.
 - `/` was cached for an hour; now `no-cache`.
+- Live API key check (4.4): with the Websites restriction on, `curl` with Referer `https://evil.example/` or no Referer gets 403 "blocked"; Referer `https://shoppy-winr.web.app/` or `https://shoppy-winr.firebaseapp.com/` gets through (400 `MISSING_ID_TOKEN`, as expected for an empty body). The live app still signs in and loads after the restriction.
+- Localhost was left off the referrer list on purpose (Google does not accept a port wildcard, and the laptop build uses the emulators with a demo key).
+- The "new version available" notice, untested until now, worked live: the old build showed the notice, tapping Refresh loaded the new one.
 
 ## To finish (re-check and update this file)
 

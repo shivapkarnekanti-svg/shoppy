@@ -2,7 +2,7 @@
 
 ## Current milestone and step
 
-**M6 is mostly live; waiting on your phone tests and a few console steps.** Live at https://shoppy-winr.web.app (project `shoppy-winr`, Spark, Firestore Standard us-west1, rules + 2 indexes + site deployed, App Check in monitor, Analytics off). Lighthouse live: 100 / 100 / 100. Admin account (shiva.p.karnekanti@gmail.com) created and signed in. Not done yet: API key referrers, Auth quota (needs OK), confirm App Check token TTL and enumeration protection, non-family account test, real iPhone + Android checklist, README/SECURITY-REVIEW final pass, `m6-done` tag after approval. M7 about 2026-10-26.
+**M6 is mostly live; waiting on your phone tests and a few console steps.** Live at https://shoppy-winr.web.app (project `shoppy-winr`, Spark, Firestore Standard us-west1, rules + 2 indexes + site deployed, App Check in monitor, Analytics off). Lighthouse live: 100 / 100 / 100. Admin account (shiva.p.karnekanti@gmail.com) created and signed in. API key referrers done. Offline banner bug fixed live (listeners now use includeMetadataChanges; the emulator cannot reproduce it). Not done yet: Auth quota (needs OK), confirm App Check token TTL and enumeration protection, non-family account test, real iPhone + Android checklist, README/SECURITY-REVIEW final pass, `m6-done` tag after approval. M7 about 2026-10-26.
 
 ## Last `npm run verify` result
 
@@ -34,6 +34,9 @@ M5 evidence:
 - Adding items via Claude: option 1 only (Claude drives the signed-in app in a browser; the user signs in, Claude never enters passwords). A script or admin import is not planned.
 
 ## Known issues
+
+- Two Shoppy tabs in one browser share one server connection (multi-tab cache), so network timings measured in a second tab look empty. Test timing with a single tab.
+- The emulator does not enforce indexes and answers too fast to show cache-then-server ordering: always check the live site after a deploy.
 
 - Seed lists "bhendi" as an okra alias, but brief 7 says "bhendi" should only suggest okra. Tests cover both (exact with the seed, suggestion without the alias). Remove it from seed/seed.json if suggestion is wanted.
 - Routing: quantity is stored apart from displayText ("a dozen eggs" shows "eggs × a dozen"). Entries added before M4 have itemId null; the badge override matches them by name.
