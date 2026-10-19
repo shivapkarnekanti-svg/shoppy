@@ -6,8 +6,10 @@ export default defineConfig({
     command: 'npx vite build && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: false,
+    env: { VITE_USE_EMULATORS: 'true' },
     timeout: 120_000,
   },
+  workers: 1,
   use: { baseURL: 'http://localhost:4173' },
   projects: [
     { name: 'pixel-390', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },

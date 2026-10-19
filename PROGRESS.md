@@ -2,17 +2,17 @@
 
 ## Current milestone and step
 
-**M2 done, awaiting user OK. Next: M3, auth flows, verify gate, add/edit/delete/check, store grouping, "added by", Undo.** Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34. Not yet done: `firebase login` (only needed by M6).
+**M3 done, awaiting user OK. Next: M4, routing (src/routing, test first) and the Items & stores screen, plus the third (items) listener.** Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34. Not yet done: `firebase login` (only needed by M6).
 
 ## Last `npm run verify` result
 
-Passed (M2): lint, typecheck, 8 unit tests (App, App Check, secret scan), 42 rules tests on the emulator, 2 Playwright smoke + axe tests, build, JS 66.3 KB gz (budget 300), `npm audit` 0 vulnerabilities. Secret scan over all tracked files passes.
+Passed (M3): lint, typecheck, 14 unit tests, 42 rules tests, 6 Playwright tests on the Auth+Firestore emulators (non-allowlisted user sees nothing; allowlisted user adds 5, checks 2, deletes and undoes 1, edits; still signed in after a simulated browser restart; axe clean in light and dark on login and list), build, JS 256.7 KB gz (budget 300), `npm audit` 0 vulnerabilities.
 
 ## Next 3 steps
 
-1. Firebase init module (`src/firebase.ts`, env config, Auth with explicit `browserLocalPersistence`, Firestore `persistentLocalCache`, call `setUpAppCheck`) and the emulator hookup for e2e.
-2. Auth screens: login, create account, forgot password, "Check your email" gate; member bootstrap write.
-3. Main list: add, edit, check, soft-delete with Undo, grouping by store, "added by".
+1. Routing pure functions in `src/routing/` (normalize, match, route), test first, using the brief section 7 table.
+2. Wire routing into the add box (store-picker chips, per-entry override) and add the items listener.
+3. "Items & stores" screen (lazy-loaded), screenshot of the chips.
 
 ## Decisions made
 
@@ -21,6 +21,11 @@ Passed (M2): lint, typecheck, 8 unit tests (App, App Check, secret scan), 42 rul
 - Rules confirmed: an admin cannot delete their own member doc or change their own role. Entries are never hard-deleted (soft delete only), so "Done shopping" soft-deletes.
 
 ## Known issues
+
+- JS is now 256.7 KB gz of the 300 budget (Firebase Auth + Firestore). Little headroom: M4/M5 must lazy-load Settings and avoid new deps.
+- Family id comes from `VITE_FAMILY_ID` (default `family`). The allowlist is unreadable to new users, so the app tries role `member` then `admin` when creating the member doc and lets the rules decide.
+- Delete is a button in the edit panel (swipe/long-press not done yet). Entries listener is `deletedAt == null` only; the `or()` 30-day query is M5.
+- e2e now runs via `firebase emulators:exec --only auth,firestore`; the app is built with `VITE_USE_EMULATORS=true` for it (App Check skipped).
 
 - `overrides` in package.json forces `@grpc/grpc-js` ^1.14.6 (firebase 13 pins ~1.9, which has 5 high advisories). Node-only transport, not in the browser bundle. Revisit when firebase updates.
 - TypeScript is 6.0.3, not 7.0.2: typescript-eslint 8.72 does not support 7 yet.
@@ -35,4 +40,4 @@ Passed (M2): lint, typecheck, 8 unit tests (App, App Check, secret scan), 42 rul
 
 ## Last commit and tag
 
-feat: m2 data model, rules, App Check wiring, secret scan, tag m2-done
+feat: m3 auth flows, verify gate, shopping list, tag m3-done
