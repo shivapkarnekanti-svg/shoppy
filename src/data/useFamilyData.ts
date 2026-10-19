@@ -75,6 +75,9 @@ function useListener<T extends object>(
     let first = true
     return onSnapshot(
       build(database()),
+      // Metadata changes carry "the server has confirmed this" (fromCache false) even when no
+      // document changed. Without them a list that matches the saved copy keeps saying "offline".
+      { includeMetadataChanges: true },
       (snap) => {
         const fresh = first
         first = false
@@ -90,14 +93,16 @@ function useListener<T extends object>(
               .filter((c) => c.type !== 'removed' && !c.doc.metadata.hasPendingWrites).length,
           )
         }
-        setById((prev) => {
-          const next = fresh ? new Map<string, WithId<T>>() : new Map(prev)
-          for (const c of changes) {
-            if (c.data) next.set(c.id, c.data)
-            else next.delete(c.id)
-          }
-          return next
-        })
+        // Metadata-only events carry no document changes: skip the copy so nothing re-renders.
+        if (fresh || changes.length > 0)
+          setById((prev) => {
+            const next = fresh ? new Map<string, WithId<T>>() : new Map(prev)
+            for (const c of changes) {
+              if (c.data) next.set(c.id, c.data)
+              else next.delete(c.id)
+            }
+            return next
+          })
         const { fromCache, hasPendingWrites: pending } = snap.metadata
         setStatus((s) =>
           s.ready && s.fromCache === fromCache && s.pending === pending

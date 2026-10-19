@@ -133,3 +133,16 @@ test('removing a member also takes them off the allowlist, so they cannot rejoin
   })
   await guestContext.close()
 })
+
+test('reopening online with a saved list never shows the Offline banner', async ({ page }) => {
+  await joinFamily(page, 'Ada')
+  await page.getByRole('button', { name: 'Set up starter stores' }).click()
+  await add(page, 'milk')
+  await expect(page.getByRole('checkbox', { name: 'milk' })).toBeVisible()
+
+  // Same data on the server and in the saved copy: nothing changes after the first answer.
+  await page.reload()
+  await expect(page.getByRole('checkbox', { name: 'milk' })).toBeVisible()
+  await page.waitForTimeout(6000)
+  await expect(page.getByText(/Offline\. Changes will sync/)).toHaveCount(0)
+})
