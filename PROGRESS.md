@@ -14,11 +14,11 @@ Passed (M2): lint, typecheck, 8 unit tests (App, App Check, secret scan), 42 rul
 2. Auth screens: login, create account, forgot password, "Check your email" gate; member bootstrap write.
 3. Main list: add, edit, check, soft-delete with Undo, grouping by store, "added by".
 
-## Open decisions for the user
+## Decisions made
 
-- Admin email and family display name, for the bootstrap and seed (needed by M3 tests and M6).
-- OK to set the App Check token lifetime to 1 day? The docs say the default is 1 hour, not 1 day.
-- Rules choices to confirm: an admin cannot delete their own member doc or change their own role (so a family always keeps an admin). Entries are never hard-deleted (soft delete only), so "Done shopping" must soft-delete.
+- Admin: shiva.p.karnekanti@gmail.com, display name "Shiva". Family label still to pick. Other members' names and emails are needed at M6.
+- App Check token lifetime: set to 1 day in the console at M6.
+- Rules confirmed: an admin cannot delete their own member doc or change their own role. Entries are never hard-deleted (soft delete only), so "Done shopping" soft-deletes.
 
 ## Known issues
 
