@@ -1,0 +1,32 @@
+{
+  "stores": [
+    { "key": "costco", "name": "Costco", "color": "blue", "emoji": "🛒", "sortOrder": 0 },
+    { "key": "trader-joes", "name": "Trader Joe's", "color": "red", "emoji": "🛍️", "sortOrder": 1 },
+    {
+      "key": "indian-store",
+      "name": "Indian store",
+      "color": "orange",
+      "emoji": "🌶️",
+      "sortOrder": 2
+    }
+  ],
+  "items": [
+    { "canonicalName": "milk", "aliases": [], "store": "costco" },
+    { "canonicalName": "eggs", "aliases": [], "store": "costco" },
+    { "canonicalName": "bread", "aliases": [], "store": "trader-joes" },
+    { "canonicalName": "cheese", "aliases": [], "store": "trader-joes" },
+    {
+      "canonicalName": "okra",
+      "aliases": [
+        "ladysfinger",
+        "lady finger",
+        "lady's finger",
+        "ladies finger",
+        "bhindi",
+        "bhendi"
+      ],
+      "store": "indian-store"
+    },
+    { "canonicalName": "yogurt", "aliases": ["dahi"], "store": null }
+  ]
+}

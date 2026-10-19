@@ -1,7 +1,211 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Deny by default. Real rules arrive in M2.
+
+    // ---- helpers -------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function memberPath(f, uid) {
+      return /databases/$(database)/documents/families/$(f)/members/$(uid);
+    }
+
+    function isMember(f) {
+      return isVerified() && exists(memberPath(f, request.auth.uid));
+    }
+
+    function isAdmin(f) {
+      return isMember(f) && get(memberPath(f, request.auth.uid)).data.role == 'admin';
+    }
+
+    function isRole(r) {
+      return r == 'admin' || r == 'member';
+    }
+
+    function isStr(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+
+    function isStrOrNull(v, max) {
+      return v == null || (v is string && v.size() <= max);
+    }
+
+    function isTimeOrNull(v) {
+      return v == null || v is timestamp;
+    }
+
+    function isColor(c) {
+      return c in ['blue', 'green', 'red', 'orange', 'purple', 'teal', 'pink', 'gray'];
+    }
+
+    // Rules have no list iteration, so each possible alias slot is checked.
+    function aliasOk(a, i) {
+      return a.size() <= i || (a[i] is string && a[i].size() <= 40);
+    }
+
+    function aliasesOk(a) {
+      return a is list && a.size() <= 20
+        && aliasOk(a, 0) && aliasOk(a, 1) && aliasOk(a, 2) && aliasOk(a, 3) && aliasOk(a, 4)
+        && aliasOk(a, 5) && aliasOk(a, 6) && aliasOk(a, 7) && aliasOk(a, 8) && aliasOk(a, 9)
+        && aliasOk(a, 10) && aliasOk(a, 11) && aliasOk(a, 12) && aliasOk(a, 13) && aliasOk(a, 14)
+        && aliasOk(a, 15) && aliasOk(a, 16) && aliasOk(a, 17) && aliasOk(a, 18) && aliasOk(a, 19);
+    }
+
+    // Stamps every create and update of family data must carry.
+    function stampedCreate() {
+      let d = request.resource.data;
+      return d.addedBy == request.auth.uid
+        && d.createdAt == request.time
+        && d.updatedAt == request.time
+        && d.updatedBy == request.auth.uid;
+    }
+
+    function stampedUpdate() {
+      let d = request.resource.data;
+      return d.addedBy == resource.data.addedBy
+        && d.createdAt == resource.data.createdAt
+        && d.updatedAt == request.time
+        && d.updatedBy == request.auth.uid;
+    }
+
+    // ---- allowlist (admin only) ---------------------------------------
+
+    function allowedShape(d) {
+      return d.keys().hasOnly(['familyId', 'displayName', 'role'])
+        && d.keys().hasAll(['familyId', 'displayName', 'role'])
+        && isStr(d.familyId, 1, 60)
+        && isStr(d.displayName, 1, 40)
+        && isRole(d.role);
+    }
+
+    match /allowedEmails/{email} {
+      allow read, delete: if isAdmin(resource.data.familyId);
+      allow create: if email == email.lower()
+        && allowedShape(request.resource.data)
+        && isAdmin(request.resource.data.familyId);
+      allow update: if allowedShape(request.resource.data)
+        && isAdmin(resource.data.familyId)
+        && isAdmin(request.resource.data.familyId);
+    }
+
+    // ---- families ------------------------------------------------------
+
+    match /families/{familyId} {
+      // Created in the Firebase console only.
+      allow read: if isMember(familyId);
+      allow write: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(familyId);
+
+        // Bootstrap: a verified user joins only through a matching allowlist entry.
+        allow create: if isVerified()
+          && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt'])
+          && request.resource.data.keys().hasAll(['email', 'displayName', 'role', 'createdAt'])
+          && request.resource.data.createdAt == request.time
+          && isStr(request.resource.data.displayName, 1, 40)
+          && request.resource.data.email == request.auth.token.email.lower()
+          && exists(/databases/$(database)/documents/allowedEmails/$(request.auth.token.email.lower()))
+          && get(/databases/$(database)/documents/allowedEmails/$(request.auth.token.email.lower())).data.familyId == familyId
+          && request.resource.data.role
+            == get(/databases/$(database)/documents/allowedEmails/$(request.auth.token.email.lower())).data.role;
+
+        // Own display name only. Roles change by an admin, never on yourself.
+        allow update: if isMember(familyId) && (
+          (uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+            && isStr(request.resource.data.displayName, 1, 40))
+          || (isAdmin(familyId) && uid != request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+            && isRole(request.resource.data.role))
+        );
+
+        // An admin cannot remove themselves, so a family is never left without one.
+        allow delete: if isAdmin(familyId) && uid != request.auth.uid;
+      }
+
+      // ---- stores (archive only, never deleted) -----------------------
+
+      function storeShape(d) {
+        return d.keys().hasOnly(['name', 'color', 'emoji', 'sortOrder', 'archived', 'addedBy',
+                                 'createdAt', 'updatedAt', 'updatedBy'])
+          && d.keys().hasAll(['name', 'color', 'emoji', 'sortOrder', 'archived', 'addedBy',
+                              'createdAt', 'updatedAt', 'updatedBy'])
+          && isStr(d.name, 1, 30)
+          && isColor(d.color)
+          && isStr(d.emoji, 0, 8)
+          && d.sortOrder is number
+          && d.archived is bool;
+      }
+
+      match /stores/{storeId} {
+        allow read: if isMember(familyId);
+        allow create: if isMember(familyId) && storeShape(request.resource.data) && stampedCreate();
+        allow update: if isMember(familyId) && storeShape(request.resource.data) && stampedUpdate();
+        allow delete: if false;
+      }
+
+      // ---- items (hard delete allowed, used by "merge") ----------------
+
+      function itemShape(d) {
+        return d.keys().hasOnly(['canonicalName', 'aliases', 'storeIds', 'primaryStoreId', 'timesChosen',
+                                 'lastChosenAt', 'addedBy', 'createdAt', 'updatedAt', 'updatedBy'])
+          && d.keys().hasAll(['canonicalName', 'aliases', 'storeIds', 'primaryStoreId', 'timesChosen',
+                              'lastChosenAt', 'addedBy', 'createdAt', 'updatedAt', 'updatedBy'])
+          && isStr(d.canonicalName, 1, 80)
+          && aliasesOk(d.aliases)
+          && d.storeIds is list && d.storeIds.size() <= 20
+          && isStrOrNull(d.primaryStoreId, 40)
+          && d.timesChosen is map && d.timesChosen.size() <= 20
+          && isTimeOrNull(d.lastChosenAt);
+      }
+
+      match /items/{itemId} {
+        allow read: if isMember(familyId);
+        allow create: if isMember(familyId) && itemShape(request.resource.data) && stampedCreate();
+        allow update: if isMember(familyId) && itemShape(request.resource.data) && stampedUpdate();
+        allow delete: if isMember(familyId);
+      }
+
+      // ---- entries (soft delete via deletedAt) --------------------------
+
+      function entryShape(d) {
+        return d.keys().hasOnly(['itemId', 'displayText', 'storeId', 'quantity', 'note', 'addedBy',
+                                 'addedByName', 'createdAt', 'updatedAt', 'updatedBy', 'checked',
+                                 'checkedBy', 'checkedAt', 'deletedAt'])
+          && d.keys().hasAll(['itemId', 'displayText', 'storeId', 'quantity', 'note', 'addedBy',
+                              'addedByName', 'createdAt', 'updatedAt', 'updatedBy', 'checked',
+                              'checkedBy', 'checkedAt', 'deletedAt'])
+          && isStrOrNull(d.itemId, 40)
+          && isStr(d.displayText, 1, 80)
+          && isStrOrNull(d.storeId, 40)
+          && isStr(d.quantity, 0, 20)
+          && isStr(d.note, 0, 200)
+          && isStr(d.addedByName, 1, 40)
+          && d.checked is bool
+          && isStrOrNull(d.checkedBy, 40)
+          && isTimeOrNull(d.checkedAt)
+          && isTimeOrNull(d.deletedAt);
+      }
+
+      match /entries/{entryId} {
+        allow read: if isMember(familyId);
+        allow create: if isMember(familyId) && entryShape(request.resource.data) && stampedCreate()
+          && request.resource.data.checked == false
+          && request.resource.data.deletedAt == null;
+        allow update: if isMember(familyId) && entryShape(request.resource.data) && stampedUpdate();
+        allow delete: if false;
+      }
+    }
+
+    // Everything else, including collection-group queries, is denied.
     match /{document=**} {
       allow read, write: if false;
     }
