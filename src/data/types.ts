@@ -17,22 +17,11 @@ export type Role = 'admin' | 'member'
 /** A server time that is `null` while the write is still pending on the device. */
 export type ServerTime = Timestamp | null
 
-export interface Family {
-  name: string
-  createdAt: Timestamp
-}
-
 export interface Member {
   email: string
   displayName: string
   role: Role
   createdAt: ServerTime
-}
-
-export interface AllowedEmail {
-  familyId: string
-  displayName: string
-  role: Role
 }
 
 export interface Store {

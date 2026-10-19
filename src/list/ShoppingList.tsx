@@ -25,7 +25,7 @@ import type { Actor } from '../data/actions'
 import { findDuplicates } from '../data/duplicates'
 import { groupEntries, type WithId } from '../data/group'
 import { useFamilyData } from '../data/useFamilyData'
-import { LIMITS, type Entry, type Item } from '../data/types'
+import { LIMITS, type Entry, type Item, type Role } from '../data/types'
 import { InstallPrompt } from '../pwa/InstallPrompt'
 import { canon, learn, match, normalize, route, splitQuantity } from '../routing'
 import { useFocusLater } from '../useFocusLater'
@@ -35,6 +35,7 @@ import { EntryRow, type EntryFields, type RowUi } from './EntryRow'
 import { PromptPanel, type AskPrompt, type Draft, type Prompt } from './Prompts'
 
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
+const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
 
 const UNDO_MS = 5000
@@ -42,15 +43,17 @@ const UNDO_MS = 5000
 interface Props {
   uid: string
   displayName: string
+  role: Role
 }
 
-type View = { kind: 'list' } | { kind: 'items' } | { kind: 'shop'; storeId: string }
+type View =
+  { kind: 'list' } | { kind: 'items' } | { kind: 'settings' } | { kind: 'shop'; storeId: string }
 const LIST: View = { kind: 'list' }
 
 /** The view saved in the browser history entry, so reload and the back button land in the right place. */
 const savedView = (state: unknown): View => (state as { view?: View } | null)?.view ?? LIST
 
-export function ShoppingList({ uid, displayName }: Props) {
+export function ShoppingList({ uid, displayName, role }: Props) {
   const { stores, entries, items, loaded, error, fromCache, pending } = useFamilyData()
   const offline = useOffline(fromCache)
   const actor = useMemo<Actor>(
@@ -266,9 +269,9 @@ export function ShoppingList({ uid, displayName }: Props) {
         <button
           type="button"
           className="link"
-          onClick={() => (view.kind === 'items' ? goBack() : go({ kind: 'items' }))}
+          onClick={() => (view.kind === 'list' ? go({ kind: 'settings' }) : goBack())}
         >
-          {view.kind === 'items' ? 'Back to list' : 'Items & stores'}
+          {view.kind === 'list' ? 'Settings' : 'Back'}
         </button>
         <button type="button" className="link" onClick={() => void signOut(services().auth)}>
           Sign out
@@ -276,7 +279,16 @@ export function ShoppingList({ uid, displayName }: Props) {
       </header>
       <OfflineNotice offline={offline} />
       <InstallPrompt />
-      {view.kind === 'items' ? (
+      {view.kind === 'settings' ? (
+        <Suspense fallback={<p className="empty">Loading…</p>}>
+          <SettingsScreen
+            actor={actor}
+            role={role}
+            stores={stores}
+            onOpenItems={() => go({ kind: 'items' })}
+          />
+        </Suspense>
+      ) : view.kind === 'items' ? (
         <Suspense fallback={<p className="empty">Loading…</p>}>
           <ItemsScreen actor={actor} items={items} stores={stores} entries={entries} />
         </Suspense>

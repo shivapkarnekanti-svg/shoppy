@@ -506,3 +506,37 @@ button.big {
   flex: none;
   white-space: nowrap;
 }
+
+/* Settings */
+.settings {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.settings h3 {
+  font-size: 1.125rem;
+}
+.settings h4 {
+  font-size: 1rem;
+  color: var(--muted);
+}
+.inline {
+  flex-wrap: wrap;
+}
+.stores {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+}
+.store {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.store.archived {
+  opacity: 0.75;
+}

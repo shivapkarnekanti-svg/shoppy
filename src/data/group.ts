@@ -2,7 +2,7 @@ import type { Entry, Store } from './types'
 
 export type WithId<T> = T & { id: string }
 
-export interface Group {
+interface Group {
   key: string
   store: WithId<Store> | null
   entries: WithId<Entry>[]

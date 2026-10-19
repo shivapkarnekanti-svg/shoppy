@@ -214,3 +214,49 @@ export function mergeItems(
   batch.delete(itemRef(a.db, source.id))
   void batch.commit()
 }
+
+const storeRef = (db: Firestore, id: string) => doc(db, `families/${FAMILY_ID}/stores/${id}`)
+
+/** Adds a store at the end of the order. Any family member may do this. */
+export function addStore(
+  a: Actor,
+  fields: { name: string; color: StoreColor; emoji: string },
+  sortOrder: number,
+): string {
+  const ref = doc(col(a.db, 'stores'))
+  countWrites(1)
+  void setDoc(ref, {
+    ...fields,
+    sortOrder,
+    archived: false,
+    addedBy: a.uid,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: a.uid,
+  })
+  return ref.id
+}
+
+/** Renames, recolors, or archives and restores a store. Stores are never hard-deleted. */
+export function updateStore(
+  a: Actor,
+  id: string,
+  fields: { name?: string; color?: StoreColor; emoji?: string; archived?: boolean },
+): void {
+  countWrites(1)
+  void updateDoc(storeRef(a.db, id), { ...fields, ...stamp(a) })
+}
+
+/** Gives the stores the order 0, 1, 2... in the given sequence. Writes only those that change. */
+export function reorderStores(a: Actor, ordered: { id: string; sortOrder: number }[]): void {
+  const batch = writeBatch(a.db)
+  let n = 0
+  ordered.forEach((s, index) => {
+    if (s.sortOrder === index) return
+    batch.update(storeRef(a.db, s.id), { sortOrder: index, ...stamp(a) })
+    n++
+  })
+  if (n === 0) return
+  countWrites(n)
+  void batch.commit()
+}

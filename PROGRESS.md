@@ -2,11 +2,11 @@
 
 ## Current milestone and step
 
-**M5 done and approved by the user.** Next: M6 (create `shoppy-winr`, deploy, App Check monitor, key restrictions, export/import, README runbooks, knip, SECURITY-REVIEW.md). M6 needs `firebase login` and asks before every irreversible step. Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34.
+**M6 part 1 (code and docs) done on Sonnet; part 2 (audit and deploy) is next, to run on Opus.** M5 was approved. Part 1: Settings screen (stores for any member, Family allowlist and members for admin, Backup export/import for admin, Items & stores link, Sign out), `knip` clean-up, README with setup steps and the 5 runbooks. Part 2 needs `firebase login` and asks before every irreversible step. Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34.
 
 ## Last `npm run verify` result
 
-Passed (M5): lint, typecheck, 91 unit tests, rules tests, 22 Playwright tests (2 viewports) on the emulators, build, JS 270.6 KB gz in total (budget 300; the login screen loads only 99 KB gz, Firestore and the list load after sign-in), `npm audit` 0 vulnerabilities.
+Passed (M6 part 1): lint, typecheck, 100 unit tests, rules tests, 30 Playwright tests (2 viewports) on the emulators, build, JS 276.5 KB gz in total (budget 300), `npm audit` 0 vulnerabilities.
 
 M5 evidence:
 
@@ -19,11 +19,11 @@ M5 evidence:
 - axe clean (both themes): login, list, items, shopping mode, offline banner, Android install notice, iPhone install hint.
 - Screenshots: screenshots/pixel-*-{shop,offline,install-android,install-ios}-{light,dark}.png, pixel-390-merged-duplicate.png.
 
-## Next 3 steps
+## Next 3 steps (M6 part 2, use Opus)
 
-1. Get the user's OK on M5, then `/clear`.
-2. M6: ask before creating the Firebase project, then the Firestore location (propose us-west1), then deploy rules, then the site.
-3. M6: check the composite index in `firestore.indexes.json` on the real project (the emulator does not enforce indexes), then Lighthouse on the live URL.
+1. Write `SECURITY-REVIEW.md`: go through SPEC section 4 item by item, mark done / partly done / not done with evidence (test name, file, header check). Do this BEFORE any deploy (14.10).
+2. Ask before each irreversible step: check `shoppy-winr` is free, create the project (Analytics OFF, Spark), Firestore location (propose us-west1), deploy rules + indexes first, then the site. Then App Check monitor mode (token lifetime 1 day), API key referrers, Auth quota, verify headers on the live site, bootstrap the admin (README step 9).
+3. Check the composite index on the real project (emulator does not enforce indexes), Lighthouse on the live URL, write the iPhone/Android test checklist for the user. Then M7 about a week later.
 
 ## Decisions made
 
@@ -57,7 +57,19 @@ M5 evidence:
 
 ## Last commit and tag
 
-feat: m5 realtime, offline, shopping mode, PWA and speed, tag m5-done
+feat: m6 part 1 settings, export/import, README runbooks, clean-up (tag m5-done is the last milestone tag; m6-done comes after the deploy)
+
+## M6 part 1 notes
+
+- Settings is a lazy chunk (`src/settings/`); the admin parts are a second lazy chunk (`AdminSection`), only loaded for admins. JS total 276.5 KB gz (budget 300).
+- Header now has "Settings" and "Sign out". "Items & stores" moved into Settings. The Back button inside Settings/Items uses history.
+- Admin-only is enforced in the UI and for the allowlist/members by the rules; the rules cannot tell an import from normal writes, so export/import being admin-only is UI-only (any member could write the same docs through normal rules anyway). Put this in SECURITY-REVIEW.md as "partly done" with that reason.
+- Export (`src/backup/`): stores, items, all entries (including checked and deleted) as JSON, ISO times. Import validates every field against the rule limits, then updates existing docs and re-creates missing ones with the same ids; never deletes; `addedBy`/`createdAt` are re-stamped by the rules with the importer. Allowlist and members are not in the file.
+- Removing a member in Settings also deletes their allowlist entry (otherwise the app would recreate their member doc on next load). Auth user still has to be disabled in the console (README runbook).
+- Stores: add, rename, recolor, reorder (Move up/down), Remove (= archive) and Restore. Emoji is not editable (new stores get an empty emoji). The "All | store" filter row and "Recently bought" chips are still not built.
+- `knip` run once with npx: removed unused exports/types and the `timeUntil` e2e helper. Left alone: `vitest.rules.config.ts` (used by `test:rules`) and the global `firebase` binary (false positives).
+- New tests: `src/backup/backup.test.ts`, `e2e/m6.spec.ts` (member store management, export then restore of a soft-deleted and a hard-deleted entry, bad file refused, allowlist, member removal). axe clean on Settings in both themes.
+- Last `npm run verify`: passed (lint, types, 100 unit tests, rules tests, 30 e2e tests across two viewports, build, size, audit 0 vulnerabilities).
 
 ## M5 notes
 

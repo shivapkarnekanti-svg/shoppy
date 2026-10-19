@@ -38,6 +38,15 @@ export async function verifyEmail(email: string) {
   throw new Error(`No verification email for ${email}`)
 }
 
+/** Deletes one document, as someone with console access would (emulators only). */
+export async function deleteDocument(path: string) {
+  const res = await fetch(`${FIRESTORE}/${path}`, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer owner' },
+  })
+  if (!res.ok) throw new Error(`deleteDocument failed: ${res.status} ${await res.text()}`)
+}
+
 export const uniqueEmail = (tag: string) =>
   `${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`
 

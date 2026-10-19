@@ -39,7 +39,7 @@ function Screen() {
     case 'ready':
       return (
         <Suspense fallback={<LoadingScreen />}>
-          <ShoppingList uid={session.uid} displayName={session.displayName} />
+          <ShoppingList uid={session.uid} displayName={session.displayName} role={session.role} />
         </Suspense>
       )
   }

@@ -17,7 +17,7 @@ import { entryConverter, itemConverter, storeConverter } from './converters'
 import type { WithId } from './group'
 import type { Entry, Item, Store } from './types'
 
-export interface FamilyData {
+interface FamilyData {
   stores: WithId<Store>[]
   entries: WithId<Entry>[]
   items: WithId<Item>[]

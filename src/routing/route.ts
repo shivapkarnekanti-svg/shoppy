@@ -1,7 +1,7 @@
 import { canon } from './normalize'
 import type { RoutableItem } from './match'
 
-export type RouteResult = { kind: 'store'; storeId: string; others: string[] } | { kind: 'ask' }
+type RouteResult = { kind: 'store'; storeId: string; others: string[] } | { kind: 'ask' }
 
 /**
  * One store: file it there. Several: the primary store (or the most chosen), with the rest offered
@@ -23,7 +23,7 @@ export type ItemFields = Pick<
   'canonicalName' | 'aliases' | 'storeIds' | 'primaryStoreId' | 'timesChosen'
 >
 
-export interface LearnOptions {
+interface LearnOptions {
   /** "Always buy X at Y": make this the primary store. */
   primary?: boolean
   /** Remember the typed text as an alias (a typo suggestion was accepted). */

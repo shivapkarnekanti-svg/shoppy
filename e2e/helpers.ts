@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 import { allowEmail, uniqueEmail, verifyEmail } from './emulator'
 
-export const PASSWORD = 'correct-horse-battery'
+const PASSWORD = 'correct-horse-battery'
 
 export async function createAccount(page: Page, email: string, name = 'Tester') {
   await page.goto('/')
@@ -49,14 +49,7 @@ export async function addItem(page: Page, text: string) {
   await page.getByRole('button', { name: 'Add', exact: true }).click()
 }
 
-/** Runs `check` and returns how many milliseconds it took to pass (it fails after `within`). */
-export async function timeUntil(check: () => Promise<void>): Promise<number> {
-  const started = Date.now()
-  await check()
-  return Date.now() - started
-}
-
-export interface Counters {
+interface Counters {
   reads: number
   writes: number
   renders: Record<string, number>

@@ -1,4 +1,4 @@
-export interface Normalized {
+interface Normalized {
   /** Lowercase, singular, without the quantity. Always compared against `canon()` forms. */
   name: string
   quantity: string

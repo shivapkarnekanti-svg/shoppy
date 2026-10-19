@@ -153,6 +153,7 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
   await expect(costco.getByRole('checkbox', { name: 'bread' })).toHaveCount(2)
 
   // Items & stores.
+  await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Items & stores' }).click()
   await expect(page.getByRole('heading', { name: 'Items & stores' })).toBeVisible()
   await page.locator('summary', { hasText: 'okra' }).click()
@@ -165,6 +166,7 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
     await expectNoViolations(page)
     await page.screenshot({ path: `screenshots/${info.project.name}-items-${scheme}.png` })
   }
-  await page.getByRole('button', { name: 'Back to list' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByLabel('Add an item')).toBeVisible()
 })

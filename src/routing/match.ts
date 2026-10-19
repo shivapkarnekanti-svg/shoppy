@@ -10,7 +10,7 @@ export interface RoutableItem {
   timesChosen: Record<string, number>
 }
 
-export type MatchResult<T extends RoutableItem> =
+type MatchResult<T extends RoutableItem> =
   { kind: 'exact'; item: T } | { kind: 'suggestion'; item: T } | { kind: 'none' }
 
 const DESCRIPTORS = new Set([
@@ -43,7 +43,7 @@ function stripDescriptors(name: string): string {
 }
 
 /** Edit distance where swapping two neighbouring letters counts as one edit. */
-export function distance(a: string, b: string): number {
+function distance(a: string, b: string): number {
   const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i])
   for (let j = 1; j <= b.length; j++) d[0]![j] = j
   for (let i = 1; i <= a.length; i++) {
