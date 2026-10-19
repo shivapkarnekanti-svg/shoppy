@@ -35,11 +35,13 @@ You do these once. Steps 2 to 8 are done in the Firebase console
    default; leave it on).
 5. **Firestore.** Build, Firestore Database, Create database: **Standard edition**, **production
    mode**, location **us-west1** (it cannot be changed later).
-6. **App Check.** Build, App Check, register the web app with **reCAPTCHA Enterprise** for
-   `shoppy-winr.web.app` and `shoppy-winr.firebaseapp.com`. Put the site key in
-   `VITE_RECAPTCHA_SITE_KEY` in `.env.local`. Set the token lifetime to **1 day**. Leave every
-   service on **monitor** (not enforced) for about a week. For your laptop, register a debug
-   token when the console prints one.
+6. **App Check.** First create the key: Google Cloud console, Security, reCAPTCHA Enterprise,
+   Create key. Platform **Website**, domains `shoppy-winr.web.app` and
+   `shoppy-winr.firebaseapp.com` only, checkbox challenge **off**, AMP **off**, no WAF. Then
+   Firebase console, App Check, Apps, Shoppy, **Register** with reCAPTCHA Enterprise and paste the
+   key. Put the same key in `VITE_RECAPTCHA_SITE_KEY` in `.env.local`, set the token lifetime to
+   **1 day**, and leave every service on **monitor** (not enforced) for about a week. The app starts
+   App Check on the first touch (or at once for a signed-in visitor), so the login page stays fast.
 7. **Deploy, rules first.**
    ```bash
    npm run verify
@@ -150,6 +152,18 @@ is written.
 
 If the whole database is gone: first redo bootstrap step 9 (family document and your admin entry),
 sign in, then import.
+
+## Troubleshooting
+
+- **Create account says "Something went wrong":** Authentication is not set up. Firebase console,
+  Authentication, Get started, then enable Email/Password. (Google's error is
+  `CONFIGURATION_NOT_FOUND`.)
+- **List says "Could not load the list" right after a deploy:** a Firestore index is still
+  building, or is missing. Check Firestore, Indexes; deploy `firestore.indexes.json`. The emulator
+  does not check indexes, so tests cannot catch this.
+- **Windows PowerShell blocks `firebase` or `npm`:** run `firebase.cmd` and `npm.cmd` instead
+  (scripts are blocked by the execution policy), or add `%APPDATA%
+pm` to your PATH.
 
 ## Privacy and safety notes
 

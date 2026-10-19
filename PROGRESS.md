@@ -2,7 +2,7 @@
 
 ## Current milestone and step
 
-**M6 part 1 (code and docs) done on Sonnet; part 2 (audit and deploy) is next, to run on Opus.** M5 was approved. Part 1: Settings screen (stores for any member, Family allowlist and members for admin, Backup export/import for admin, Items & stores link, Sign out), `knip` clean-up, README with setup steps and the 5 runbooks. Part 2 needs `firebase login` and asks before every irreversible step. Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34.
+**M6 is mostly live; waiting on your phone tests and a few console steps.** Live at https://shoppy-winr.web.app (project `shoppy-winr`, Spark, Firestore Standard us-west1, rules + 2 indexes + site deployed, App Check in monitor, Analytics off). Lighthouse live: 100 / 100 / 100. Admin account (shiva.p.karnekanti@gmail.com) created and signed in. Not done yet: API key referrers, Auth quota (needs OK), confirm App Check token TTL and enumeration protection, non-family account test, real iPhone + Android checklist, README/SECURITY-REVIEW final pass, `m6-done` tag after approval. M7 about 2026-10-26.
 
 ## Last `npm run verify` result
 
