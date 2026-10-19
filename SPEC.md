@@ -77,7 +77,7 @@ families/{familyId}/entries/{entryId} itemId, displayText, storeId|null, quantit
 
 ### Listeners (only 3, detached on sign-out)
 
-1. **entries:** `deletedAt == null` AND (`checked == false` OR `checkedAt >= now − 30 days`). This uses Firestore's `or()` query and one composite index. I'll measure it in M5. Fallback if it misbehaves offline: listen to `deletedAt == null` only, and have the "Done shopping" button soft-delete checked entries, which keeps the set small anyway.
+1. **entries:** `deletedAt == null` AND (`checked == false` OR `checkedAt >= now − 30 days`). This uses Firestore's `or()` query and one composite index (`firestore.indexes.json`). Measured in M5: works offline, as long as `checkedAt` is written with the device clock (a pending `serverTimestamp()` does not match the `>=` filter).
 2. **stores:** whole collection (a handful of documents).
 3. **items:** whole collection (a few hundred at most). It's cached, and matching happens on the device.
 

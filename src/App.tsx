@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import {
   ErrorScreen,
   LoadingScreen,
@@ -5,10 +6,24 @@ import {
   SignedOutScreen,
   VerifyScreen,
 } from './auth/AuthScreens'
-import { ShoppingList } from './list/ShoppingList'
+import { UpdateNotice } from './pwa/UpdateNotice'
 import { useSession } from './session'
 
+// The list (and Firestore with it) is downloaded only once someone is signed in.
+const ShoppingList = lazy(() =>
+  import('./list/ShoppingList').then((m) => ({ default: m.ShoppingList })),
+)
+
 export function App() {
+  return (
+    <>
+      <UpdateNotice />
+      <Screen />
+    </>
+  )
+}
+
+function Screen() {
   const { session, recheck } = useSession()
   switch (session.status) {
     case 'loading':
@@ -22,6 +37,10 @@ export function App() {
     case 'error':
       return <ErrorScreen message={session.message} retry={() => void recheck()} />
     case 'ready':
-      return <ShoppingList uid={session.uid} displayName={session.displayName} />
+      return (
+        <Suspense fallback={<LoadingScreen />}>
+          <ShoppingList uid={session.uid} displayName={session.displayName} />
+        </Suspense>
+      )
   }
 }

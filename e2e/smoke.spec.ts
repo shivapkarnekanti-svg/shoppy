@@ -1,30 +1,8 @@
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
-import { allowEmail, resetEmulators, uniqueEmail, verifyEmail } from './emulator'
-
-const PASSWORD = 'correct-horse-battery'
+import { expect, test } from '@playwright/test'
+import { allowEmail, resetEmulators, uniqueEmail } from './emulator'
+import { confirmEmail, createAccount, expectNoViolations } from './helpers'
 
 test.beforeEach(resetEmulators)
-
-async function createAccount(page: Page, email: string) {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Create account' }).click()
-  await page.getByLabel('Your name').fill('Tester')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Create account' }).first().click()
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
-}
-
-async function confirmEmail(page: Page, email: string) {
-  await verifyEmail(email)
-  await page.getByRole('button', { name: "I've verified my email" }).click()
-}
-
-async function expectNoViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).analyze()
-  expect(results.violations).toEqual([])
-}
 
 test('login screen is accessible in light and dark', async ({ page }, info) => {
   await page.goto('/')

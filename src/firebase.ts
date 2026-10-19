@@ -1,28 +1,25 @@
 import { initializeApp } from 'firebase/app'
+import type { FirebaseApp } from 'firebase/app'
 import { browserLocalPersistence, connectAuthEmulator, initializeAuth } from 'firebase/auth'
 import type { Auth } from 'firebase/auth'
-import {
-  connectFirestoreEmulator,
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-} from 'firebase/firestore'
-import type { Firestore } from 'firebase/firestore'
 import { setUpAppCheck } from './appCheck'
 
 /** One family per deployment. The id is public config, not a secret. */
 export const FAMILY_ID: string = import.meta.env.VITE_FAMILY_ID || 'family'
 
-const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === 'true'
+export const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === 'true'
 
 interface Services {
+  app: FirebaseApp
   auth: Auth
-  db: Firestore
 }
 
 let cached: Services | undefined
 
-/** Created on first use, so screens that never touch Firebase can render in unit tests. */
+/**
+ * The Firebase app and Auth, created on first use. Firestore lives in `database.ts` so the sign-in
+ * screens do not download it.
+ */
 export function services(): Services {
   if (cached) return cached
   const env = import.meta.env
@@ -36,13 +33,7 @@ export function services(): Services {
   if (!USE_EMULATORS) setUpAppCheck(app, env.VITE_RECAPTCHA_SITE_KEY)
   // Explicit persistence: a family member stays signed in across browser restarts.
   const auth = initializeAuth(app, { persistence: browserLocalPersistence })
-  const db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-  })
-  if (USE_EMULATORS) {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-    connectFirestoreEmulator(db, '127.0.0.1', 8080)
-  }
-  cached = { auth, db }
+  if (USE_EMULATORS) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  cached = { app, auth }
   return cached
 }

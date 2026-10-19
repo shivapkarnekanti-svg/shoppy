@@ -104,6 +104,9 @@ select {
   font-size: 1.5rem;
   flex: 1;
 }
+.shophead .sync {
+  margin-left: auto;
+}
 .who {
   color: var(--muted);
 }
@@ -411,5 +414,95 @@ ul {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Banners, sync state, install and update notices */
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% - 32px);
+  max-width: 30rem;
+  margin: 8px auto 0;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+}
+.sync {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.grouphead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grouphead h2 {
+  flex: 1;
+}
+
+/* Shopping mode */
+.shop {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px 6rem;
+  display: grid;
+  gap: 16px;
+}
+.shophead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shophead h1 {
+  font-size: 1.5rem;
+}
+.shop h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.125rem;
+}
+.shoprow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.shopname {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 56px;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+.shoprow .name {
+  font-size: 1.1875rem;
+}
+.shoprow.done .name {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.cart summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.big {
+  width: 100%;
+  min-height: 56px;
+  font-size: 1.125rem;
+}
+.notice button {
+  flex: none;
   white-space: nowrap;
 }

@@ -1,9 +1,20 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
 import { signOut } from 'firebase/auth'
+import { database } from '../database'
 import { services } from '../firebase'
 import {
   addEntry,
   editEntry,
+  mergeDuplicates,
   moveEntry,
   rememberItem,
   seedStarterStores,
@@ -11,14 +22,20 @@ import {
   setDeleted,
 } from '../data/actions'
 import type { Actor } from '../data/actions'
+import { findDuplicates } from '../data/duplicates'
 import { groupEntries, type WithId } from '../data/group'
 import { useFamilyData } from '../data/useFamilyData'
-import { LIMITS, type Entry, type Item, type Store } from '../data/types'
+import { LIMITS, type Entry, type Item } from '../data/types'
+import { InstallPrompt } from '../pwa/InstallPrompt'
 import { canon, learn, match, normalize, route, splitQuantity } from '../routing'
-import { timeAgo } from '../time'
-import { PromptPanel, StoreChips, type AskPrompt, type Draft, type Prompt } from './Prompts'
+import { useFocusLater } from '../useFocusLater'
+import { useStable } from '../useStable'
+import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
+import { EntryRow, type EntryFields, type RowUi } from './EntryRow'
+import { PromptPanel, type AskPrompt, type Draft, type Prompt } from './Prompts'
 
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
+const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
 
 const UNDO_MS = 5000
 
@@ -27,31 +44,75 @@ interface Props {
   displayName: string
 }
 
+type View = { kind: 'list' } | { kind: 'items' } | { kind: 'shop'; storeId: string }
+const LIST: View = { kind: 'list' }
+
+/** The view saved in the browser history entry, so reload and the back button land in the right place. */
+const savedView = (state: unknown): View => (state as { view?: View } | null)?.view ?? LIST
+
 export function ShoppingList({ uid, displayName }: Props) {
-  const { stores, entries, items, loaded, error } = useFamilyData()
+  const { stores, entries, items, loaded, error, fromCache, pending } = useFamilyData()
+  const offline = useOffline(fromCache)
   const actor = useMemo<Actor>(
-    () => ({ db: services().db, uid, name: displayName }),
+    () => ({ db: database(), uid, name: displayName }),
     [uid, displayName],
   )
   const [text, setText] = useState('')
   const [prompt, setPrompt] = useState<Prompt | null>(null)
-  const [view, setView] = useState<'list' | 'items'>('list')
+  const [view, setView] = useState<View>(() => savedView(history.state))
   const [rowUi, setRowUi] = useState<RowUi | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
-  const [undo, setUndo] = useState<{ id: string; label: string } | null>(null)
+  const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  const merging = useRef(new Set<string>())
+  const focusId = useFocusLater(entries)
 
   // Ask the browser not to evict the offline cache. Safe to call repeatedly; ignored if unsupported.
   useEffect(() => {
     void navigator.storage?.persist?.()
   }, [])
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  // Back button: go to the view that was saved with the history entry.
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => setView(savedView(e.state))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  // Two people adding the same item (one of them offline) leave two rows. Once everything is
+  // confirmed by the server, one device merges them in a transaction. It never runs on add/check.
+  useEffect(() => {
+    if (!loaded || fromCache || pending || !navigator.onLine) return
+    for (const group of findDuplicates(entries)) {
+      const key = [group.keep, ...group.drop].join()
+      if (merging.current.has(key)) continue
+      merging.current.add(key)
+      mergeDuplicates(actor, group)
+        .catch((e: unknown) => console.warn('Could not merge duplicate entries', e))
+        .finally(() => merging.current.delete(key))
+    }
+  }, [entries, loaded, fromCache, pending, actor])
 
   const active = useMemo(() => stores.filter((s) => !s.archived), [stores])
   const activeIds = useMemo(() => new Set(active.map((s) => s.id)), [active])
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const groups = useMemo(() => groupEntries(entries, stores), [entries, stores])
+
+  const go = useCallback((next: View) => {
+    history.pushState({ view: next }, '')
+    setView(next)
+  }, [])
+  const goBack = useCallback(() => {
+    if ((history.state as { view?: View } | null)?.view) history.back()
+    else setView(LIST)
+  }, [])
+
+  const showUndo = useCallback((message: string, run: () => void) => {
+    setUndo({ text: message, run })
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setUndo(null), UNDO_MS)
+  }, [])
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -103,7 +164,13 @@ export function ShoppingList({ uid, displayName }: Props) {
     setPrompt(null)
   }
 
-  function pickStore(entry: WithId<Entry>, storeId: string | null) {
+  function matchExact(typed: string): WithId<Item> | null {
+    const found = match(normalize(typed).name, items)
+    return found.kind === 'exact' ? found.item : null
+  }
+
+  // Row handlers keep a fixed identity (see useStable) so memoized rows only re-render for their own data.
+  const pickStore = useStable((entry: WithId<Entry>, storeId: string | null) => {
     moveEntry(actor, entry.id, storeId)
     const found = entry.itemId ? itemById.get(entry.itemId) : undefined
     const guess = found ?? matchExact(entry.displayText)
@@ -116,34 +183,78 @@ export function ShoppingList({ uid, displayName }: Props) {
       id: entry.id,
       step: 'always',
       storeId,
+      storeName: storeById.get(storeId)?.name ?? '',
       item: guess,
       name: guess?.canonicalName ?? normalize(entry.displayText).name,
     })
-  }
-
-  function matchExact(typed: string): WithId<Item> | null {
-    const found = match(normalize(typed).name, items)
-    return found.kind === 'exact' ? found.item : null
-  }
-
-  function always(r: Extract<RowUi, { step: 'always' }>) {
+  })
+  const always = useStable((r: Extract<RowUi, { step: 'always' }>) => {
     rememberItem(actor, r.item?.id ?? null, learn(r.item, r.name, r.storeId, { primary: true }))
     setRowUi(null)
-  }
-
-  function remove(entry: WithId<Entry>) {
+  })
+  const remove = useStable((entry: WithId<Entry>) => {
     setDeleted(actor, entry.id, true)
     setEditing(null)
-    setUndo({ id: entry.id, label: entry.displayText })
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setUndo(null), UNDO_MS)
-  }
+    showUndo(`Deleted “${entry.displayText}”`, () => {
+      setDeleted(actor, entry.id, false)
+      focusId(`chk-${entry.id}`)
+    })
+    focusId('add-item')
+  })
+  const check = useCallback(
+    (id: string, checked: boolean) => setChecked(actor, id, checked),
+    [actor],
+  )
+  const save = useCallback(
+    (id: string, fields: EntryFields) => {
+      editEntry(actor, id, fields)
+      setEditing(null)
+    },
+    [actor],
+  )
+  const openEdit = useCallback((id: string) => setEditing(id), [])
+  const cancelEdit = useCallback(() => setEditing(null), [])
+  const dismissUi = useCallback(() => setRowUi(null), [])
+  const toggleBadge = useCallback(
+    (id: string) => setRowUi((cur) => (cur?.id === id ? null : { id, step: 'pick' })),
+    [],
+  )
 
-  function undoDelete() {
-    if (!undo) return
-    setDeleted(actor, undo.id, false)
-    window.clearTimeout(timer.current)
-    setUndo(null)
+  const shopStore = view.kind === 'shop' ? storeById.get(view.storeId) : undefined
+  const toast = undo && (
+    <div className="toast" role="status">
+      <span>{undo.text}</span>
+      <button
+        type="button"
+        onClick={() => {
+          window.clearTimeout(timer.current)
+          undo.run()
+          setUndo(null)
+        }}
+      >
+        Undo
+      </button>
+    </div>
+  )
+  const syncing = pending && !offline
+
+  if (shopStore) {
+    return (
+      <>
+        <OfflineNotice offline={offline} />
+        <Suspense fallback={<p className="empty">Loading…</p>}>
+          <ShoppingMode
+            actor={actor}
+            store={shopStore}
+            entries={entries}
+            onBack={goBack}
+            showUndo={showUndo}
+            syncing={syncing}
+          />
+        </Suspense>
+        {toast}
+      </>
+    )
   }
 
   return (
@@ -151,18 +262,21 @@ export function ShoppingList({ uid, displayName }: Props) {
       <header className="top">
         <h1>Shoppy</h1>
         <span className="who">{displayName}</span>
+        <SyncState pending={syncing} />
         <button
           type="button"
           className="link"
-          onClick={() => setView(view === 'list' ? 'items' : 'list')}
+          onClick={() => (view.kind === 'items' ? goBack() : go({ kind: 'items' }))}
         >
-          {view === 'list' ? 'Items & stores' : 'Back to list'}
+          {view.kind === 'items' ? 'Back to list' : 'Items & stores'}
         </button>
         <button type="button" className="link" onClick={() => void signOut(services().auth)}>
           Sign out
         </button>
       </header>
-      {view === 'items' ? (
+      <OfflineNotice offline={offline} />
+      <InstallPrompt />
+      {view.kind === 'items' ? (
         <Suspense fallback={<p className="empty">Loading…</p>}>
           <ItemsScreen actor={actor} items={items} stores={stores} entries={entries} />
         </Suspense>
@@ -172,6 +286,7 @@ export function ShoppingList({ uid, displayName }: Props) {
             <label className="field">
               <span>Add an item</span>
               <input
+                id="add-item"
                 value={text}
                 maxLength={LIMITS.displayText}
                 autoComplete="off"
@@ -227,181 +342,54 @@ export function ShoppingList({ uid, displayName }: Props) {
             <p className="empty">Nothing on the list. Add your first item above.</p>
           )}
 
-          {groups.map((g) => (
-            <section key={g.key} className="group" aria-labelledby={`g-${g.key}`}>
-              <h2 id={`g-${g.key}`}>
-                <span className={`dot c-${g.store?.color ?? 'gray'}`} aria-hidden="true" />
-                {g.store ? `${g.store.emoji} ${g.store.name}`.trim() : 'No store'}
-                <span className="count">{g.open}</span>
-              </h2>
-              <ul>
-                {g.entries.map((entry) =>
-                  editing === entry.id ? (
-                    <li key={entry.id} className="row editing">
-                      <EditForm
-                        entry={entry}
-                        stores={active}
-                        onSave={(fields) => {
-                          editEntry(actor, entry.id, fields)
-                          setEditing(null)
-                        }}
-                        onCancel={() => setEditing(null)}
-                        onDelete={() => remove(entry)}
-                      />
-                    </li>
-                  ) : (
-                    <li key={entry.id} className={`row${entry.checked ? ' done' : ''}`}>
-                      <input
-                        type="checkbox"
-                        className="check"
-                        aria-label={entry.displayText}
-                        checked={entry.checked}
-                        onChange={(e) => setChecked(actor, entry.id, e.target.checked)}
-                      />
-                      <button type="button" className="body" onClick={() => setEditing(entry.id)}>
-                        <span className="name">
-                          {entry.displayText}
-                          {entry.quantity && <span className="qty"> × {entry.quantity}</span>}
-                        </span>
-                        {entry.note && <span className="meta">{entry.note}</span>}
-                        <span className="meta">
-                          Added by {entry.addedByName} · {timeAgo(entry.createdAt)}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`badge c-${storeById.get(entry.storeId ?? '')?.color ?? 'gray'}`}
-                        aria-label={`Store: ${storeById.get(entry.storeId ?? '')?.name ?? 'Any store'}. Change store for ${entry.displayText}`}
-                        aria-expanded={rowUi?.id === entry.id}
-                        onClick={() =>
-                          setRowUi(rowUi?.id === entry.id ? null : { id: entry.id, step: 'pick' })
-                        }
-                      >
-                        {storeById.get(entry.storeId ?? '')?.name ?? 'Any store'}
-                      </button>
-                      {rowUi?.id === entry.id && rowUi.step === 'pick' && (
-                        <div className="rowtools">
-                          <StoreChips
-                            label={`Move ${entry.displayText} to`}
-                            stores={active}
-                            onPick={(id) => pickStore(entry, id)}
-                          />
-                        </div>
-                      )}
-                      {rowUi?.id === entry.id && rowUi.step === 'always' && (
-                        <div className="rowtools" role="status">
-                          <span>
-                            Always buy {rowUi.name} at {storeById.get(rowUi.storeId)?.name}?
-                          </span>
-                          <button type="button" className="primary" onClick={() => always(rowUi)}>
-                            Yes
-                          </button>
-                          <button
-                            type="button"
-                            className="secondary"
-                            onClick={() => setRowUi(null)}
-                          >
-                            Just this time
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  ),
-                )}
-              </ul>
-            </section>
-          ))}
+          {groups.map((g) => {
+            const store = g.store
+            return (
+              <section key={g.key} className="group" aria-labelledby={`g-${g.key}`}>
+                <div className="grouphead">
+                  <h2 id={`g-${g.key}`}>
+                    <span className={`dot c-${g.store?.color ?? 'gray'}`} aria-hidden="true" />
+                    {g.store ? `${g.store.emoji} ${g.store.name}`.trim() : 'No store'}
+                    <span className="count">{g.open}</span>
+                  </h2>
+                  {store && !store.archived && (
+                    <button
+                      type="button"
+                      className="link"
+                      aria-label={`Shop at ${store.name}`}
+                      onClick={() => go({ kind: 'shop', storeId: store.id })}
+                    >
+                      Shop
+                    </button>
+                  )}
+                </div>
+                <ul>
+                  {g.entries.map((entry) => (
+                    <EntryRow
+                      key={entry.id}
+                      entry={entry}
+                      store={entry.storeId ? storeById.get(entry.storeId) : undefined}
+                      stores={active}
+                      ui={rowUi?.id === entry.id ? rowUi : null}
+                      editing={editing === entry.id}
+                      onCheck={check}
+                      onOpenEdit={openEdit}
+                      onSave={save}
+                      onCancelEdit={cancelEdit}
+                      onDelete={remove}
+                      onToggleBadge={toggleBadge}
+                      onPickStore={pickStore}
+                      onAlways={always}
+                      onDismiss={dismissUi}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
         </main>
       )}
-      {undo && (
-        <div className="toast" role="status">
-          <span>Deleted “{undo.label}”</span>
-          <button type="button" onClick={undoDelete}>
-            Undo
-          </button>
-        </div>
-      )}
+      {toast}
     </>
-  )
-}
-
-type RowUi =
-  | { id: string; step: 'pick' }
-  | { id: string; step: 'always'; storeId: string; item: WithId<Item> | null; name: string }
-
-interface EditProps {
-  entry: WithId<Entry>
-  stores: WithId<Store>[]
-  onSave: (f: {
-    displayText: string
-    quantity: string
-    note: string
-    storeId: string | null
-  }) => void
-  onCancel: () => void
-  onDelete: () => void
-}
-
-function EditForm({ entry, stores, onSave, onCancel, onDelete }: EditProps) {
-  const [name, setName] = useState(entry.displayText)
-  const [quantity, setQuantity] = useState(entry.quantity)
-  const [note, setNote] = useState(entry.note)
-  const [store, setStore] = useState(entry.storeId ?? '')
-  const first = useRef<HTMLInputElement>(null)
-  useEffect(() => first.current?.focus(), [])
-
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    const displayText = name.trim().slice(0, LIMITS.displayText)
-    if (!displayText) return
-    onSave({ displayText, quantity: quantity.trim(), note: note.trim(), storeId: store || null })
-  }
-
-  return (
-    <form className="edit" onSubmit={submit} aria-label={`Edit ${entry.displayText}`}>
-      <label className="field">
-        <span>Name</span>
-        <input
-          ref={first}
-          value={name}
-          maxLength={LIMITS.displayText}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <label className="field">
-        <span>Quantity</span>
-        <input
-          value={quantity}
-          maxLength={LIMITS.quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-        />
-      </label>
-      <label className="field">
-        <span>Note</span>
-        <input value={note} maxLength={LIMITS.note} onChange={(e) => setNote(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>Store</span>
-        <select value={store} onChange={(e) => setStore(e.target.value)}>
-          <option value="">Any store</option>
-          {stores.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="actions">
-        <button className="primary" type="submit">
-          Save
-        </button>
-        <button type="button" className="secondary" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="button" className="danger" onClick={onDelete}>
-          Delete
-        </button>
-      </div>
-    </form>
   )
 }

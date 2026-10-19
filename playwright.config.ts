@@ -6,7 +6,7 @@ export default defineConfig({
     command: 'npx vite build && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: false,
-    env: { VITE_USE_EMULATORS: 'true' },
+    env: { VITE_USE_EMULATORS: 'true', VITE_DEV_COUNTERS: 'true' },
     timeout: 120_000,
   },
   workers: 1,

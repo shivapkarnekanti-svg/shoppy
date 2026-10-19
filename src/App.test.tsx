@@ -6,6 +6,9 @@ vi.mock('./session', () => ({
   useSession: () => ({ session: state.session, recheck: async () => {} }),
 }))
 
+// The service worker module only exists inside the Vite build.
+vi.mock('./pwa/UpdateNotice', () => ({ UpdateNotice: () => null }))
+
 import { App } from './App'
 
 it('shows the sign-in form when signed out', () => {
