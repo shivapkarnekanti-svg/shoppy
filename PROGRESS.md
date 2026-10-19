@@ -2,7 +2,7 @@
 
 ## Current milestone and step
 
-**M6 is mostly live; waiting on your phone tests and a few console steps.** Live at https://shoppy-winr.web.app (project `shoppy-winr`, Spark, Firestore Standard us-west1, rules + 2 indexes + site deployed, App Check in monitor, Analytics off). Lighthouse live: 100 / 100 / 100. Admin account (shiva.p.karnekanti@gmail.com) created and signed in. API key referrers done. Offline banner bug fixed live (listeners now use includeMetadataChanges; the emulator cannot reproduce it). Not done yet: Auth quota (needs OK), confirm App Check token TTL and enumeration protection, non-family account test, real iPhone + Android checklist, README/SECURITY-REVIEW final pass, `m6-done` tag after approval. M7 about 2026-10-26.
+**M6 is mostly live; waiting on your phone tests and a few console steps.** Live at https://shoppy-winr.web.app (project `shoppy-winr`, Spark, Firestore Standard us-west1, rules + 2 indexes + site deployed, App Check in monitor, Analytics off). Lighthouse live: 100 / 100 / 100. Admin account (shiva.p.karnekanti@gmail.com) created and signed in. API key referrers done. Offline banner bug fixed live (listeners now use includeMetadataChanges; the emulator cannot reproduce it). Not done yet: non-family account test, real iPhone + Android checklist, README/SECURITY-REVIEW final pass, `m6-done` tag after approval. M7 about 2026-10-26.
 
 ## Last `npm run verify` result
 

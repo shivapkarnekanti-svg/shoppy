@@ -58,17 +58,17 @@ Gaps found while reviewing the rules:
 | reCAPTCHA Enterprise provider wired in the app | Done        | `src/appCheck.ts`, `src/appCheck.test.ts`.                                                                                                                                           |
 | Debug provider on localhost                    | Done        | `src/appCheck.ts` (sets the debug token flag for localhost, 127.0.0.1, [::1]); same test file.                                                                                       |
 | Monitor mode first, enforce after about a week | Partly done | Monitor mode is on: console, App Check, APIs shows Authentication "Monitoring" (100% verified, 0% unverified) and Cloud Firestore "Unenforced". Enforcement is M7, about 2026-10-26. |
-| Token lifetime 1 day                           | Not done    | Not confirmed by me. You set it in the console during registration; please confirm (App Check, Apps, Shoppy, Fraud Defense, token time-to-live).                                     |
+| Token lifetime 1 day                           | Done        | Read in the console (App Check, Apps, Shoppy, Fraud Defense): token time-to-live 1 day; site key matches `.env.local`.                                                               |
 | Runbook for turning enforcement off            | Done        | README, "Turn off App Check enforcement".                                                                                                                                            |
 
 ## 4.4 API key and auth limits
 
-| Item                                                                 | Status   | Evidence                                                                                                                                              |
-| -------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web config is public; `.env.example` committed, `.env.local` ignored | Done     | `.env.example` in git; `.gitignore` has `.env.local`.                                                                                                 |
-| Key restricted to our referrers                                      | Done     | Websites restriction: `https://shoppy-winr.web.app/*`, `https://shoppy-winr.firebaseapp.com/*`. Checked with curl (see "What the live checks found"). |
-| Firebase API restrictions confirmed                                  | Done     | The key is limited to 25 Firebase APIs (Google Cloud console, Credentials, Browser key). Could be trimmed to the ones we use; not required.           |
-| Auth (Identity Toolkit) quota lowered                                | Not done | Needs your OK on the trade-off first; documented in README.                                                                                           |
+| Item                                                                 | Status | Evidence                                                                                                                                                                                        |
+| -------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web config is public; `.env.example` committed, `.env.local` ignored | Done   | `.env.example` in git; `.gitignore` has `.env.local`.                                                                                                                                           |
+| Key restricted to our referrers                                      | Done   | Websites restriction: `https://shoppy-winr.web.app/*`, `https://shoppy-winr.firebaseapp.com/*`. Checked with curl (see "What the live checks found").                                           |
+| Firebase API restrictions confirmed                                  | Done   | The key is limited to 25 Firebase APIs (Google Cloud console, Credentials, Browser key). Could be trimmed to the ones we use; not required.                                                     |
+| Auth (Identity Toolkit) quota lowered                                | Done   | Identity Toolkit API quotas: "Queries per minute" 600 (was 180,000) and "Queries per minute per user" 120 (was 30,000), chosen with you ("looser" option). Live sign-in still works afterwards. |
 
 ## 4.5 Secrets
 
@@ -121,13 +121,13 @@ README says so.
 
 ## 4.10 Auth settings and sign-in (from SPEC sections 3 and 11)
 
-| Item                                  | Status   | Evidence                                                                                                                                                                |
-| ------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Email/Password only                   | Done     | Sign-up works on the live site; before enabling, Google returned `CONFIGURATION_NOT_FOUND`. Confirm no other provider is on (Authentication, Sign-in method).           |
-| Email enumeration protection stays on | Not done | You said it is on; I did not see it. Check Authentication, Settings, User actions.                                                                                      |
-| Verified email required               | Done     | Rules (`isVerified`) and the e2e test "a user who is not on the allowlist sees nothing".                                                                                |
-| Removing a member really ends access  | Done     | `e2e/m6.spec.ts` "removing a member also takes them off the allowlist, so they cannot rejoin". The Auth account must still be disabled in the console (README runbook). |
-| Stays signed in across restarts       | Done     | `e2e/smoke.spec.ts` browser-restart check. Real-phone check is part of the M6 acceptance list.                                                                          |
+| Item                                  | Status | Evidence                                                                                                                                                                |
+| ------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Email/Password only                   | Done   | Sign-in method page lists only Email/Password as a provider; sign-up works on the live site.                                                                            |
+| Email enumeration protection stays on | Done   | Authentication, Settings, User actions: the box is ticked (read in the console).                                                                                        |
+| Verified email required               | Done   | Rules (`isVerified`) and the e2e test "a user who is not on the allowlist sees nothing".                                                                                |
+| Removing a member really ends access  | Done   | `e2e/m6.spec.ts` "removing a member also takes them off the allowlist, so they cannot rejoin". The Auth account must still be disabled in the console (README runbook). |
+| Stays signed in across restarts       | Done   | `e2e/smoke.spec.ts` browser-restart check. Real-phone check is part of the M6 acceptance list.                                                                          |
 
 ## What the live checks found (2026-10-19)
 
