@@ -16,7 +16,7 @@ Passed (M2): lint, typecheck, 8 unit tests (App, App Check, secret scan), 42 rul
 
 ## Decisions made
 
-- Admin: shiva.p.karnekanti@gmail.com, display name "Shiva". Family label still to pick. Other members' names and emails are needed at M6.
+- Admin: shiva.p.karnekanti@gmail.com, display name "Shiva". Family label: "Family". Second member (role member): "John", john@example.com. More members can be added at M6.
 - App Check token lifetime: set to 1 day in the console at M6.
 - Rules confirmed: an admin cannot delete their own member doc or change their own role. Entries are never hard-deleted (soft delete only), so "Done shopping" soft-deletes.
 
