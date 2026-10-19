@@ -2,7 +2,7 @@
 
 ## Current milestone and step
 
-**M3 done, awaiting user OK. Next: M4, routing (src/routing, test first) and the Items & stores screen, plus the third (items) listener.** Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34. Not yet done: `firebase login` (only needed by M6).
+**M3 done and approved by the user. Next: M4, routing (src/routing, test first) and the Items & stores screen, plus the third (items) listener.** Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34. Not yet done: `firebase login` (only needed by M6).
 
 ## Last `npm run verify` result
 
