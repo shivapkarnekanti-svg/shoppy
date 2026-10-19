@@ -2,7 +2,7 @@
 
 ## Current milestone and step
 
-**M5 built, verify passes, waiting for the user's OK.** Next: M6 (create `shoppy-winr`, deploy, App Check monitor, key restrictions, export/import, README runbooks, knip, SECURITY-REVIEW.md). M6 needs `firebase login` and asks before every irreversible step. Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34.
+**M5 done and approved by the user.** Next: M6 (create `shoppy-winr`, deploy, App Check monitor, key restrictions, export/import, README runbooks, knip, SECURITY-REVIEW.md). M6 needs `firebase login` and asks before every irreversible step. Tools: Node 24.20, npm 11.19, Git 2.55, JDK 21, Firebase CLI 15.34.
 
 ## Last `npm run verify` result
 
