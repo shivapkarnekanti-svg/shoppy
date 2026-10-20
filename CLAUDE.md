@@ -24,8 +24,8 @@ Vite + React + TypeScript (strict), modular Firebase SDK (Auth Email/Password, F
 
 ## Security rules (HARD)
 
-- Firestore is deny by default. Access requires a verified email and a `members/{uid}` doc. Allowlist bootstrap only.
-- Any member manages stores (archive only, never delete). Admin-only: allowlist, roles, export/import.
+- Firestore is deny by default. Access requires a verified email and a `members/{uid}` doc. One family per user: `users/{uid}` is created only in the same batch as a family create or an invite-code join, never updated.
+- Any member manages stores (archive only, never delete). Admin-only: invite codes (get-only, never listable), roles, removing members, export/import.
 - Validate every write (`hasOnly`, lengths, color list). `addedBy` and `createdAt` are immutable.
 - Never render user text as HTML. No analytics or trackers. No service-account keys, CLI tokens or secrets in the repo.
 - Never `await` Firestore writes on the add/check path. Use `updateDoc` with specific fields only.
@@ -33,7 +33,7 @@ Vite + React + TypeScript (strict), modular Firebase SDK (Auth Email/Password, F
 
 ## Ask before (irreversible)
 
-Creating the Firebase project or ID, Firestore location, any deploy, deleting data, auth settings, enabling GCP APIs, git push, adding any npm package (show downloads, date, license, size).
+Creating the Firebase project or ID, Firestore location, any deploy, deleting data, changing invite/users rules, auth settings, enabling GCP APIs, git push, adding any npm package (show downloads, date, license, size).
 
 ## Conventions
 

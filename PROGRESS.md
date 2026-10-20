@@ -19,7 +19,9 @@ Session note: this session reports model claude-sonnet-5-5 although the user ask
 
 ## Last `npm run verify` result
 
-Passed on R2: lint, typecheck, 103 unit tests, rules tests, Playwright (2 viewports) on the emulators, build, JS 277.5 KB gz in total (budget 300), npm audit 0 vulnerabilities.
+Passed on multi-family (F5, 2026-10-20): lint, typecheck, 123 unit tests, 63 rules tests, 52 Playwright tests (2 viewports) on the emulators, build, JS 288.2 KB gz in total (budget 300), npm audit 0 vulnerabilities.
+
+Earlier, on R2: lint, typecheck, 103 unit tests, rules tests, Playwright (2 viewports) on the emulators, build, JS 277.5 KB gz in total (budget 300), npm audit 0 vulnerabilities.
 
 Live checks (2026-10-19, https://shoppy-winr.web.app): Lighthouse mobile Performance 100, Accessibility 100, Best Practices 100, LCP 1.4 s, TBT 0 ms, CLS 0 (before the App Check fix: 83 / 100 / 77). Headers all present (curl -I). Signed in, list loads, offline banner clears, "new version" notice works. First open of a day with no cached App Check token: token exchange at about 2.3 s, Firestore connected at about 2.7 s.
 
@@ -191,3 +193,49 @@ Not built (never assigned a milestone, still in the spec): the "All | store" fil
 - Removed Undo from Finish trip (`writeTrip(actor, trip)`, `tripSummary` and `TripPlan.removed` gone, `moves` no longer remember `from`) and from Clear list (`clearEntries(actor, ids)`).
 - Removed the "Due again" chips (`dueAgain`, `DueAgain`). The Undo toast remains only for deleting one item from the list.
 - `entryConverter`: an entry this device created keeps its first-seen millisecond as `createdAt` for the session, so new rows never reshuffle when the server confirms them (fixed the flaky clear-list e2e).
+
+## Multi-family plan (F1-F6, decided 2026-10-20)
+
+Goal: share Shoppy with friends' families on the one Firebase project (Spark, no Functions). User decisions: no allowlist; every user either **creates a family** or **joins one** (never both, one family at a time); join by **invite code**; a removed or leaving user may pick again; the current family is **migrated**, not wiped.
+
+Design (all enforced by Firestore rules, since there is no server code):
+
+- `users/{uid}` = `{familyId, createdAt}`. The one-family lock. Create only for yourself, only if it does not exist, and only together (same batch, checked with `getAfter`) with either a new family (creator, admin) or a valid join. Delete by yourself (leave) or by that family's admin (removal). Never updated.
+- Create family: one batch writes `families/{fid}` (`name`, `createdBy`, `inviteCode`, `createdAt`), `families/{fid}/members/{uid}` (role admin) and `users/{uid}`. `fid` is a random auto-ID.
+- Join: one batch writes `members/{uid}` (role member, carries the `inviteCode` it used) and `users/{uid}`. Rule: `get(invites/{code}).familyId == familyId`.
+- `invites/{code}` = `{familyId}`. The doc ID is the code (10+ chars, 32-letter alphabet, no look-alikes). `get` for any verified user, `list` denied, create/delete by that family's admin. One active code per family; "Regenerate" deletes the old doc and creates a new one, and `families/{fid}.inviteCode` lets admins display it.
+- Keep: verified email required, App Check, all item/store/entry rules (they are already scoped by `families/{familyId}`), admin cannot remove or leave themselves (a family always has an admin). Drop: `allowedEmails` rules, collection and Settings UI.
+- Client: `Session` gains `familyId`; resolve reads `users/{uid}` (cached for offline) then the member doc; no `users` doc shows an onboarding screen (Create a family / Join with code). `FAMILY_ID` and `VITE_FAMILY_ID` go away (users: sessionResolve.ts, data/actions.ts, data/useFamilyData.ts, backup/restore.ts, settings/AdminSection.tsx, e2e/emulator.ts).
+- Migration (no service-account keys allowed): a temporary rule lets an existing `families/family` member create their own `users/{uid}` with `familyId == 'family'`; the client tries that once when no `users` doc exists. The admin then generates the first invite code in Settings. A later cleanup removes the temporary rule once everyone has signed in.
+- Cost and abuse: signup is now open, so email verification and App Check enforcement (M7) matter more. Spark's 50K reads a day is shared by all families (target under 2,000 per family, so roughly 20 families). Re-check in SECURITY-REVIEW.md.
+
+Work is split into tracks with **disjoint files** so sessions can run side by side, in waves. Memory rule (HARD, added 2026-10-20 after a PC ran out of memory): **only one session at a time may start the emulators (Java), Playwright or the full `npm run verify`.** That means `npm run test:rules` in wave 1 (F1 only), and everything heavy in F5, alone. Before any emulator or Playwright command, check nothing else holds the ports (`netstat -ano | findstr ":8080 :9099 :4000"`); if busy, wait. All other sessions use only `npm run typecheck`, `npm run lint`, and single-file Vitest (`npx vitest run <file> --maxWorkers=2`), never the whole suite. Parallel sessions work in this same folder (no worktrees: each would need its own node_modules), touch only their own files, and **commit nothing**; F5 makes the one commit. Each session: read PROGRESS.md, then only the files listed for its track.
+
+### Wave 1 (run these 3 at the same time)
+
+- [x] **F1 Rules and rules tests** (heavy: emulator via `npm run test:rules` only; no e2e, no dev server). Owns: firestore.rules, rules-tests/rules.test.ts, CLAUDE.md (change the "Allowlist bootstrap only" line and the Ask-before list). Covers `users`, `invites`, family create, member create/delete, leave/removal, temporary legacy claim, dropping `allowedEmails`.
+  - Status: done. `npm run test:rules` 63/63 pass. allowedEmails dropped; added users, invites, family create/update(inviteCode), member create/delete rules, temporary legacy claim.
+- [x] **F2 Client session and onboarding** (light: typecheck, lint, single-file Vitest). Owns: src/firebase.ts, src/session.ts, src/sessionResolve.ts, src/App.tsx, src/App.test.tsx, src/auth/_, a new src/onboarding/_ (lazy-loaded create-family and join screens), src/data/* (replace FAMILY_ID with session.familyId; add `createFamily`, `joinFamily` batch writers), src/backup/restore.ts. Contract for F3: the ready `Session` has `familyId: string`; `src/data/familyActions.ts` exports `regenerateInvite(session)`, `removeMember(session, uid)`, `leaveFamily(session)`. Remove `VITE_FAMILY_ID` from .env.example. Does NOT touch src/settings/*.
+  - Done 2026-10-20: Session has familyId + new `onboarding` status (notAllowed gone); src/data/familyActions.ts + inviteCode.ts; lazy src/onboarding/OnboardingScreen.tsx; Actor gained familyId; exportAll(actor, now). typecheck/lint/App.test clean; only src/settings/AdminSection.tsx (F3) still fails typecheck.
+- [x] **F4a E2E specs and docs, written only, not run** (light: typecheck, lint, prettier). Owns: e2e/* (update emulator.ts seeding and helpers.ts for the new model; add e2e/multi-family.spec.ts: create, join, wrong code, cannot do both, leave then rejoin, removal, two families isolated), README.md, SPEC.md, SECURITY-REVIEW.md, seed/seed.json. Write against the data model above; F5 runs and fixes them. Never start the emulators.
+  - Status: e2e/emulator.ts, helpers.ts, smoke, m6 updated; new e2e/multi-family.spec.ts (7 tests); README, SPEC, SECURITY-REVIEW updated. Not run (typecheck, eslint, prettier clean for e2e). F5: check onboarding/settings selectors, drop VITE_FAMILY_ID from playwright.config.ts.
+
+### Wave 2 (after wave 1 is done; alone)
+
+- [x] **F3 Settings UI** (light, same limits as F2). Owns: src/settings/* only. Show/copy/regenerate the invite code, member list with Remove, Leave family (with confirm), delete the allowlist UI. Keep existing accessible names; no new npm packages; keep the lazy split.
+  - Done 2026-10-20: AdminSection (invite code + Copy/Regenerate, members with Remove, allowlist UI gone), SettingsScreen Leave family (non-admin), new sessionOf.ts. All confirms use window.confirm; leave does window.location.reload(). typecheck clean; not run in a browser.
+
+### Wave 3 (alone, heavy)
+
+- [x] **F5 Verify, fix, commit.** Run `npm run verify` once. Fix whatever F1-F4a left broken (selectors, types, rules vs client mismatches), re-run only the failing spec until green, then one full verify. Update PROGRESS.md and commit as `feat: multi-family (create or join with invite code)`. No push.
+  - Done 2026-10-20: verify green. Fixed e2e specs (confirm dialogs, family id lookup, store picker item, rejoin), removed VITE_FAMILY_ID from playwright.config.ts, and Leave now clears the saved Settings view before reloading so a later join opens on Home. A first e2e run also had 3 timeouts from the PC sleeping; re-ran clean. Not deployed.
+
+### Wave 4 (needs the user's explicit go-ahead)
+
+- [ ] **F6 Deploy.** Rules and hosting together (old clients see the "new version" notice). Existing members self-migrate on first open; the admin then makes the first invite code. Test with a second account, then M7 App Check enforcement. Later cleanup: remove the legacy claim rule.
+
+### Run prompts (after `/clear`, one per session)
+
+- Wave 1, three sessions: "Read PROGRESS.md, do F1." / "Read PROGRESS.md, do F2." / "Read PROGRESS.md, do F4a."
+- Then: "Read PROGRESS.md, do F3." Then: "Read PROGRESS.md, do F5." Then F6 when you are ready.
+- Each session ticks its own box and leaves a 1-2 line status here. They do not edit each other's boxes, to avoid clashes; if a status line is needed, append it under the box.

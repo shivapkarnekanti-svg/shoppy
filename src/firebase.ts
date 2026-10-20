@@ -4,9 +4,6 @@ import { browserLocalPersistence, connectAuthEmulator, initializeAuth } from 'fi
 import type { Auth } from 'firebase/auth'
 import { hasSavedSession, setUpAppCheck } from './appCheck'
 
-/** One family per deployment. The id is public config, not a secret. */
-export const FAMILY_ID: string = import.meta.env.VITE_FAMILY_ID || 'family'
-
 export const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === 'true'
 
 interface Services {

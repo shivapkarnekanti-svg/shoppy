@@ -11,7 +11,6 @@ import {
 } from 'firebase/firestore'
 import seed from '../../seed/seed.json'
 import { countWrites } from '../dev/counters'
-import { FAMILY_ID } from '../firebase'
 import { mergeFields, type ItemFields } from '../routing'
 import type { DuplicateGroup } from './duplicates'
 import type { StoreColor } from './types'
@@ -20,10 +19,11 @@ export interface Actor {
   db: Firestore
   uid: string
   name: string
+  familyId: string
 }
 
-const col = (db: Firestore, name: string) => collection(db, `families/${FAMILY_ID}/${name}`)
-const entryRef = (db: Firestore, id: string) => doc(db, `families/${FAMILY_ID}/entries/${id}`)
+const col = (a: Actor, name: string) => collection(a.db, `families/${a.familyId}/${name}`)
+const entryRef = (a: Actor, id: string) => doc(a.db, `families/${a.familyId}/entries/${id}`)
 
 // Writes are never awaited: Firestore queues them offline and the listeners show them at once.
 // The rules require `updatedAt` and `updatedBy` on every update.
@@ -35,7 +35,7 @@ export function addEntry(
   storeId: string | null,
   extra: { itemId?: string | null; quantity?: string } = {},
 ): string {
-  const ref = doc(col(a.db, 'entries'))
+  const ref = doc(col(a, 'entries'))
   countWrites(1)
   void setDoc(ref, {
     itemId: extra.itemId ?? null,
@@ -62,7 +62,7 @@ export function editEntry(
   fields: { displayText: string; quantity: string; note: string; storeId: string | null },
 ): void {
   countWrites(1)
-  void updateDoc(entryRef(a.db, id), { ...fields, ...stamp(a) })
+  void updateDoc(entryRef(a, id), { ...fields, ...stamp(a) })
 }
 
 /**
@@ -72,7 +72,7 @@ export function editEntry(
  */
 export function setChecked(a: Actor, id: string, checked: boolean): void {
   countWrites(1)
-  void updateDoc(entryRef(a.db, id), {
+  void updateDoc(entryRef(a, id), {
     checked,
     checkedBy: checked ? a.uid : null,
     checkedAt: checked ? Timestamp.now() : null,
@@ -83,7 +83,7 @@ export function setChecked(a: Actor, id: string, checked: boolean): void {
 /** Soft delete: the entry stays in the database, so Undo is just clearing `deletedAt`. */
 export function setDeleted(a: Actor, id: string, deleted: boolean): void {
   countWrites(1)
-  void updateDoc(entryRef(a.db, id), {
+  void updateDoc(entryRef(a, id), {
     deletedAt: deleted ? serverTimestamp() : null,
     ...stamp(a),
   })
@@ -98,7 +98,7 @@ export function clearEntries(a: Actor, ids: string[]): void {
     const chunk = ids.slice(i, i + 500)
     const batch = writeBatch(a.db)
     for (const id of chunk) {
-      batch.update(entryRef(a.db, id), { deletedAt: serverTimestamp(), ...stamp(a) })
+      batch.update(entryRef(a, id), { deletedAt: serverTimestamp(), ...stamp(a) })
     }
     countWrites(chunk.length)
     void batch.commit()
@@ -119,10 +119,10 @@ export interface TripWrites {
 export function writeTrip(a: Actor, trip: TripWrites): void {
   const batch = writeBatch(a.db)
   for (const id of trip.deleteIds) {
-    batch.update(entryRef(a.db, id), { deletedAt: serverTimestamp(), ...stamp(a) })
+    batch.update(entryRef(a, id), { deletedAt: serverTimestamp(), ...stamp(a) })
   }
   for (const m of trip.moves) {
-    batch.update(entryRef(a.db, m.id), { storeId: m.to, ...stamp(a) })
+    batch.update(entryRef(a, m.id), { storeId: m.to, ...stamp(a) })
   }
   const n = trip.deleteIds.length + trip.moves.length
   if (n === 0) return
@@ -139,15 +139,15 @@ export function writeTrip(a: Actor, trip: TripWrites): void {
 export function mergeDuplicates(a: Actor, group: DuplicateGroup): Promise<boolean> {
   const ids = [group.keep, ...group.drop]
   return runTransaction(a.db, async (tx) => {
-    const snaps = await Promise.all(ids.map((id) => tx.get(entryRef(a.db, id))))
+    const snaps = await Promise.all(ids.map((id) => tx.get(entryRef(a, id))))
     const open = snaps.every((s) => {
       const d = s.data()
       return d && !d.deletedAt && !d.checked
     })
     if (!open) return false
-    tx.update(entryRef(a.db, group.keep), { quantity: group.quantity, ...stamp(a) })
+    tx.update(entryRef(a, group.keep), { quantity: group.quantity, ...stamp(a) })
     for (const id of group.drop) {
-      tx.update(entryRef(a.db, id), { deletedAt: serverTimestamp(), ...stamp(a) })
+      tx.update(entryRef(a, id), { deletedAt: serverTimestamp(), ...stamp(a) })
     }
     countWrites(ids.length)
     return true
@@ -160,7 +160,7 @@ export function seedStarterStores(a: Actor): void {
   countWrites(seed.stores.length + seed.items.length)
   const ids = new Map<string, string>()
   for (const s of seed.stores) {
-    const ref = doc(col(a.db, 'stores'))
+    const ref = doc(col(a, 'stores'))
     ids.set(s.key, ref.id)
     batch.set(ref, {
       name: s.name,
@@ -176,7 +176,7 @@ export function seedStarterStores(a: Actor): void {
   }
   for (const i of seed.items) {
     const storeId = i.store ? (ids.get(i.store) ?? null) : null
-    batch.set(doc(col(a.db, 'items')), {
+    batch.set(doc(col(a, 'items')), {
       canonicalName: i.canonicalName,
       aliases: i.aliases,
       storeIds: storeId ? [storeId] : [],
@@ -195,10 +195,10 @@ export function seedStarterStores(a: Actor): void {
 /** Moves one entry to another store (or to "any store"). */
 export function moveEntry(a: Actor, id: string, storeId: string | null): void {
   countWrites(1)
-  void updateDoc(entryRef(a.db, id), { storeId, ...stamp(a) })
+  void updateDoc(entryRef(a, id), { storeId, ...stamp(a) })
 }
 
-const itemRef = (db: Firestore, id: string) => doc(db, `families/${FAMILY_ID}/items/${id}`)
+const itemRef = (a: Actor, id: string) => doc(a.db, `families/${a.familyId}/items/${id}`)
 
 /**
  * Saves what the family chose: creates the item when `id` is null, otherwise updates it.
@@ -207,10 +207,10 @@ const itemRef = (db: Firestore, id: string) => doc(db, `families/${FAMILY_ID}/it
 export function rememberItem(a: Actor, id: string | null, fields: ItemFields): string {
   countWrites(1)
   if (id) {
-    void updateDoc(itemRef(a.db, id), { ...fields, lastChosenAt: serverTimestamp(), ...stamp(a) })
+    void updateDoc(itemRef(a, id), { ...fields, lastChosenAt: serverTimestamp(), ...stamp(a) })
     return id
   }
-  const ref = doc(col(a.db, 'items'))
+  const ref = doc(col(a, 'items'))
   void setDoc(ref, {
     ...fields,
     lastChosenAt: serverTimestamp(),
@@ -225,7 +225,7 @@ export function rememberItem(a: Actor, id: string | null, fields: ItemFields): s
 /** Edits an item from the "Items & stores" screen (no "last chosen" change). */
 export function editItem(a: Actor, id: string, fields: Partial<ItemFields>): void {
   countWrites(1)
-  void updateDoc(itemRef(a.db, id), { ...fields, ...stamp(a) })
+  void updateDoc(itemRef(a, id), { ...fields, ...stamp(a) })
 }
 
 /** Merges `source` into `target` and points the source's entries at the target. One batch. */
@@ -237,13 +237,13 @@ export function mergeItems(
 ): void {
   const batch = writeBatch(a.db)
   countWrites(entryIds.length + 2)
-  batch.update(itemRef(a.db, target.id), { ...mergeFields(target, source), ...stamp(a) })
-  for (const id of entryIds) batch.update(entryRef(a.db, id), { itemId: target.id, ...stamp(a) })
-  batch.delete(itemRef(a.db, source.id))
+  batch.update(itemRef(a, target.id), { ...mergeFields(target, source), ...stamp(a) })
+  for (const id of entryIds) batch.update(entryRef(a, id), { itemId: target.id, ...stamp(a) })
+  batch.delete(itemRef(a, source.id))
   void batch.commit()
 }
 
-const storeRef = (db: Firestore, id: string) => doc(db, `families/${FAMILY_ID}/stores/${id}`)
+const storeRef = (a: Actor, id: string) => doc(a.db, `families/${a.familyId}/stores/${id}`)
 
 /** Adds a store at the end of the order. Any family member may do this. */
 export function addStore(
@@ -251,7 +251,7 @@ export function addStore(
   fields: { name: string; color: StoreColor; emoji: string },
   sortOrder: number,
 ): string {
-  const ref = doc(col(a.db, 'stores'))
+  const ref = doc(col(a, 'stores'))
   countWrites(1)
   void setDoc(ref, {
     ...fields,
@@ -272,7 +272,7 @@ export function updateStore(
   fields: { name?: string; color?: StoreColor; emoji?: string; archived?: boolean },
 ): void {
   countWrites(1)
-  void updateDoc(storeRef(a.db, id), { ...fields, ...stamp(a) })
+  void updateDoc(storeRef(a, id), { ...fields, ...stamp(a) })
 }
 
 /** Gives the stores the order 0, 1, 2... in the given sequence. Writes only those that change. */
@@ -281,7 +281,7 @@ export function reorderStores(a: Actor, ordered: { id: string; sortOrder: number
   let n = 0
   ordered.forEach((s, index) => {
     if (s.sortOrder === index) return
-    batch.update(storeRef(a.db, s.id), { sortOrder: index, ...stamp(a) })
+    batch.update(storeRef(a, s.id), { sortOrder: index, ...stamp(a) })
     n++
   })
   if (n === 0) return

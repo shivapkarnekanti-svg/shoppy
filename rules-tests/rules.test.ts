@@ -5,7 +5,17 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 
 let env: RulesTestEnvironment
@@ -40,16 +50,30 @@ beforeEach(async () => {
         role,
         createdAt: NOW,
       })
-    await setDoc(doc(db, 'families/famA'), { name: 'A', createdAt: NOW })
-    await setDoc(doc(db, 'families/famB'), { name: 'B', createdAt: NOW })
+    await setDoc(doc(db, 'families/famA'), {
+      name: 'A',
+      createdBy: 'alice',
+      inviteCode: 'FAMAKEY234',
+      createdAt: NOW,
+    })
+    await setDoc(doc(db, 'families/famB'), {
+      name: 'B',
+      createdBy: 'carol',
+      inviteCode: 'FAMBKEY567',
+      createdAt: NOW,
+    })
     await member('famA', 'alice', 'alice@x.com', 'admin')
     await member('famA', 'bob', 'bob@x.com', 'member')
     await member('famB', 'carol', 'carol@x.com', 'admin')
-    await setDoc(doc(db, 'allowedEmails/dave@x.com'), {
-      familyId: 'famA',
-      displayName: 'Dave',
-      role: 'member',
-    })
+    for (const [uid, f] of [
+      ['alice', 'famA'],
+      ['bob', 'famA'],
+      ['carol', 'famB'],
+    ]) {
+      await setDoc(doc(db, `users/${uid}`), { familyId: f, createdAt: NOW })
+    }
+    await setDoc(doc(db, 'invites/FAMAKEY234'), { familyId: 'famA' })
+    await setDoc(doc(db, 'invites/FAMBKEY567'), { familyId: 'famB' })
     await setDoc(doc(db, 'families/famA/stores/costco'), {
       name: 'Costco',
       color: 'blue',
@@ -214,78 +238,380 @@ describe('members and roles', () => {
   })
 })
 
-describe('allowlist and bootstrap', () => {
-  const dave = (verified = true, email = 'dave@x.com') => as('dave', email, verified)
-  const memberDoc = (over: Record<string, unknown> = {}) => ({
-    email: 'dave@x.com',
-    displayName: 'Dave',
+describe('users lock, family create and join', () => {
+  const CODE_A = 'FAMAKEY234'
+  const CODE_B = 'FAMBKEY567'
+  const NEWKEYS = 'NEWKEYS2345'
+  const dave = (verified = true) => as('dave', 'dave@x.com', verified)
+  const eve = () => as('eve', 'eve@x.com')
+
+  const userDoc = (familyId: string, over: Record<string, unknown> = {}) => ({
+    familyId,
+    createdAt: serverTimestamp(),
+    ...over,
+  })
+  const adminMember = (uid: string, over: Record<string, unknown> = {}) => ({
+    email: `${uid}@x.com`,
+    displayName: uid,
+    role: 'admin',
+    createdAt: serverTimestamp(),
+    ...over,
+  })
+  const joinMember = (uid: string, code = CODE_A, over: Record<string, unknown> = {}) => ({
+    email: `${uid}@x.com`,
+    displayName: uid,
     role: 'member',
+    inviteCode: code,
+    createdAt: serverTimestamp(),
+    ...over,
+  })
+  const familyDoc = (uid: string, over: Record<string, unknown> = {}) => ({
+    name: 'Dave family',
+    createdBy: uid,
+    inviteCode: NEWKEYS,
     createdAt: serverTimestamp(),
     ...over,
   })
 
-  it('lets an allowlisted, verified user create their own member document', async () => {
-    await assertSucceeds(setDoc(doc(dave(), 'families/famA/members/dave'), memberDoc()))
+  // Create-family batch: family, admin member, users doc (and optionally the first invite).
+  const createFamily = (
+    db: ReturnType<typeof as>,
+    uid: string,
+    fid = 'famD',
+    opts: {
+      fam?: Record<string, unknown>
+      member?: Record<string, unknown>
+      user?: Record<string, unknown>
+      invite?: boolean
+    } = {},
+  ) => {
+    const b = writeBatch(db)
+    b.set(doc(db, `families/${fid}`), familyDoc(uid, opts.fam))
+    b.set(doc(db, `families/${fid}/members/${uid}`), adminMember(uid, opts.member))
+    b.set(doc(db, `users/${uid}`), userDoc(fid, opts.user))
+    if (opts.invite !== false) b.set(doc(db, `invites/${NEWKEYS}`), { familyId: fid })
+    return b.commit()
+  }
+  const joinFamily = (
+    db: ReturnType<typeof as>,
+    uid: string,
+    fid = 'famA',
+    code = CODE_A,
+    over: Record<string, unknown> = {},
+  ) => {
+    const b = writeBatch(db)
+    b.set(doc(db, `families/${fid}/members/${uid}`), joinMember(uid, code, over))
+    b.set(doc(db, `users/${uid}`), userDoc(fid))
+    return b.commit()
+  }
+
+  it('lets a verified user create a family with admin member, users doc and first invite', async () => {
+    await assertSucceeds(createFamily(dave(), 'dave'))
+    await assertSucceeds(getDoc(doc(dave(), 'families/famD')))
+    await assertSucceeds(getDoc(doc(dave(), 'users/dave')))
+    await assertSucceeds(getDoc(doc(dave(), `invites/${NEWKEYS}`)))
   })
 
-  it('works with a differently cased token email', async () => {
-    const db = dave(true, 'Dave@X.com')
-    await assertSucceeds(setDoc(doc(db, 'families/famA/members/dave'), memberDoc()))
+  it('rejects a create-family batch missing the users doc or the admin member', async () => {
+    const db = dave()
+    const noUser = writeBatch(db)
+    noUser.set(doc(db, 'families/famD'), familyDoc('dave'))
+    noUser.set(doc(db, 'families/famD/members/dave'), adminMember('dave'))
+    await assertFails(noUser.commit())
+    const noMember = writeBatch(db)
+    noMember.set(doc(db, 'families/famD'), familyDoc('dave'))
+    noMember.set(doc(db, 'users/dave'), userDoc('famD'))
+    await assertFails(noMember.commit())
+    await assertFails(setDoc(doc(db, 'users/dave'), userDoc('famD')))
+    await assertFails(setDoc(doc(db, 'families/famD'), familyDoc('dave')))
   })
 
-  it('rejects an unverified email', async () => {
-    await assertFails(setDoc(doc(dave(false), 'families/famA/members/dave'), memberDoc()))
+  it('rejects an unverified user creating or joining', async () => {
+    await assertFails(createFamily(dave(false), 'dave'))
+    await assertFails(joinFamily(dave(false), 'dave'))
   })
 
-  it('rejects an email that is not on the allowlist', async () => {
-    const db = as('eve', 'eve@x.com')
-    await assertFails(
-      setDoc(doc(db, 'families/famA/members/eve'), memberDoc({ email: 'eve@x.com' })),
-    )
+  it('validates the family document', async () => {
+    await assertFails(createFamily(dave(), 'dave', 'famD', { fam: { createdBy: 'bob' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { fam: { name: '' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { fam: { name: 'x'.repeat(41) } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { fam: { extra: 1 } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { fam: { inviteCode: 'SHORT2' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { fam: { inviteCode: 'ILLEGALOO1' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { fam: { inviteCode: 'lowercase234' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { fam: { createdAt: NOW } }))
   })
 
-  it('rejects joining a different family than the allowlist entry', async () => {
-    await assertFails(setDoc(doc(dave(), 'families/famB/members/dave'), memberDoc()))
+  it('validates the admin member and users documents in a create', async () => {
+    await assertFails(createFamily(dave(), 'dave', 'famD', { member: { role: 'member' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { member: { email: 'x@x.com' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { member: { displayName: '' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { member: { extra: 1 } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { member: { inviteCode: CODE_A } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { user: { familyId: 'famA' } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { user: { extra: 1 } }))
+    await assertFails(createFamily(dave(), 'dave', 'famD', { user: { createdAt: NOW } }))
   })
 
-  it('rejects a role different from the allowlist role', async () => {
-    await assertFails(
-      setDoc(doc(dave(), 'families/famA/members/dave'), memberDoc({ role: 'admin' })),
-    )
+  it('cannot create a family over an existing family id', async () => {
+    await assertFails(createFamily(dave(), 'dave', 'famA'))
   })
 
-  it('rejects a stored email that differs from the token email', async () => {
-    await assertFails(
-      setDoc(doc(dave(), 'families/famA/members/dave'), memberDoc({ email: 'alice@x.com' })),
-    )
+  it('rejects an invite for a new family that does not match the family inviteCode', async () => {
+    const db = dave()
+    const b = writeBatch(db)
+    b.set(doc(db, 'families/famD'), familyDoc('dave'))
+    b.set(doc(db, 'families/famD/members/dave'), adminMember('dave'))
+    b.set(doc(db, 'users/dave'), userDoc('famD'))
+    b.set(doc(db, 'invites/OTHERKEYS23'), { familyId: 'famD' })
+    await assertFails(b.commit())
   })
 
-  it('rejects creating a member document for another uid', async () => {
-    await assertFails(setDoc(doc(dave(), 'families/famA/members/bob2'), memberDoc()))
+  it('lets a verified user join with a valid code', async () => {
+    await assertSucceeds(joinFamily(dave(), 'dave'))
+    await assertSucceeds(getDoc(doc(dave(), 'families/famA/entries/e1')))
+    await assertSucceeds(getDoc(doc(dave(), 'users/dave')))
   })
 
-  it('rejects extra fields on the member document', async () => {
-    await assertFails(setDoc(doc(dave(), 'families/famA/members/dave'), memberDoc({ extra: 1 })))
+  it('cannot join with a wrong, unknown, or other-family code', async () => {
+    await assertFails(joinFamily(dave(), 'dave', 'famA', 'WRONGKEYS23'))
+    await assertFails(joinFamily(dave(), 'dave', 'famA', CODE_B))
+    await assertFails(joinFamily(dave(), 'dave', 'famB', CODE_A))
+    await assertFails(joinFamily(dave(), 'dave', 'famA', 'SHORT2'))
   })
 
-  it('lets only that family admin read the allowlist', async () => {
-    await assertFails(getDoc(doc(bob(), 'allowedEmails/dave@x.com')))
-    await assertFails(getDoc(doc(carol(), 'allowedEmails/dave@x.com')))
-    await assertFails(getDoc(doc(dave(), 'allowedEmails/dave@x.com')))
-    await assertFails(
-      getDoc(doc(env.unauthenticatedContext().firestore(), 'allowedEmails/dave@x.com')),
-    )
-    await assertSucceeds(getDoc(doc(alice(), 'allowedEmails/dave@x.com')))
+  it('cannot join without a code, as admin, or with extra fields', async () => {
+    const db = dave()
+    const noCode = writeBatch(db)
+    noCode.set(doc(db, 'families/famA/members/dave'), {
+      email: 'dave@x.com',
+      displayName: 'dave',
+      role: 'member',
+      createdAt: serverTimestamp(),
+    })
+    noCode.set(doc(db, 'users/dave'), userDoc('famA'))
+    await assertFails(noCode.commit())
+    await assertFails(joinFamily(db, 'dave', 'famA', CODE_A, { role: 'admin' }))
+    await assertFails(joinFamily(db, 'dave', 'famA', CODE_A, { extra: 1 }))
+    await assertFails(joinFamily(db, 'dave', 'famA', CODE_A, { email: 'alice@x.com' }))
+    await assertFails(joinFamily(db, 'dave', 'famA', CODE_A, { displayName: '' }))
   })
 
-  it('lets only that family admin write the allowlist', async () => {
-    const entry = { familyId: 'famA', displayName: 'Zed', role: 'member' }
-    await assertFails(setDoc(doc(bob(), 'allowedEmails/zed@x.com'), entry))
-    await assertFails(setDoc(doc(carol(), 'allowedEmails/zed@x.com'), entry))
-    await assertFails(setDoc(doc(alice(), 'allowedEmails/Zed@x.com'), entry))
-    await assertFails(setDoc(doc(alice(), 'allowedEmails/zed@x.com'), { ...entry, role: 'owner' }))
-    await assertSucceeds(setDoc(doc(alice(), 'allowedEmails/zed@x.com'), entry))
-    await assertSucceeds(deleteDoc(doc(alice(), 'allowedEmails/zed@x.com')))
+  it('cannot join without the users doc, or with a users doc for another family', async () => {
+    const db = dave()
+    await assertFails(setDoc(doc(db, 'families/famA/members/dave'), joinMember('dave')))
+    const b = writeBatch(db)
+    b.set(doc(db, 'families/famA/members/dave'), joinMember('dave'))
+    b.set(doc(db, 'users/dave'), userDoc('famB'))
+    await assertFails(b.commit())
+    await assertFails(setDoc(doc(db, 'users/dave'), userDoc('famA')))
+  })
+
+  it('cannot create member or users docs for another uid', async () => {
+    await assertFails(joinFamily(dave(), 'eve'))
+    const db = dave()
+    const b = writeBatch(db)
+    b.set(doc(db, 'families/famA/members/dave'), joinMember('dave'))
+    b.set(doc(db, 'users/eve'), userDoc('famA'))
+    await assertFails(b.commit())
+    await assertFails(setDoc(doc(db, 'users/eve'), userDoc('famA')))
+  })
+
+  it('cannot be in two families', async () => {
+    await assertFails(joinFamily(bob(), 'bob', 'famB', CODE_B))
+    await assertFails(createFamily(bob(), 'bob'))
+    await assertFails(setDoc(doc(bob(), 'users/bob'), userDoc('famB')))
+    await assertSucceeds(joinFamily(dave(), 'dave'))
+    await assertFails(joinFamily(dave(), 'dave', 'famB', CODE_B))
+    await assertFails(createFamily(dave(), 'dave', 'famE'))
+  })
+
+  it('cannot update or replace the users doc', async () => {
+    await assertFails(updateDoc(doc(bob(), 'users/bob'), { familyId: 'famB' }))
+    await assertFails(setDoc(doc(bob(), 'users/bob'), userDoc('famB')))
+    await assertFails(updateDoc(doc(bob(), 'users/bob'), { extra: 1 }))
+  })
+
+  it('lets a user read only their own users doc', async () => {
+    await assertSucceeds(getDoc(doc(bob(), 'users/bob')))
+    await assertFails(getDoc(doc(bob(), 'users/alice')))
+    await assertFails(getDoc(doc(alice(), 'users/carol')))
+    await assertFails(getDoc(doc(as('bob', 'bob@x.com', false), 'users/bob')))
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'users/bob')))
+  })
+
+  it('needs the member doc gone before the users doc can be deleted', async () => {
+    const db = bob()
+    await assertFails(deleteDoc(doc(db, 'users/bob')))
+    const b = writeBatch(db)
+    b.delete(doc(db, 'families/famA/members/bob'))
+    await assertSucceeds(b.commit())
+  })
+
+  it('lets a member leave in one batch and the doc is gone', async () => {
+    const db = bob()
+    const b = writeBatch(db)
+    b.delete(doc(db, 'families/famA/members/bob'))
+    b.delete(doc(db, 'users/bob'))
+    await assertSucceeds(b.commit())
+    await assertFails(getDoc(doc(db, 'families/famA/entries/e1')))
+  })
+
+  it('stops an admin leaving or removing themselves', async () => {
+    const db = alice()
+    const b = writeBatch(db)
+    b.delete(doc(db, 'families/famA/members/alice'))
+    b.delete(doc(db, 'users/alice'))
+    await assertFails(b.commit())
+    await assertFails(deleteDoc(doc(db, 'families/famA/members/alice')))
+    await assertFails(deleteDoc(doc(db, 'users/alice')))
+  })
+
+  it('lets an admin remove a member (both docs), but a member cannot remove anyone', async () => {
+    const mb = bob()
+    const bad = writeBatch(mb)
+    bad.delete(doc(mb, 'families/famA/members/alice'))
+    bad.delete(doc(mb, 'users/alice'))
+    await assertFails(bad.commit())
+    const db = alice()
+    const b = writeBatch(db)
+    b.delete(doc(db, 'families/famA/members/bob'))
+    b.delete(doc(db, 'users/bob'))
+    await assertSucceeds(b.commit())
+  })
+
+  it('stops an admin of another family removing a member', async () => {
+    const db = carol()
+    const b = writeBatch(db)
+    b.delete(doc(db, 'families/famA/members/bob'))
+    b.delete(doc(db, 'users/bob'))
+    await assertFails(b.commit())
+    await assertFails(deleteDoc(doc(db, 'users/bob')))
+  })
+
+  it('stops removing only the users doc and keeping the member doc', async () => {
+    await assertFails(deleteDoc(doc(alice(), 'users/bob')))
+  })
+
+  it('lets a removed user create a new users doc again (join or create)', async () => {
+    const db = alice()
+    const rm = writeBatch(db)
+    rm.delete(doc(db, 'families/famA/members/bob'))
+    rm.delete(doc(db, 'users/bob'))
+    await assertSucceeds(rm.commit())
+    await assertSucceeds(joinFamily(bob(), 'bob', 'famB', CODE_B))
+    await assertFails(getDoc(doc(bob(), 'families/famA/entries/e1')))
+    await assertSucceeds(getDoc(doc(bob(), 'families/famB')))
+  })
+
+  it('lets a user who left create their own family', async () => {
+    const db = bob()
+    const b = writeBatch(db)
+    b.delete(doc(db, 'families/famA/members/bob'))
+    b.delete(doc(db, 'users/bob'))
+    await assertSucceeds(b.commit())
+    await assertSucceeds(createFamily(bob(), 'bob'))
+  })
+
+  it('keeps two families isolated after joins', async () => {
+    await assertSucceeds(joinFamily(dave(), 'dave'))
+    await assertSucceeds(joinFamily(eve(), 'eve', 'famB', CODE_B))
+    await assertFails(getDoc(doc(dave(), 'families/famB/entries/x')))
+    await assertFails(getDoc(doc(eve(), 'families/famA/entries/e1')))
+    await assertFails(setDoc(doc(eve(), 'families/famA/entries/x'), entryDoc('eve')))
+    await assertFails(getDoc(doc(dave(), 'families/famB')))
+  })
+
+  describe('legacy claim', () => {
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore()
+        await setDoc(doc(db, 'families/family'), { name: 'Old', createdAt: NOW })
+        await setDoc(doc(db, 'families/family/members/zoe'), {
+          email: 'zoe@x.com',
+          displayName: 'Zoe',
+          role: 'member',
+          createdAt: NOW,
+        })
+      })
+    })
+    const zoe = () => as('zoe', 'zoe@x.com')
+
+    it('lets an existing family member create their own users doc', async () => {
+      await assertSucceeds(setDoc(doc(zoe(), 'users/zoe'), userDoc('family')))
+    })
+
+    it('rejects non-members, other uids, other families, and unverified users', async () => {
+      await assertFails(setDoc(doc(dave(), 'users/dave'), userDoc('family')))
+      await assertFails(setDoc(doc(zoe(), 'users/dave'), userDoc('family')))
+      await assertFails(setDoc(doc(zoe(), 'users/zoe'), userDoc('famA')))
+      await assertFails(setDoc(doc(as('zoe', 'zoe@x.com', false), 'users/zoe'), userDoc('family')))
+      await assertFails(setDoc(doc(zoe(), 'users/zoe'), userDoc('family', { extra: 1 })))
+    })
+  })
+})
+
+describe('invites', () => {
+  const CODE_A = 'FAMAKEY234'
+  const dave = () => as('dave', 'dave@x.com')
+
+  it('lets any verified user get an invite, but never list them', async () => {
+    await assertSucceeds(getDoc(doc(dave(), `invites/${CODE_A}`)))
+    await assertSucceeds(getDoc(doc(bob(), `invites/${CODE_A}`)))
+    await assertFails(getDocs(collection(dave(), 'invites')))
+    await assertFails(getDocs(collection(alice(), 'invites')))
+    await assertFails(getDoc(doc(as('dave', 'dave@x.com', false), `invites/${CODE_A}`)))
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), `invites/${CODE_A}`)))
+  })
+
+  it('lets only that family admin create or delete an invite', async () => {
+    await assertFails(setDoc(doc(bob(), 'invites/BOBSKEYS234'), { familyId: 'famA' }))
+    await assertFails(setDoc(doc(carol(), 'invites/CAROLSKEYS2'), { familyId: 'famA' }))
+    await assertFails(setDoc(doc(dave(), 'invites/DAVESKEYS23'), { familyId: 'famA' }))
+    await assertSucceeds(setDoc(doc(alice(), 'invites/ADMNKEYS234'), { familyId: 'famA' }))
+    await assertFails(deleteDoc(doc(bob(), 'invites/ADMNKEYS234')))
+    await assertFails(deleteDoc(doc(carol(), 'invites/ADMNKEYS234')))
+    await assertSucceeds(deleteDoc(doc(alice(), 'invites/ADMNKEYS234')))
+  })
+
+  it('validates the invite code and shape', async () => {
+    const db = alice()
+    await assertFails(setDoc(doc(db, 'invites/SHORT2'), { familyId: 'famA' }))
+    await assertFails(setDoc(doc(db, 'invites/ILLEGALOO1'), { familyId: 'famA' }))
+    await assertFails(setDoc(doc(db, 'invites/lowercase234'), { familyId: 'famA' }))
+    await assertFails(setDoc(doc(db, `invites/${'A'.repeat(21)}`), { familyId: 'famA' }))
+    await assertFails(setDoc(doc(db, 'invites/ADMNKEYS234'), { familyId: 'famA', extra: 1 }))
+    await assertFails(setDoc(doc(db, 'invites/ADMNKEYS234'), {}))
+  })
+
+  it('cannot overwrite an existing invite (no update)', async () => {
+    await assertFails(setDoc(doc(carol(), `invites/${CODE_A}`), { familyId: 'famB' }))
+    await assertFails(setDoc(doc(alice(), `invites/${CODE_A}`), { familyId: 'famA' }))
+    await assertFails(updateDoc(doc(alice(), `invites/${CODE_A}`), { familyId: 'famB' }))
+  })
+
+  it('lets an admin regenerate: delete old, create new, update the family inviteCode', async () => {
+    const db = alice()
+    const b = writeBatch(db)
+    b.delete(doc(db, `invites/${CODE_A}`))
+    b.set(doc(db, 'invites/REGENKEYS23'), { familyId: 'famA' })
+    b.update(doc(db, 'families/famA'), { inviteCode: 'REGENKEYS23' })
+    await assertSucceeds(b.commit())
+    const gone = await getDoc(doc(db, `invites/${CODE_A}`))
+    const fresh = await getDoc(doc(db, 'invites/REGENKEYS23'))
+    if (gone.exists() || !fresh.exists()) throw new Error('regenerate did not apply')
+  })
+
+  it('stops a member, another admin, or a bad code updating the family inviteCode', async () => {
+    const mb = bob()
+    const b1 = writeBatch(mb)
+    b1.set(doc(mb, 'invites/REGENKEYS23'), { familyId: 'famA' })
+    b1.update(doc(mb, 'families/famA'), { inviteCode: 'REGENKEYS23' })
+    await assertFails(b1.commit())
+    await assertFails(updateDoc(doc(alice(), 'families/famA'), { inviteCode: 'NOKEYSAT234' }))
+    await assertFails(updateDoc(doc(alice(), 'families/famA'), { name: 'Renamed' }))
+    await assertFails(updateDoc(doc(carol(), 'families/famA'), { inviteCode: 'REGENKEYS23' }))
+    await assertFails(deleteDoc(doc(alice(), 'families/famA')))
   })
 })
 

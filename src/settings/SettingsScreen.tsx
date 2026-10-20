@@ -3,7 +3,9 @@ import { signOut } from 'firebase/auth'
 import type { Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import type { Role, Store } from '../data/types'
+import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
+import { readySession } from './sessionOf'
 import { StoresTab } from './StoresTab'
 import './settings.css'
 
@@ -75,6 +77,7 @@ export default function SettingsScreen({ actor, role, stores, itemCount, onOpenI
                 <AdminSection actor={actor} stores={stores} />
               </Suspense>
             )}
+            {role !== 'admin' && <LeaveSection actor={actor} role={role} />}
             <section aria-labelledby="account-h" className="st-section">
               <h3 id="account-h">Account</h3>
               <button
@@ -89,5 +92,37 @@ export default function SettingsScreen({ actor, role, stores, itemCount, onOpenI
         )}
       </div>
     </main>
+  )
+}
+
+function LeaveSection({ actor, role }: { actor: Actor; role: Role }) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function leave() {
+    if (!window.confirm('Leave this family? You can create or join a family again afterwards.'))
+      return
+    setBusy(true)
+    setError('')
+    try {
+      await leaveFamily(readySession(actor, role))
+      // Re-resolves the session: with no family left, the onboarding screen shows.
+      // Forget the saved Settings view, so a later join opens on Home.
+      history.replaceState(null, '')
+      window.location.reload()
+    } catch {
+      setError('Could not leave. Check your connection and try again.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="leave-h" className="st-section">
+      <h3 id="leave-h">Membership</h3>
+      <button type="button" disabled={busy} onClick={() => void leave()}>
+        Leave family
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </section>
   )
 }

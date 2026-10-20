@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { allowEmail, resetEmulators, uniqueEmail } from './emulator'
-import { confirmEmail, createAccount, expectNoViolations, openSettings } from './helpers'
+import { resetEmulators, SEED_CODE, seedFamily, uniqueEmail } from './emulator'
+import {
+  confirmEmail,
+  createAccount,
+  expectNoViolations,
+  joinWithCode,
+  openSettings,
+} from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -14,26 +20,27 @@ test('login screen is accessible in light and dark', async ({ page }, info) => {
   }
 })
 
-test('a user who is not on the allowlist sees nothing', async ({ page }) => {
+test('a verified user with no family sees only onboarding', async ({ page }) => {
   const email = uniqueEmail('stranger')
   await createAccount(page, email)
   await expect(page.getByLabel('Add an item')).toHaveCount(0)
   await confirmEmail(page, email)
-  await expect(page.getByRole('heading', { name: 'Not on the family list' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Set up your family' })).toBeVisible()
   await expect(page.getByLabel('Add an item')).toHaveCount(0)
   await expectNoViolations(page)
 })
 
-test('an allowlisted user adds 5, checks 2, undoes a delete, and stays signed in', async ({
+test('a family member adds 5, checks 2, undoes a delete, and stays signed in', async ({
   page,
   browser,
 }, info) => {
   const email = uniqueEmail('member')
-  await allowEmail(email)
+  await seedFamily()
   await createAccount(page, email)
   // Unverified: the gate is all they see.
   await expect(page.getByLabel('Add an item')).toHaveCount(0)
   await confirmEmail(page, email)
+  await joinWithCode(page, SEED_CODE)
 
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   await expect(page.getByLabel('Add an item')).toBeVisible()
@@ -87,9 +94,10 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
   page,
 }, info) => {
   const email = uniqueEmail('router')
-  await allowEmail(email)
+  await seedFamily()
   await createAccount(page, email)
   await confirmEmail(page, email)
+  await joinWithCode(page, SEED_CODE)
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
 
   const add = async (text: string) => {

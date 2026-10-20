@@ -1,16 +1,30 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { allowEmail, deleteDocument, resetEmulators, uniqueEmail } from './emulator'
-import { checkBothThemes, confirmEmail, createAccount, joinFamily, openSettings } from './helpers'
+import {
+  deleteDocument,
+  familyByName,
+  documentExists,
+  inviteCodeOf,
+  resetEmulators,
+  uniqueEmail,
+} from './emulator'
+import {
+  checkBothThemes,
+  confirmEmail,
+  createAccount,
+  clickAndConfirm,
+  createFamily,
+  joinFamily,
+  joinWithCode,
+  openSettings,
+} from './helpers'
+
+const FAMILY = 'Boss family'
 
 test.beforeEach(resetEmulators)
 
 async function joinAsAdmin(page: Page) {
-  const email = uniqueEmail('admin')
-  await allowEmail(email, 'admin')
-  await createAccount(page, email, 'Boss')
-  await confirmEmail(page, email)
-  await expect(page.getByLabel('Add an item')).toBeVisible()
+  await createFamily(page, 'Boss', FAMILY)
 }
 
 const add = async (page: Page, text: string) => {
@@ -26,7 +40,7 @@ test('any member manages stores, but sees no admin tools', async ({ page }, info
   await page.getByRole('tab', { name: 'Family & account' }).click()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Backup' })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Family' })).toHaveCount(0)
+  await expect(page.getByText('Invite code')).toHaveCount(0)
   await page.getByRole('tab', { name: 'Stores' }).click()
 
   // Add, rename, emoji, recolor, reorder, hide, restore.
@@ -95,7 +109,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await page.getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('checkbox', { name: 'milk' })).toHaveCount(0)
   const eggs = backup.entries.find((e) => e.displayText === 'eggs')!
-  await deleteDocument(`families/family/entries/${eggs.id}`)
+  await deleteDocument(`families/${(await familyByName(FAMILY)).id}/entries/${eggs.id}`)
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toHaveCount(0)
 
   await openSettings(page)
@@ -109,7 +123,10 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
 })
 
-test('admin refuses a file that is not a backup, and manages the allowlist', async ({ page }) => {
+test('admin refuses a file that is not a backup, and regenerates the invite code', async ({
+  page,
+  browser,
+}) => {
   await joinAsAdmin(page)
   await openSettings(page)
   await page.getByRole('tab', { name: 'Family & account' }).click()
@@ -121,38 +138,27 @@ test('admin refuses a file that is not a backup, and manages the allowlist', asy
   await expect(page.getByText(/not a Shoppy backup/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Import now' })).toHaveCount(0)
 
-  await page.getByLabel('Email to allow').fill('Guest@Example.com')
-  await page.getByLabel('Their name').fill('Guest')
-  await page.getByRole('button', { name: 'Allow this email' }).click()
-  await expect(page.getByText('guest@example.com can now create an account.')).toBeVisible()
-  page.once('dialog', (d) => void d.accept())
-  await page.getByRole('button', { name: /Remove guest@example.com from the allowed list/ }).click()
-  await expect(page.getByText('guest@example.com was removed.')).toBeVisible()
-})
+  const oldCode = await inviteCodeOf(FAMILY)
+  await expect(page.getByText(oldCode)).toBeVisible()
+  await clickAndConfirm(page, page.getByRole('button', { name: 'Regenerate' }))
+  await expect.poll(() => inviteCodeOf(FAMILY)).not.toBe(oldCode)
+  const newCode = await inviteCodeOf(FAMILY)
+  await expect(page.getByText(newCode)).toBeVisible()
+  expect(await documentExists(`invites/${oldCode}`)).toBe(false)
+  expect(await documentExists(`invites/${newCode}`)).toBe(true)
 
-test('removing a member also takes them off the allowlist, so they cannot rejoin', async ({
-  page,
-  browser,
-}) => {
-  await joinAsAdmin(page)
-  const guestContext = await browser.newContext({ viewport: page.viewportSize() })
-  const guest = await guestContext.newPage()
-  const email = await joinFamily(guest, 'Guest')
-
-  await openSettings(page)
-  await page.getByRole('tab', { name: 'Family & account' }).click()
-  await expect(page.getByText(email)).toBeVisible()
-  page.once('dialog', (d) => void d.accept())
-  await page.getByRole('button', { name: /Remove member Guest/ }).click()
-  await expect(page.getByText('Guest was removed.')).toBeVisible()
-  await expect(page.getByText(email)).toHaveCount(0)
-
-  // Their next load: no member doc, and they are no longer allowed to make one.
-  await guest.reload()
-  await expect(guest.getByRole('heading', { name: 'Not on the family list' })).toBeVisible({
-    timeout: 15_000,
-  })
-  await guestContext.close()
+  // The old code no longer works for a newcomer; the new one does.
+  const newcomerContext = await browser.newContext({ viewport: page.viewportSize() })
+  const newcomer = await newcomerContext.newPage()
+  const email = uniqueEmail('late')
+  await createAccount(newcomer, email, 'Late')
+  await confirmEmail(newcomer, email)
+  await joinWithCode(newcomer, oldCode)
+  await expect(newcomer.getByText('That invite code is not valid')).toBeVisible()
+  await newcomer.getByLabel('Invite code').fill(newCode)
+  await newcomer.getByRole('button', { name: /^Join/ }).last().click()
+  await expect(newcomer.getByLabel('Add an item')).toBeVisible()
+  await newcomerContext.close()
 })
 
 test('reopening online with a saved list never shows the Offline banner', async ({ page }) => {

@@ -50,15 +50,14 @@ You do these once. Steps 2 to 8 are done in the Firebase console
    firebase deploy --only hosting
    ```
 8. **Restrict the API key and lower the Auth quota** (see "Security settings" below).
-9. **Bootstrap the first admin** (the app cannot do this itself, on purpose). In the console,
-   Firestore Database, Data:
-   1. Create the document `families/family` with fields `name` (string, "Family") and
-      `createdAt` (timestamp, now).
-   2. Create the document `allowedEmails/<your email in lowercase>` with fields `familyId`
-      ("family"), `displayName` (your name) and `role` ("admin").
-   3. Open the site, tap **Create account** with that email, click the link in the verification
-      email, then tap "I've verified my email". You are the admin.
-10. **Add family members** in the app: Settings, Family, "Allow this email" (see the runbooks).
+9. **Create the first family.** There is no allowlist any more. Open the site, tap **Create account**,
+   click the link in the verification email, tap "I've verified my email", then on "Set up your
+   family" tap **Create a family** and give it a name. You are its admin.
+   - Existing install (the old `families/family`): each existing member just opens the app once.
+     It creates their `users/{uid}` record through a temporary migration rule. Then the admin
+     opens Settings and makes the first invite code. After everyone has signed in once, ask for the
+     cleanup that removes the temporary rule from `firestore.rules`, and redeploy rules.
+10. **Invite people** in the app: Settings, Family, share the invite code (see the runbooks).
 11. **Install it on each phone** (below).
 
 ## Installing the app on a phone
@@ -70,7 +69,7 @@ You do these once. Steps 2 to 8 are done in the Firebase console
   app). Log in once.
 
 After that nobody should see the login screen again, unless they tap Sign out, change their
-password, are removed by the admin, or clear the browser data.
+password, are removed by the admin or leave the family, or clear the browser data.
 
 ## Security settings (Google Cloud console)
 
@@ -88,30 +87,34 @@ Both are in https://console.cloud.google.com with the project `shoppy-winr` sele
 
 ### Add a family member
 
-1. Open Shoppy as admin: **Settings**, **Family**, "Email to allow".
-2. Type their email, their name, pick the role (**member**, unless they should manage the family),
-   tap **Allow this email**.
-3. Tell them to open the site (or the installed app), tap **Create account** with that exact
-   email, click the link in the verification email, then tap "I've verified my email".
+1. Open Shoppy as admin: **Settings**, **Family**. Copy the invite code and send it to them
+   (for example in a message). **Regenerate** gives a new code and stops the old one, which is
+   worth doing if a code went to the wrong place.
+2. They open the site or installed app, tap **Create account**, click the link in the verification
+   email, tap "I've verified my email", then tap **Join with code** and type the code.
 
-A person who is not on the allowed list sees "Not on the family list" and nothing else.
+Anyone with a verified email can sign up now. Without a family they see only "Set up your family":
+they can create their own family or join one with a code. Nobody can be in two families at once.
+A wrong code shows "That invite code is not valid".
 
 ### Remove a member, or someone lost a phone
 
-1. **Settings**, **Family**, Members: tap **Remove** next to their name. This deletes their member
-   record and takes their email off the allowed list, so they cannot join again. Their access
-   ends on their next request.
-2. Firebase console, Authentication, Users: find them and **Disable** the account (or delete it).
-3. If they just got a new phone, they can be added again with the "Add a family member" runbook.
+1. **Settings**, **Family**, Members: tap **Remove** next to their name and confirm. This deletes
+   their member record and their `users/{uid}` record. Their access ends on their next request,
+   and they see "Set up your family" again. They can join again with a code, so regenerate the
+   code first if they should stay out.
+2. Firebase console, Authentication, Users: find them and **Disable** the account (or delete it)
+   if the phone was lost or they must not come back at all.
 
-If the removed person is the only admin, do not remove them: promote another admin first in the
-console (change `role` on their `members` document).
+A member can also leave on their own: **Settings**, **Leave family**. The admin cannot remove or
+leave themselves, so a family always has an admin.
 
 ### Quota exceeded (the Spark plan ran out for the day)
 
 Symptoms: saving fails or the list says it could not load, though the phone is online. Firestore
 on Spark allows 50,000 reads and 20,000 writes a day, which resets around midnight Pacific time.
-The family normally uses well under 2,000 reads and 500 writes a day.
+That limit is shared by every family on the project. A family normally uses well under 2,000
+reads and 500 writes a day, so plan for about 20 families at most.
 
 1. Do nothing for a few hours. Phones keep the list and queue changes; they sync when the quota
    resets. Nothing is lost.
@@ -167,7 +170,7 @@ pm` to your PATH.
 
 ## Privacy and safety notes
 
-- Only verified, allowed family members can read or write anything. Everything else is denied by
+- Only verified members of a family can read or write that family's data, and only that family's. Signup is open, so App Check enforcement and verified email are the main abuse controls. Everything else is denied by
   the Firestore rules (`firestore.rules`), which have their own tests (`npm run test:rules`).
 - No analytics, ads or trackers. The Firebase web config in the built app is public by design.
 - Never put a service-account key, a CLI token or any secret in this repo. A pre-commit check

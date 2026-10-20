@@ -8,9 +8,16 @@ export type Session =
   | { status: 'loading' }
   | { status: 'signedOut' }
   | { status: 'unverified'; email: string }
-  | { status: 'notAllowed'; email: string }
+  | { status: 'onboarding'; uid: string; email: string; displayName: string }
   | { status: 'error'; message: string }
-  | { status: 'ready'; uid: string; email: string; displayName: string; role: Role }
+  | {
+      status: 'ready'
+      uid: string
+      familyId: string
+      email: string
+      displayName: string
+      role: Role
+    }
 
 export function useSession(): { session: Session; recheck: () => Promise<void> } {
   const [session, setSession] = useState<Session>({ status: 'loading' })

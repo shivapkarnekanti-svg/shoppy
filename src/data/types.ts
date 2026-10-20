@@ -73,6 +73,7 @@ export const LIMITS = {
   quantity: 20,
   note: 200,
   storeName: 30,
+  familyName: 40,
   aliasCount: 20,
   aliasLength: 40,
 } as const

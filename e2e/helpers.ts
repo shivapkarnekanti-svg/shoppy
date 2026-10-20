@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
-import { allowEmail, uniqueEmail, verifyEmail } from './emulator'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { SEED_CODE, seedFamily, uniqueEmail, verifyEmail } from './emulator'
 
 const PASSWORD = 'correct-horse-battery'
 
@@ -19,14 +19,64 @@ export async function confirmEmail(page: Page, email: string) {
   await page.getByRole('button', { name: "I've verified my email" }).click()
 }
 
-/** An allowlisted family member, signed in and looking at the list. */
-export async function joinFamily(page: Page, name: string) {
+/** Onboarding, join path: "Join with code", type the code, submit. */
+export async function joinWithCode(page: Page, code: string) {
+  await expect(page.getByRole('heading', { name: 'Set up your family' })).toBeVisible()
+  await page.getByRole('button', { name: 'Join with code' }).click()
+  await page.getByLabel('Invite code').fill(code)
+  // The chooser button and the submit button may share a name; the submit is the last one.
+  await page.getByRole('button', { name: /^Join/ }).last().click()
+}
+
+/** Onboarding, create path: "Create a family", type the name, submit. */
+export async function createFamilyNamed(page: Page, familyName: string) {
+  await expect(page.getByRole('heading', { name: 'Set up your family' })).toBeVisible()
+  await page.getByRole('button', { name: 'Create a family' }).click()
+  await page.getByLabel('Family name').fill(familyName)
+  await page
+    .getByRole('button', { name: /^Create/ })
+    .last()
+    .click()
+}
+
+/** A verified new account that creates its own family and so becomes its admin. */
+export async function createFamily(page: Page, name: string, familyName: string) {
   const email = uniqueEmail(name.toLowerCase())
-  await allowEmail(email)
   await createAccount(page, email, name)
   await confirmEmail(page, email)
+  await createFamilyNamed(page, familyName)
   await expect(page.getByLabel('Add an item')).toBeVisible()
   return email
+}
+
+/** A verified new account that joins the seeded family (or another, by code) as a member. */
+export async function joinFamily(page: Page, name: string, code = SEED_CODE) {
+  if (code === SEED_CODE) await seedFamily()
+  const email = uniqueEmail(name.toLowerCase())
+  await createAccount(page, email, name)
+  await confirmEmail(page, email)
+  await joinWithCode(page, code)
+  await expect(page.getByLabel('Add an item')).toBeVisible()
+  return email
+}
+
+/** Click something that asks "are you sure" (a native confirm or an in-page dialog) and agree. */
+export async function clickAndConfirm(
+  page: Page,
+  target: Locator,
+  confirmName = /^(Leave|Remove|Confirm|Yes)/,
+) {
+  page.once('dialog', (d) => void d.accept())
+  await target.click()
+  const sheet = page.getByRole('alertdialog').or(page.getByRole('dialog'))
+  const yes = sheet.getByRole('button', { name: confirmName })
+  if (
+    await yes
+      .first()
+      .isVisible({ timeout: 500 })
+      .catch(() => false)
+  )
+    await yes.first().click()
 }
 
 export async function expectNoViolations(page: Page) {

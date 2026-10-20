@@ -49,6 +49,7 @@ const UNDO_MS = 5000
 
 interface Props {
   uid: string
+  familyId: string
   displayName: string
   role: Role
 }
@@ -60,12 +61,12 @@ const LIST: View = { kind: 'list' }
 /** The view saved in the browser history entry, so reload and the back button land in the right place. */
 const savedView = (state: unknown): View => (state as { view?: View } | null)?.view ?? LIST
 
-export function ShoppingList({ uid, displayName, role }: Props) {
-  const { stores, entries, items, loaded, error, fromCache, pending } = useFamilyData()
+export function ShoppingList({ uid, familyId, displayName, role }: Props) {
+  const { stores, entries, items, loaded, error, fromCache, pending } = useFamilyData(familyId)
   const offline = useOffline(fromCache)
   const actor = useMemo<Actor>(
-    () => ({ db: database(), uid, name: displayName }),
-    [uid, displayName],
+    () => ({ db: database(), uid, name: displayName, familyId }),
+    [uid, familyId, displayName],
   )
   const [text, setText] = useState('')
   /** A store picked on the preview chip: undefined = decide by the item, null = "Any store". */

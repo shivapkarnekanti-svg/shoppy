@@ -12,7 +12,6 @@ import {
 } from 'firebase/firestore'
 import { countReads } from '../dev/counters'
 import { database } from '../database'
-import { FAMILY_ID } from '../firebase'
 import { entryConverter, itemConverter, storeConverter } from './converters'
 import type { WithId } from './group'
 import type { Entry, Item, Store } from './types'
@@ -31,19 +30,22 @@ interface FamilyData {
 }
 
 const DAY_MS = 86_400_000
-const col = (db: Firestore, name: string) => collection(db, `families/${FAMILY_ID}/${name}`)
+const col = (db: Firestore, familyId: string, name: string) =>
+  collection(db, `families/${familyId}/${name}`)
 
-const storesQuery = (db: Firestore) => col(db, 'stores').withConverter(storeConverter)
-const itemsQuery = (db: Firestore) => col(db, 'items').withConverter(itemConverter)
+const storesQuery = (db: Firestore, fid: string) =>
+  col(db, fid, 'stores').withConverter(storeConverter)
+const itemsQuery = (db: Firestore, fid: string) =>
+  col(db, fid, 'items').withConverter(itemConverter)
 
 /**
  * Open entries, plus entries checked in the last 30 days. Older checked entries stay out of the
  * live listener; a history view would fetch them once. `checkedAt` is written with the device
  * clock (see `setChecked`), so a fresh check still matches this filter before the server answers.
  */
-const entriesQuery = (db: Firestore) =>
+const entriesQuery = (db: Firestore, fid: string) =>
   query(
-    col(db, 'entries').withConverter(entryConverter),
+    col(db, fid, 'entries').withConverter(entryConverter),
     and(
       where('deletedAt', '==', null),
       or(
@@ -65,7 +67,8 @@ const WAITING: Status = { ready: false, fromCache: true, pending: false }
  * so memoized rows do not re-render when a neighbour changes.
  */
 function useListener<T extends object>(
-  build: (db: Firestore) => Query<T>,
+  familyId: string,
+  build: (db: Firestore, familyId: string) => Query<T>,
   onError: (e: Error) => void,
 ): { docs: WithId<T>[]; status: Status } {
   const [byId, setById] = useState<Map<string, WithId<T>>>(() => new Map())
@@ -74,7 +77,7 @@ function useListener<T extends object>(
   useEffect(() => {
     let first = true
     return onSnapshot(
-      build(database()),
+      build(database(), familyId),
       // Metadata changes carry "the server has confirmed this" (fromCache false) even when no
       // document changed. Without them a list that matches the saved copy keeps saying "offline".
       { includeMetadataChanges: true },
@@ -112,7 +115,7 @@ function useListener<T extends object>(
       },
       onError,
     )
-  }, [build, onError])
+  }, [familyId, build, onError])
 
   return { docs: useMemo(() => [...byId.values()], [byId]), status }
 }
@@ -123,12 +126,12 @@ const logAndFlag = (setError: (v: boolean) => void) => (e: Error) => {
 }
 
 /** The three listeners (stores, entries, items), detached on unmount. */
-export function useFamilyData(): FamilyData {
+export function useFamilyData(familyId: string): FamilyData {
   const [error, setError] = useState(false)
   const onError = useMemo(() => logAndFlag(setError), [])
-  const stores = useListener(storesQuery, onError)
-  const entries = useListener(entriesQuery, onError)
-  const items = useListener(itemsQuery, onError)
+  const stores = useListener(familyId, storesQuery, onError)
+  const entries = useListener(familyId, entriesQuery, onError)
+  const items = useListener(familyId, itemsQuery, onError)
   const all = [stores.status, entries.status, items.status]
 
   return {

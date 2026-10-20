@@ -25,9 +25,11 @@ it('shows only the check-your-email screen to an unverified user', () => {
   expect(screen.queryByLabelText('Add an item')).toBeNull()
 })
 
-it('shows nothing of the list to a user who is not on the allowlist', () => {
-  state.session = { status: 'notAllowed', email: 'a@x.com' } as never
+it('offers create or join, and nothing of the list, to a user with no family', async () => {
+  state.session = { status: 'onboarding', uid: 'u', email: 'a@x.com', displayName: 'A' } as never
   render(<App />)
-  expect(screen.getByRole('heading', { name: 'Not on the family list' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Set up your family' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Create a family' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Join with code' })).toBeTruthy()
   expect(screen.queryByLabelText('Add an item')).toBeNull()
 })

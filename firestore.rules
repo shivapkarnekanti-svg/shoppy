@@ -74,48 +74,131 @@ service cloud.firestore {
         && d.updatedBy == request.auth.uid;
     }
 
-    // ---- allowlist (admin only) ---------------------------------------
+    // ---- multi-family: users lock, invites, families ------------------
+    //
+    // users/{uid} = {familyId, createdAt} is the one-family lock. It is created
+    // in the same batch as either a new family (creator, admin) or a join
+    // (member via invite code), and checked here with getAfter. Never updated.
+    // invites/{code} = {familyId}. The doc ID is the code: 10 to 20 characters
+    // from a 32-character alphabet without look-alikes, which is A-Z without
+    // I and O, plus the digits 2-9: ABCDEFGHJKLMNPQRSTUVWXYZ23456789
 
-    function allowedShape(d) {
-      return d.keys().hasOnly(['familyId', 'displayName', 'role'])
-        && d.keys().hasAll(['familyId', 'displayName', 'role'])
-        && isStr(d.familyId, 1, 60)
-        && isStr(d.displayName, 1, 40)
-        && isRole(d.role);
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
     }
 
-    match /allowedEmails/{email} {
-      allow read, delete: if isAdmin(resource.data.familyId);
-      allow create: if email == email.lower()
-        && allowedShape(request.resource.data)
-        && isAdmin(request.resource.data.familyId);
-      allow update: if allowedShape(request.resource.data)
-        && isAdmin(resource.data.familyId)
-        && isAdmin(request.resource.data.familyId);
+    function familyPath(f) {
+      return /databases/$(database)/documents/families/$(f);
+    }
+
+    function invitePath(code) {
+      return /databases/$(database)/documents/invites/$(code);
+    }
+
+    function validCode(c) {
+      return c is string && c.size() >= 10 && c.size() <= 20
+        && c.matches('^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]+$');
+    }
+
+    function userShape(d) {
+      return d.keys().hasOnly(['familyId', 'createdAt'])
+        && d.keys().hasAll(['familyId', 'createdAt'])
+        && isStr(d.familyId, 1, 60)
+        && d.createdAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow get: if isVerified() && uid == request.auth.uid;
+
+      // Own doc only, never replaced (create fails if it exists), and only with
+      // a family create, a join, or the temporary legacy claim.
+      allow create: if isVerified()
+        && uid == request.auth.uid
+        && userShape(request.resource.data)
+        && (
+          // New family: the family and its admin member doc are in this batch.
+          (!exists(familyPath(request.resource.data.familyId))
+            && getAfter(familyPath(request.resource.data.familyId)).data.createdBy == uid
+            && getAfter(memberPath(request.resource.data.familyId, uid)).data.role == 'admin')
+          // Join: the member doc (validated against the invite) is in this batch.
+          || (exists(familyPath(request.resource.data.familyId))
+            && !exists(memberPath(request.resource.data.familyId, uid))
+            && getAfter(memberPath(request.resource.data.familyId, uid)).data.role == 'member')
+          // TEMPORARY legacy claim for the original family. Remove after everyone has signed in once.
+          || (request.resource.data.familyId == 'family'
+            && exists(memberPath('family', uid)))
+        );
+
+      // Leave (self) or removal (that family admin). The member doc must go in the same batch.
+      allow delete: if isVerified()
+        && !existsAfter(memberPath(resource.data.familyId, uid))
+        && (uid == request.auth.uid
+          || isAdmin(resource.data.familyId));
+    }
+
+    match /invites/{code} {
+      // get only: no list, so codes cannot be enumerated.
+      allow get: if isVerified();
+
+      // Create: that family admin, or the creator in the batch that creates the family.
+      allow create: if isVerified()
+        && validCode(code)
+        && request.resource.data.keys().hasOnly(['familyId'])
+        && request.resource.data.keys().hasAll(['familyId'])
+        && isStr(request.resource.data.familyId, 1, 60)
+        && (isAdmin(request.resource.data.familyId)
+          || (!exists(familyPath(request.resource.data.familyId))
+            && getAfter(familyPath(request.resource.data.familyId)).data.createdBy == request.auth.uid
+            && getAfter(familyPath(request.resource.data.familyId)).data.inviteCode == code));
+
+      allow delete: if isAdmin(resource.data.familyId);
     }
 
     // ---- families ------------------------------------------------------
 
     match /families/{familyId} {
-      // Created in the Firebase console only.
       allow read: if isMember(familyId);
-      allow write: if false;
+
+      // Create: auto-ID family, in the same batch as the creator's admin member doc and users doc.
+      allow create: if isVerified()
+        && request.resource.data.keys().hasOnly(['name', 'createdBy', 'inviteCode', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'createdBy', 'inviteCode', 'createdAt'])
+        && isStr(request.resource.data.name, 1, 40)
+        && request.resource.data.createdBy == request.auth.uid
+        && validCode(request.resource.data.inviteCode)
+        && request.resource.data.createdAt == request.time
+        && getAfter(memberPath(familyId, request.auth.uid)).data.role == 'admin';
+
+      // Regenerate invite: an admin changes only inviteCode, to a code whose invite doc points here.
+      allow update: if isAdmin(familyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode'])
+        && validCode(request.resource.data.inviteCode)
+        && getAfter(invitePath(request.resource.data.inviteCode)).data.familyId == familyId;
+
+      allow delete: if false;
 
       match /members/{uid} {
         allow read: if isMember(familyId);
 
-        // Bootstrap: a verified user joins only through a matching allowlist entry.
+        // Creator (admin, with the new family) or joiner (member, carrying a valid invite code).
+        // Either way the users doc for this family is created in the same batch.
         allow create: if isVerified()
           && uid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt', 'inviteCode'])
           && request.resource.data.keys().hasAll(['email', 'displayName', 'role', 'createdAt'])
           && request.resource.data.createdAt == request.time
           && isStr(request.resource.data.displayName, 1, 40)
           && request.resource.data.email == request.auth.token.email.lower()
-          && exists(/databases/$(database)/documents/allowedEmails/$(request.auth.token.email.lower()))
-          && get(/databases/$(database)/documents/allowedEmails/$(request.auth.token.email.lower())).data.familyId == familyId
-          && request.resource.data.role
-            == get(/databases/$(database)/documents/allowedEmails/$(request.auth.token.email.lower())).data.role;
+          && getAfter(userPath(uid)).data.familyId == familyId
+          && (
+            (request.resource.data.role == 'admin'
+              && !('inviteCode' in request.resource.data.keys())
+              && !exists(familyPath(familyId))
+              && getAfter(familyPath(familyId)).data.createdBy == uid)
+            || (request.resource.data.role == 'member'
+              && validCode(request.resource.data.get('inviteCode', null))
+              && get(invitePath(request.resource.data.inviteCode)).data.familyId == familyId)
+          );
 
         // Own display name only. Roles change by an admin, never on yourself.
         allow update: if isMember(familyId) && (
@@ -127,8 +210,10 @@ service cloud.firestore {
             && isRole(request.resource.data.role))
         );
 
-        // An admin cannot remove themselves, so a family is never left without one.
-        allow delete: if isAdmin(familyId) && uid != request.auth.uid;
+        // Leave (self, not admin) or removal (admin, never themselves): a family always has an admin.
+        allow delete: if isMember(familyId)
+          && ((uid == request.auth.uid && resource.data.role != 'admin')
+            || (uid != request.auth.uid && isAdmin(familyId)));
       }
 
       // ---- stores (archive only, never deleted) -----------------------

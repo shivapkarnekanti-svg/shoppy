@@ -21,7 +21,7 @@ const MESSAGES: Record<string, string> = {
 const messageFor = (e: unknown) =>
   MESSAGES[(e as { code?: string })?.code ?? ''] ?? 'Something went wrong. Please try again.'
 
-function Shell({ title, children }: { title: string; children: ReactNode }) {
+export function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="auth">
       <p className="brand" aria-hidden="true">
@@ -33,12 +33,13 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Field(props: {
+export function Field(props: {
   label: string
   type?: string
   value: string
   onChange: (v: string) => void
   autoComplete: string
+  maxLength?: number
 }) {
   return (
     <label className="field">
@@ -48,6 +49,7 @@ function Field(props: {
         value={props.value}
         autoComplete={props.autoComplete}
         required
+        maxLength={props.maxLength}
         onChange={(e) => props.onChange(e.target.value)}
       />
     </label>
@@ -197,18 +199,6 @@ export function VerifyScreen({ email, recheck }: { email: string; recheck: () =>
   )
 }
 
-export function NotAllowedScreen({ email }: { email: string }) {
-  return (
-    <Shell title="Not on the family list">
-      <p>
-        <strong>{email}</strong> has not been added to this family yet. Ask the family admin to add
-        your email, then sign in again.
-      </p>
-      <SignOutLink />
-    </Shell>
-  )
-}
-
 export function ErrorScreen({ message, retry }: { message: string; retry: () => void }) {
   return (
     <Shell title="Can't connect">
@@ -229,7 +219,7 @@ export function LoadingScreen() {
   )
 }
 
-function SignOutLink() {
+export function SignOutLink() {
   return (
     <button type="button" className="link" onClick={() => void signOut(services().auth)}>
       Sign out

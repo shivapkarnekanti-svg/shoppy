@@ -296,3 +296,12 @@
   color: var(--fg);
   font-weight: 600;
 }
+
+.st-code {
+  margin: 0.25rem 0 0.75rem;
+  font-family: ui-monospace, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.08em;
+  word-break: break-all;
+  user-select: all;
+}

@@ -15,7 +15,6 @@ export default defineConfig({
       VITE_FIREBASE_PROJECT_ID: 'demo-shoppy',
       VITE_FIREBASE_APP_ID: 'demo-app-id',
       VITE_RECAPTCHA_SITE_KEY: '',
-      VITE_FAMILY_ID: 'family',
     },
     timeout: 120_000,
   },

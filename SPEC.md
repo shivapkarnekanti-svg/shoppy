@@ -16,7 +16,7 @@ Source of truth: `family-list-prompt_2.md` (the build brief). Where this spec an
 | Stores              | Exactly 3 at start: Costco, Trader Joe's, Indian store                                                                                                   |
 | Who manages stores  | **Any verified family member** can add, rename, recolor, reorder, archive and restore stores                                                             |
 | Store "remove"      | Always `archived: true`, never a hard delete. Hidden from filters, chips and shopping mode. Restored with one tap. Links from entries and items are kept |
-| Admin-only          | Family allowlist, member roles, export/import                                                                                                            |
+| Admin-only          | Invite code, removing members, member roles, export/import                                                                                               |
 | Plan                | Spark only. No billing, no Blaze, no custom domain                                                                                                       |
 | ECC plugin          | Disabled and ignored                                                                                                                                     |
 
@@ -54,9 +54,11 @@ Before installing each package in M1, I'll show you weekly downloads, last relea
 ## 3. Data model (Firestore)
 
 ```
-families/{familyId}                   name, createdAt
-families/{familyId}/members/{uid}     email, displayName, role ("admin"|"member"), createdAt
-allowedEmails/{emailLowercase}        familyId, displayName, role ("admin"|"member")
+users/{uid}                           familyId, createdAt   (the one-family lock; never updated)
+invites/{code}                        familyId              (doc id is the code)
+families/{familyId}                   name, createdBy, inviteCode, createdAt
+families/{familyId}/members/{uid}     email, displayName, role ("admin"|"member"), createdAt,
+                                      inviteCode (members who joined; the code they used)
 families/{familyId}/stores/{storeId}  name, color, emoji, sortOrder, archived,
                                       addedBy, createdAt, updatedAt, updatedBy
 families/{familyId}/items/{itemId}    canonicalName, aliases[] (normalized), storeIds[],
@@ -85,6 +87,8 @@ families/{familyId}/entries/{entryId} itemId, displayText, storeId|null, quantit
 
 ### Read and write budget (normal family day)
 
+- Spark's 50K reads a day is shared by all families on the project. At under 2,000 reads each that is about 20 families.
+
 - Opening the app with a warm cache reads only changed documents.
 - A cold start reads every live document: about 50 entries + 3 stores + 300 items ≈ 350 reads.
 - Target: **< 2,000 reads and < 500 writes a day.** A dev-only counter (`src/dev/usageCounter.ts`) logs reads and writes per session.
@@ -105,12 +109,15 @@ The rules on Google's servers are the authorization layer. (SAP comparison: auth
 **Rules:**
 
 - **Deny by default.** No collection-group rules.
-- **`allowedEmails/{email}`:** read and write only by that family's admin. The bootstrap check uses `get()`, which rules can do without the user having read access.
+- **Open signup, one family each.** There is no allowlist. Any user with a verified email may create a family or join one with an invite code, never both and never two.
+- **`users/{uid}`:** the one-family lock. Create only for yourself, only if it does not exist yet, and only in the same batch (checked with `getAfter`) as either a new family (you become admin) or a valid join. Never updated. Deleted by the user (leave) or by that family's admin (removal). Read by the owner.
+- **`invites/{code}`:** the doc id is the code (10+ characters from a 32-letter alphabet without look-alikes, so it cannot be guessed or listed). `get` for any verified user, `list` denied. Create and delete by that family's admin. One active code per family; "Regenerate" deletes the old one and creates a new one.
+- **Migration:** a temporary rule lets an existing `families/family` member create their own `users/{uid}` with `familyId == 'family'`. It is removed in a later cleanup once everyone has opened the app once.
 - **`members/{uid}`:**
   - Read by the same family.
-  - Create only if `uid == auth.uid`, the user is verified, `allowedEmails/{token.email lowercased}` exists with this `familyId`, `role` equals the allowlist's role, and the email matches the token.
+  - Create only if `uid == auth.uid`, the user is verified, and it is written together with `users/{uid}` and either the new family (role `admin`) or a join (role `member`, with an `inviteCode` where `get(invites/code).familyId` is this family).
   - Update: a user can change their own `displayName` only. Only an admin can change `role`. Nobody changes their own role.
-  - Delete: admin only.
+  - Delete: yourself (leave) or an admin (removal). An admin cannot remove or leave themselves, so a family always has an admin.
 - **`stores`, `items`, `entries`:** read and write by members of that family.
   - On create: `addedBy == auth.uid` and `createdAt == request.time`.
   - On update: `addedBy`, `createdAt` and `familyId` can't change.
@@ -183,7 +190,8 @@ The test table from brief 7 becomes `src/routing/routing.test.ts` word for word.
 - **Settings (lazy-loaded):**
   - stores (any member)
   - "Items & stores" (lazy-loaded)
-  - allowlist and export/import (admin only)
+  - invite code (show, copy, regenerate), member list with Remove, export/import (admin only)
+  - Leave family (members)
   - sign out
 - **Global:**
   - offline banner and sync indicator
@@ -198,16 +206,16 @@ The test table from brief 7 becomes `src/routing/routing.test.ts` word for word.
 
 Each milestone ends with `npm run verify` passing, evidence for you, the 14.3 self-review, a commit and a `mN-done` tag, an updated PROGRESS.md, and **your OK**. Use `/clear` between milestones.
 
-| #      | Scope                                                                                                                                                                                                                                                            | Evidence for you                                                                                                                                                                |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **M0** | Env check, install tools, SPEC/PROGRESS/CLAUDE.md, `git init`, `.claude/settings.json`                                                                                                                                                                           | Approve this plan. Nothing exists in the cloud                                                                                                                                  |
-| **M1** | Vite + React + TS, PWA plugin, ESLint/Prettier, Vitest, Playwright, emulator config, headers and caching in `firebase.json`, `npm run verify` script                                                                                                             | Build passes. Screenshots at 390×844 and 412×915. Bundle report                                                                                                                 |
-| **M2** | Data model types and converters, `firestore.rules` + full rules tests, App Check wiring (debug), secret scan + git hook                                                                                                                                          | All 4.2 tests (and the store tests) pass. Secret scan passes. `npm audit` clean                                                                                                 |
-| **M3** | Auth flows, verify gate, add/edit/delete/check, store grouping, "added by", Undo                                                                                                                                                                                 | Playwright: a non-allowlisted user sees nothing. An allowlisted user adds 5, checks 2, undoes 1. Still signed in after a browser restart. axe clean. Light and dark screenshots |
-| **M4** | All of section 5 (routing) and the "Items & stores" screen                                                                                                                                                                                                       | All routing tests pass. Screenshot of the store-picker chips                                                                                                                    |
-| **M5** | Realtime, offline, duplicate merge, shopping mode, PWA install, speed                                                                                                                                                                                            | Sync between two contexts in ≤ 2 s. Offline test passes. Lighthouse locally. JS ≤ 300 KB gz. Read counter. axe on all screens, both themes. One check re-renders one row        |
-| **M6** | Ask, then create `shoppy-winr`. Ask about the location (propose `us-west1`). Deploy rules, then the site. App Check monitor (TTL 1 day). Key restrictions and Auth quota. Live header check. Export/import. README runbooks. knip clean-up. `SECURITY-REVIEW.md` | Live URL works on real phones (checklist). A non-family account sees nothing. Lighthouse on live                                                                                |
-| **M7** | About a week later: review App Check metrics, then enforce                                                                                                                                                                                                       | The family still works. Requests without a token are rejected                                                                                                                   |
+| #      | Scope                                                                                                                                                                                                                                                            | Evidence for you                                                                                                                                                                   |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **M0** | Env check, install tools, SPEC/PROGRESS/CLAUDE.md, `git init`, `.claude/settings.json`                                                                                                                                                                           | Approve this plan. Nothing exists in the cloud                                                                                                                                     |
+| **M1** | Vite + React + TS, PWA plugin, ESLint/Prettier, Vitest, Playwright, emulator config, headers and caching in `firebase.json`, `npm run verify` script                                                                                                             | Build passes. Screenshots at 390×844 and 412×915. Bundle report                                                                                                                    |
+| **M2** | Data model types and converters, `firestore.rules` + full rules tests, App Check wiring (debug), secret scan + git hook                                                                                                                                          | All 4.2 tests (and the store tests) pass. Secret scan passes. `npm audit` clean                                                                                                    |
+| **M3** | Auth flows, verify gate, add/edit/delete/check, store grouping, "added by", Undo                                                                                                                                                                                 | Playwright: a user with no family sees only onboarding. A family member adds 5, checks 2, undoes 1. Still signed in after a browser restart. axe clean. Light and dark screenshots |
+| **M4** | All of section 5 (routing) and the "Items & stores" screen                                                                                                                                                                                                       | All routing tests pass. Screenshot of the store-picker chips                                                                                                                       |
+| **M5** | Realtime, offline, duplicate merge, shopping mode, PWA install, speed                                                                                                                                                                                            | Sync between two contexts in ≤ 2 s. Offline test passes. Lighthouse locally. JS ≤ 300 KB gz. Read counter. axe on all screens, both themes. One check re-renders one row           |
+| **M6** | Ask, then create `shoppy-winr`. Ask about the location (propose `us-west1`). Deploy rules, then the site. App Check monitor (TTL 1 day). Key restrictions and Auth quota. Live header check. Export/import. README runbooks. knip clean-up. `SECURITY-REVIEW.md` | Live URL works on real phones (checklist). A non-family account sees nothing. Lighthouse on live                                                                                   |
+| **M7** | About a week later: review App Check metrics, then enforce                                                                                                                                                                                                       | The family still works. Requests without a token are rejected                                                                                                                      |
 
 ### Irreversible steps (I will stop and ask each time)
 
