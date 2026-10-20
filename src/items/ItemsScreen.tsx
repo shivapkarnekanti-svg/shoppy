@@ -27,7 +27,7 @@ export default function ItemsScreen({ actor, items, stores, entries }: Props) {
 
   return (
     <main className="list">
-      <h2>Items &amp; stores</h2>
+      <h2>Items the app remembers</h2>
       <p>
         What the app remembers. Tap an item to change its stores, add names for it, or merge it.
       </p>

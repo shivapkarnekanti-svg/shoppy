@@ -23,20 +23,35 @@ test('any member manages stores, but sees no admin tools', async ({ page }, info
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   await openSettings(page)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Family & account' }).click()
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Backup' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Family' })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Stores' }).click()
 
-  // Add, rename, recolor, reorder, remove, restore.
-  await page.getByLabel('New store name').fill('Safeway')
+  // Add, rename, emoji, recolor, reorder, hide, restore.
   await page.getByRole('button', { name: 'Add store' }).click()
-  await expect(page.getByLabel('Name of Safeway')).toBeVisible()
+  await page.getByLabel('New store name').fill('Safeway')
+  await page.getByRole('button', { name: 'Create store' }).click()
+  await page.getByRole('button', { name: 'Safeway', exact: true }).click()
   await page.getByLabel('Name of Safeway').fill('Safeway Market')
-  await page.getByRole('button', { name: /^Rename Safeway/ }).click()
+  await page.getByLabel('Name of Safeway').press('Enter')
   await expect(page.getByLabel('Name of Safeway Market')).toBeVisible()
-  await page.getByLabel('Color for Safeway Market').selectOption('green')
+  await page.getByLabel('Emoji for Safeway Market').fill('🛒')
+  await page.getByLabel('Emoji for Safeway Market').blur()
+  await expect(page.locator('.st-toggle').nth(3)).toContainText('🛒')
+  await page
+    .getByRole('group', { name: 'Color for Safeway Market' })
+    .getByRole('button', { name: 'green' })
+    .click()
+  await expect(
+    page
+      .getByRole('group', { name: 'Color for Safeway Market' })
+      .getByRole('button', { name: 'green' }),
+  ).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /^Move up Safeway Market/ }).click()
-  await expect(page.locator('.store input').nth(2)).toHaveValue('Safeway Market')
-  await page.getByRole('button', { name: /^Remove Safeway Market/ }).click()
+  await expect(page.locator('.st-toggle').nth(2)).toContainText('Safeway Market')
+  await page.getByRole('button', { name: /^Hide store Safeway Market/ }).click()
   await expect(page.getByText('Hidden. Restore to use it again.')).toBeVisible()
   await page.getByRole('button', { name: /^Restore Safeway Market/ }).click()
   await expect(page.getByText('Hidden. Restore to use it again.')).toHaveCount(0)
@@ -54,16 +69,19 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
 
   await openSettings(page)
+  await page.getByRole('tab', { name: 'Family & account' }).click()
   await expect(page.getByRole('heading', { name: 'Backup' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Family' })).toBeVisible()
+  await expect(page.getByText('Last: never')).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-settings-admin`)
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export list data (JSON)' }).click(),
+    page.getByRole('button', { name: 'Download a backup' }).click(),
   ])
   const file = info.outputPath('backup.json')
   await download.saveAs(file)
+  await expect(page.getByText('Last: today')).toBeVisible()
   const backup = JSON.parse(readFileSync(file, 'utf8')) as {
     stores: unknown[]
     entries: { id: string; displayText: string }[]
@@ -72,7 +90,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   expect(backup.entries.map((e) => e.displayText).sort()).toEqual(['eggs', 'milk'])
 
   // Lose one entry from the list (soft delete) and wipe another from the database.
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: /^milk/ }).click()
   await page.getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('checkbox', { name: 'milk' })).toHaveCount(0)
@@ -81,11 +99,12 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toHaveCount(0)
 
   await openSettings(page)
+  await page.getByRole('tab', { name: 'Family & account' }).click()
   await page.getByLabel('Backup file').setInputFiles(file)
   await expect(page.getByRole('group', { name: 'Confirm import' })).toContainText('3 stores')
   await page.getByRole('button', { name: 'Import now' }).click()
   await expect(page.getByText('Import done.')).toBeVisible()
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page.getByRole('checkbox', { name: 'milk' })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
 })
@@ -93,6 +112,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
 test('admin refuses a file that is not a backup, and manages the allowlist', async ({ page }) => {
   await joinAsAdmin(page)
   await openSettings(page)
+  await page.getByRole('tab', { name: 'Family & account' }).click()
   await page.getByLabel('Backup file').setInputFiles({
     name: 'nope.json',
     mimeType: 'application/json',
@@ -120,11 +140,12 @@ test('removing a member also takes them off the allowlist, so they cannot rejoin
   const email = await joinFamily(guest, 'Guest')
 
   await openSettings(page)
-  await expect(page.getByText(`${email} (member)`)).toBeVisible()
+  await page.getByRole('tab', { name: 'Family & account' }).click()
+  await expect(page.getByText(email)).toBeVisible()
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: /Remove member Guest/ }).click()
   await expect(page.getByText('Guest was removed.')).toBeVisible()
-  await expect(page.getByText(`${email} (member)`)).toHaveCount(0)
+  await expect(page.getByText(email)).toHaveCount(0)
 
   // Their next load: no member doc, and they are no longer allowed to make one.
   await guest.reload()

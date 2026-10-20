@@ -380,6 +380,7 @@ export function ShoppingList({ uid, displayName, role }: Props) {
             role={role}
             stores={stores}
             onOpenItems={() => go({ kind: 'items' })}
+            itemCount={items.length}
           />
         </Suspense>
       ) : view.kind === 'items' ? (

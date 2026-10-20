@@ -1,0 +1,104 @@
+/* Install sheet (R7). Colors come from the tokens in styles.css, so both themes work. */
+
+.ins-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 0.6);
+}
+.ins-sheet {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 41;
+  max-width: 31rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+  padding: 24px 20px 12px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.35);
+  animation: ins-up 0.25s ease-out;
+}
+@keyframes ins-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ins-sheet {
+    animation: none;
+  }
+}
+.ins-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ins-head img {
+  flex: none;
+  border-radius: 14px;
+}
+.ins-head h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+.ins-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.ins-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ins-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--bg);
+}
+.ins-steps li > span:not(.ins-num) {
+  flex: 1;
+}
+.ins-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--line);
+  font-weight: 700;
+}
+.ins-icon {
+  flex: none;
+  color: var(--c-blue);
+}
+.ins-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.ins-main {
+  min-height: 52px;
+  border-radius: 16px;
+  font-size: 1.0625rem;
+}
+.ins-later {
+  border: 0;
+  background: none;
+  min-height: 52px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}

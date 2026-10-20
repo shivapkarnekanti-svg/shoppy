@@ -347,7 +347,7 @@ test('installable: manifest, icons, service worker, Android button and the iPhon
   await expect(iphone.getByText(/Add to Home Screen/)).toBeVisible()
   await expect(iphone.getByText(/sign in once/)).toBeVisible()
   await checkBothThemes(iphone, `${info.project.name}-install-ios`)
-  await iphone.getByRole('button', { name: 'Got it' }).click()
+  await iphone.getByRole('button', { name: 'Not now' }).click()
   await iphone.reload()
   await expect(iphone.getByLabel('Add an item')).toBeVisible({ timeout: 15_000 })
   await expect(iphone.getByText(/Add to Home Screen/)).toHaveCount(0)

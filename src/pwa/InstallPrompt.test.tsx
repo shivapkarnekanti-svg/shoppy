@@ -41,7 +41,7 @@ it('shows the Add to Home Screen hint on iPhone until it is dismissed', () => {
   expect(screen.getByText(/Add to Home Screen/)).toBeTruthy()
   expect(screen.getByText(/sign in once/)).toBeTruthy()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
   expect(screen.queryByText(/Add to Home Screen/)).toBeNull()
 
   cleanup()
@@ -60,4 +60,24 @@ it('shows no hint once the app is installed, or on other devices', () => {
   stubMatchMedia(false)
   const other = render(<InstallPrompt />)
   expect(other.container.textContent).toBe('')
+})
+
+it('remembers "Not now" on Android too, and closes with Escape', () => {
+  stubMatchMedia(false)
+  const prompt = vi.fn().mockResolvedValue(undefined)
+  const fire = () =>
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt }),
+      )
+    })
+  render(<InstallPrompt />)
+  fire()
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  cleanup()
+  render(<InstallPrompt />)
+  fire()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
