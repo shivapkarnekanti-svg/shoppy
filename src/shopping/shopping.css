@@ -1,0 +1,283 @@
+/* Shopping mode and the finish-trip sheet. Colors come from the tokens in styles.css (light and dark). */
+
+.trip-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shop.trip {
+  gap: 12px;
+  padding-bottom: 0;
+  min-height: 100dvh;
+  align-content: start;
+  grid-template-rows: auto auto auto;
+}
+
+/* Header: back button, store name in the middle, "Screen on" pill */
+.trip-head {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 12px;
+}
+.trip-head h1 {
+  text-align: center;
+  font-size: 1.5rem;
+}
+.trip-back {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.25rem;
+}
+.trip-screen {
+  min-height: 44px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.trip-screen[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+/* "1 of 4 in cart", status, progress bar */
+.trip-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  color: var(--muted);
+}
+.trip-status {
+  color: var(--accent);
+}
+.trip-bar-track {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.trip-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+/* Another member added something while you shop */
+.trip-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c-purple) 14%, var(--bg));
+}
+.trip-banner p {
+  flex: 1;
+}
+
+/* Big card rows */
+.trip-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shop.trip .shoprow {
+  gap: 8px;
+  min-height: 64px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.shop.trip .shopname {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+}
+.shop.trip .shoprow .name {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.shop.trip .shoprow .meta {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.shop.trip .shoprow.done {
+  background: none;
+  border-color: transparent;
+}
+.shop.trip .shoprow.done .name {
+  font-weight: 400;
+}
+.shop.trip .shoprow.done .meta {
+  text-decoration: line-through;
+}
+.trip-delete {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  font-size: 1.5rem;
+  color: var(--muted);
+}
+
+/* Round check */
+.shop.trip .check {
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: transparent center no-repeat;
+  cursor: pointer;
+  /* A 44 px tap target with the circle drawn 34 px wide inside it (5 px ring cut by a shadow). */
+  box-shadow:
+    inset 0 0 0 5px var(--surface),
+    inset 0 0 0 7px var(--muted);
+}
+.shop.trip .shoprow.done .check,
+.shop.trip .check:checked {
+  background-color: var(--accent);
+  box-shadow: inset 0 0 0 5px var(--bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  background-size: 22px;
+}
+.shop.trip .check:focus-visible {
+  outline: 3px solid var(--fg);
+  outline-offset: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  .shop.trip .check:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306180d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  }
+}
+
+/* "In cart · N" */
+.trip-cart-head {
+  margin: 8px 0 4px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Sticky "Done shopping" */
+.trip-done {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: auto -16px 0;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.trip ~ .toast {
+  z-index: 30;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px);
+}
+
+/* Finish-trip sheet */
+.trip-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.6);
+}
+.trip-sheet {
+  width: 100%;
+  max-width: 32rem;
+  max-height: 92dvh;
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+  padding: 12px 20px max(20px, env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  color: var(--fg);
+}
+.trip-sheet:focus {
+  outline: none;
+}
+.trip-grab {
+  width: 48px;
+  height: 5px;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.trip-sheet h2 {
+  font-size: 1.5rem;
+}
+.trip-sub {
+  color: var(--muted);
+}
+.trip-sub strong {
+  color: var(--fg);
+}
+.trip-left {
+  display: grid;
+  gap: 10px;
+}
+.trip-choice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.trip-choice legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.trip-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.trip-option:has(input:checked) {
+  border: 2px solid var(--accent);
+  padding: 0 15px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.trip-option:has(input:focus-visible) {
+  outline: 3px solid var(--fg);
+  outline-offset: 2px;
+}
+.trip-option input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.trip-choice.many {
+  grid-template-columns: repeat(3, 1fr);
+}
+.trip-choice.many .trip-option {
+  min-height: 48px;
+  padding: 0 10px;
+  gap: 8px;
+}
+.trip-choice.many .trip-option:has(input:checked) {
+  padding: 0 9px;
+}
+.trip-sheet button.big {
+  width: 100%;
+}
