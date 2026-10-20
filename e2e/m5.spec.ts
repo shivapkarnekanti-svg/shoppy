@@ -51,6 +51,7 @@ test('a change on one phone shows on the other within 2 seconds', async ({ page,
   )
   // Edit on Ada's phone, see it on Bo's.
   await page.getByRole('button', { name: /^milk/ }).click()
+  await page.getByRole('button', { name: 'Edit name / qty' }).click()
   await page.getByLabel('Quantity').fill('3')
   await measure(
     () => page.getByRole('button', { name: 'Save' }).click(),
@@ -92,6 +93,7 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   await row(page, 'milk').click()
   await expect(row(page, 'milk')).toBeChecked({ timeout: 1000 })
   await page.getByRole('button', { name: /^eggs/ }).click()
+  await page.getByRole('button', { name: 'Edit name / qty' }).click()
   await page.getByLabel('Quantity').fill('2')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('.qty', { hasText: /^2$/ })).toBeVisible({ timeout: 1000 })
@@ -255,10 +257,19 @@ test('keyboard only: add, check, delete and undo, with focus always somewhere se
   await page.keyboard.press('Space')
   await expect(row(page, 'milk')).toBeChecked()
 
-  // Open the row with Enter, Tab to Delete, Enter: focus returns to the add box.
+  // Open the row with Enter: focus moves into the sheet; Escape closes it and focus returns to the row.
+  const sheet = page.getByRole('dialog', { name: /milk/ })
   await page.getByRole('button', { name: /^milk/ }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Name')).toBeFocused()
+  await expect(sheet).toBeVisible()
+  await expect(sheet.locator(':focus')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^milk/ })).toBeFocused()
+
+  // Open again, Tab to Delete, Enter: focus returns to the add box.
+  await page.keyboard.press('Enter')
+  await expect(sheet).toBeVisible()
   await page.getByRole('button', { name: 'Delete' }).focus()
   await page.keyboard.press('Enter')
   await expect(row(page, 'milk')).toHaveCount(0)
@@ -369,6 +380,7 @@ test('speed: checking one item re-renders only that row; typical session read an
 
   // Typical session: 5 adds, 1 check so far; add a few more actions, then reload (a warm start).
   await page.getByRole('button', { name: /^eggs/ }).click()
+  await page.getByRole('button', { name: 'Edit name / qty' }).click()
   await page.getByLabel('Quantity').fill('12')
   await page.getByRole('button', { name: 'Save' }).click()
   await settled(page)
