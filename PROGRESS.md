@@ -178,3 +178,9 @@ Not built (never assigned a milestone, still in the spec): the "All | store" fil
 - `npm run icons` regenerates the PNG icons from `public/icon.svg`.
 - The "new version" notice (UpdateNotice) has no automated test; it was tried live in M6 (old build showed the notice, tapping Refresh loaded the new build).
 - Lighthouse was run with `npx lighthouse@13.5.0` (Apache-2.0), not installed in the project.
+
+## List order and Clear list (2026-10-20)
+
+- Home list: entries stay oldest first, checked or not (`groupEntries` no longer puts checked rows last), so ticking an item never moves it. Shopping mode still has its own "To buy" / "In cart" split.
+- Account menu has "Clear list" (any member, list view only). A confirm dialog (`ClearListDialog`, Cancel focused) then `clearEntries` soft-deletes every entry in batches of 500; the toast offers Undo for 5 seconds, which clears `deletedAt` again. Nothing is hard-deleted.
+- Tests: `group.test.ts`, `ClearListDialog.test.tsx`, `e2e/clear-list.spec.ts`. `npm run verify` passed. Not committed or deployed.

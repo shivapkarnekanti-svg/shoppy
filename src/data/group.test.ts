@@ -43,13 +43,22 @@ it('groups by store order, puts no-store last, and skips empty groups', () => {
   expect(groups[2]?.entries.map((e) => e.id)).toEqual(['b', 'd'])
 })
 
-it('lists unchecked first, oldest first, and counts only unchecked', () => {
+it('lists oldest first whether checked or not, and counts only unchecked', () => {
   const [g] = groupEntries(
     [entry('x', 'a', true, 1), entry('y', 'a', false, 3), entry('z', 'a', false, 2)],
     [store('a', 0)],
   )
-  expect(g?.entries.map((e) => e.id)).toEqual(['z', 'y', 'x'])
+  expect(g?.entries.map((e) => e.id)).toEqual(['x', 'z', 'y'])
   expect(g?.open).toBe(2)
+})
+
+it('keeps a row in place when it is checked', () => {
+  const rows = (checked: boolean) =>
+    groupEntries(
+      [entry('a', 'a', false, 1), entry('b', 'a', checked, 2), entry('c', 'a', false, 3)],
+      [store('a', 0)],
+    )[0]?.entries.map((e) => e.id)
+  expect(rows(true)).toEqual(rows(false))
 })
 
 it('summarizes open items and the real stores that have some', () => {

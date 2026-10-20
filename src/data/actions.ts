@@ -89,6 +89,22 @@ export function setDeleted(a: Actor, id: string, deleted: boolean): void {
   })
 }
 
+/**
+ * "Clear list" and its Undo: soft-deletes every given entry (or clears `deletedAt` on Undo), in
+ * batches of at most 500 writes. Nothing is hard-deleted, so Undo restores the list as it was.
+ */
+export function clearEntries(a: Actor, ids: string[], undo: boolean): void {
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500)
+    const batch = writeBatch(a.db)
+    for (const id of chunk) {
+      batch.update(entryRef(a.db, id), { deletedAt: undo ? null : serverTimestamp(), ...stamp(a) })
+    }
+    countWrites(chunk.length)
+    void batch.commit()
+  }
+}
+
 /** What "Finish trip" writes: entries to soft-delete and unbought entries to move to another store. */
 export interface TripWrites {
   deleteIds: string[]

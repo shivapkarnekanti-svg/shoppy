@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 interface Props {
   name: string
   onSettings: () => void
+  /** Leave out when there is nothing to clear (or the list is not showing). */
+  onClearList?: () => void
   onSignOut: () => void
 }
 
-/** Round avatar with the user's initial; opens a small menu with Settings and Sign out. */
-export function AccountMenu({ name, onSettings, onSignOut }: Props) {
+/** Round avatar with the user's initial; opens a small menu with Settings, Clear list and Sign out. */
+export function AccountMenu({ name, onSettings, onClearList, onSignOut }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -49,6 +51,11 @@ export function AccountMenu({ name, onSettings, onSignOut }: Props) {
           <button type="button" role="menuitem" onClick={pick(onSettings)}>
             Settings
           </button>
+          {onClearList && (
+            <button type="button" role="menuitem" className="danger" onClick={pick(onClearList)}>
+              Clear list
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={pick(onSignOut)}>
             Sign out
           </button>

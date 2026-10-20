@@ -140,6 +140,43 @@ select {
   margin-left: auto;
 }
 
+/* "Clear the whole list?" confirmation */
+.confirm-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.6);
+}
+.confirm-box {
+  width: 100%;
+  max-width: 24rem;
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--fg);
+}
+.confirm-box h2 {
+  font-size: 1.25rem;
+}
+.confirm-box p {
+  color: var(--muted);
+}
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.confirm-actions .danger {
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  font-weight: 600;
+}
+
 /* Controls */
 .field {
   display: grid;

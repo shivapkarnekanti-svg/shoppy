@@ -13,6 +13,7 @@ import { database } from '../database'
 import { services } from '../firebase'
 import {
   addEntry,
+  clearEntries,
   editEntry,
   mergeDuplicates,
   moveEntry,
@@ -31,6 +32,7 @@ import { InstallPrompt } from '../pwa/InstallPrompt'
 import { canon, learn, match, normalize, parseAdd, route, splitQuantity } from '../routing'
 import { useFocusLater } from '../useFocusLater'
 import { AccountMenu } from './AccountMenu'
+import { ClearListDialog } from './ClearListDialog'
 import { DueAgain, Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
@@ -74,6 +76,7 @@ export function ShoppingList({ uid, displayName, role }: Props) {
   const [view, setView] = useState<View>(() => savedView(history.state))
   /** The entry whose item sheet is open. */
   const [sheetId, setSheetId] = useState<string | null>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
   /** An element to focus once it exists again (a moved row remounts under its new store). */
   const restore = useRef<{ id: string; until: number } | null>(null)
   const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null)
@@ -302,6 +305,16 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     })
     focusId('add-item')
   }
+  /** Soft-deletes every entry on the list for the whole family; Undo brings them all back. */
+  const clearList = () => {
+    const ids = entries.map((e) => e.id)
+    setConfirmClear(false)
+    if (ids.length === 0) return
+    clearEntries(actor, ids, false)
+    showUndo(`Cleared ${ids.length} ${ids.length === 1 ? 'item' : 'items'}`, () =>
+      clearEntries(actor, ids, true),
+    )
+  }
   const check = useCallback(
     (id: string, checked: boolean) => setChecked(actor, id, checked),
     [actor],
@@ -368,6 +381,9 @@ export function ShoppingList({ uid, displayName, role }: Props) {
         <AccountMenu
           name={displayName}
           onSettings={() => view.kind !== 'settings' && go({ kind: 'settings' })}
+          onClearList={
+            view.kind === 'list' && entries.length > 0 ? () => setConfirmClear(true) : undefined
+          }
           onSignOut={() => void signOut(services().auth)}
         />
       </header>
@@ -598,6 +614,13 @@ export function ShoppingList({ uid, displayName, role }: Props) {
             onDelete={() => remove(sheetEntry)}
           />
         </Suspense>
+      )}
+      {confirmClear && (
+        <ClearListDialog
+          count={entries.length}
+          onConfirm={clearList}
+          onClose={() => setConfirmClear(false)}
+        />
       )}
       {view.kind !== 'list' && toast}
     </>
