@@ -18,7 +18,7 @@ test('add flow: @store, preview and suggestions', async ({ page }) => {
   await checkBothThemes(page, 'r3-preview')
   await input.press('Enter')
   await expect(page.getByRole('checkbox', { name: /^atta/ })).toBeVisible()
-  await expect(page.getByRole('heading', { name: /Indian store/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: /Indian store/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Where do you buy' })).toHaveCount(0)
   // Enter adds and keeps focus.
   await expect(input).toBeFocused()
@@ -31,11 +31,13 @@ test('add flow: @store, preview and suggestions', async ({ page }) => {
   await expect(suggestions).toContainText('Indian store')
   await suggestions.getByRole('button', { name: /atta/ }).click()
   await expect(input).toHaveValue('atta')
+  // Adding an item that is already open merges, so use a new one for the store chip.
+  await input.fill('soap')
 
   // The store chip on the preview can pick another store.
   await preview.getByRole('button', { name: /Store/ }).click()
   await preview.getByRole('button', { name: /Costco/ }).click()
   await expect(preview).toContainText('Costco')
   await input.press('Enter')
-  await expect(page.getByRole('heading', { name: /Costco/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: /Costco/ })).toBeVisible()
 })

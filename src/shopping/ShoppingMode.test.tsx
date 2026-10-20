@@ -214,7 +214,7 @@ it('batches items other members add together into one banner', () => {
       displayText: id,
       addedBy: who === 'John' ? 'u2' : 'u3',
       addedByName: who,
-      createdAt: Timestamp.now(),
+      createdAt: Timestamp.fromMillis(Date.now() + 500), // after mount even on a slow machine
     }) as WithId<Entry>
   view.rerender(
     <ShoppingMode

@@ -246,7 +246,7 @@ function ItemCard({ actor, item, others, stores, entryIds, onForget }: CardProps
           <button
             type="button"
             className="danger"
-            aria-label={`Forget ${item.canonicalName}`}
+            aria-label={`Forget this item: ${item.canonicalName}`}
             onClick={onForget}
           >
             Forget this item

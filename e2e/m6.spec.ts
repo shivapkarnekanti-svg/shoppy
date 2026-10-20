@@ -10,6 +10,7 @@ import {
 } from './emulator'
 import {
   checkBothThemes,
+  spaced,
   confirmEmail,
   createAccount,
   clickAndConfirm,
@@ -139,11 +140,11 @@ test('admin refuses a file that is not a backup, and regenerates the invite code
   await expect(page.getByRole('button', { name: 'Import now' })).toHaveCount(0)
 
   const oldCode = await inviteCodeOf(FAMILY)
-  await expect(page.getByText(oldCode)).toBeVisible()
+  await expect(page.getByText(spaced(oldCode))).toBeVisible()
   await clickAndConfirm(page, page.getByRole('button', { name: 'Regenerate' }))
   await expect.poll(() => inviteCodeOf(FAMILY)).not.toBe(oldCode)
   const newCode = await inviteCodeOf(FAMILY)
-  await expect(page.getByText(newCode)).toBeVisible()
+  await expect(page.getByText(spaced(newCode))).toBeVisible()
   expect(await documentExists(`invites/${oldCode}`)).toBe(false)
   expect(await documentExists(`invites/${newCode}`)).toBe(true)
 

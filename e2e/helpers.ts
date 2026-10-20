@@ -80,6 +80,11 @@ export async function clickAndConfirm(
 }
 
 export async function expectNoViolations(page: Page) {
+  // Freeze transitions and animations, or axe samples a half-faded color (theme switch, quiet pill).
+  await page.addStyleTag({
+    content: '*, *::before, *::after { transition: none !important; animation: none !important }',
+  })
+  await page.waitForTimeout(100)
   const results = await new AxeBuilder({ page }).analyze()
   expect(results.violations).toEqual([])
 }
@@ -119,3 +124,6 @@ export async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Account menu' }).click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
 }
+
+/** An invite code as the app shows it: groups of four ("ABCD EFGH JKLM"). */
+export const spaced = (code: string) => code.replace(/(.{4})(?=.)/g, '$1 ')

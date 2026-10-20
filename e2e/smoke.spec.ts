@@ -66,7 +66,7 @@ test('a family member adds 5, checks 2, undoes a delete, and stays signed in', a
   await page.getByRole('button', { name: 'Edit name / qty' }).click()
   await page.getByLabel('Quantity').fill('2')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.qty', { hasText: /^2$/ })).toBeVisible()
+  await expect(page.locator('.qty', { hasText: /^×2$/ })).toBeVisible()
 
   await page.getByRole('button', { name: /^okra/ }).click()
   await page.getByRole('button', { name: 'Delete' }).click()
@@ -116,7 +116,7 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
 
   // An item with no store asks once (the chip row), then remembers.
   await add('dahi')
-  await expect(page.getByRole('heading', { name: 'Where do you buy dahi?' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Where do you buy dahi?' })).toBeVisible()
   await expectNoViolations(page)
   await page.screenshot({ path: `screenshots/${info.project.name}-store-chips-light.png` })
   await page.emulateMedia({ colorScheme: 'dark' })
@@ -124,30 +124,31 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
   await page.screenshot({ path: `screenshots/${info.project.name}-store-chips-dark.png` })
   await page.emulateMedia({ colorScheme: 'light' })
   await page
-    .getByRole('group', { name: 'Stores' })
+    .getByRole('group', { name: /Where do you buy/ })
     .getByRole('button', { name: /Indian store/ })
     .click()
   await expect(indian.getByRole('checkbox', { name: 'dahi' })).toBeVisible()
   await add('dahi')
-  await expect(page.getByRole('heading', { name: /Where do you buy/ })).toHaveCount(0)
-  await expect(indian.getByRole('checkbox', { name: 'dahi' })).toHaveCount(2)
+  await expect(page.getByRole('group', { name: /Where do you buy/ })).toHaveCount(0)
+  await expect(indian.getByRole('checkbox', { name: 'dahi' })).toHaveCount(1) // the repeat merged into one row (×2)
+  await expect(indian.locator('.qty', { hasText: '×2' })).toBeVisible()
 
   // A typo is a suggestion, never filed silently.
   await add('okara')
-  await expect(page.getByRole('heading', { name: /Did you mean okra/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /Did you mean okra/ })).toBeVisible()
   await page.getByRole('button', { name: 'Yes, okra' }).click()
-  await expect(indian.getByRole('checkbox', { name: 'okara' })).toBeVisible()
-  await add('okara')
-  await expect(indian.getByRole('checkbox', { name: 'okara' })).toHaveCount(2)
+  await expect(indian.getByRole('checkbox', { name: 'okra' })).toBeVisible()
+  await add('okra')
+  await expect(indian.getByRole('checkbox', { name: 'okra' })).toHaveCount(1) // the repeat merged into one row (×2)
 
   // A brand-new word asks, then routes by itself.
   await add('kale')
   await page
-    .getByRole('group', { name: 'Stores' })
+    .getByRole('group', { name: /Where do you buy/ })
     .getByRole('button', { name: /Costco/ })
     .click()
   await add('kale')
-  await expect(costco.getByRole('checkbox', { name: 'kale' })).toHaveCount(2)
+  await expect(costco.getByRole('checkbox', { name: 'kale' })).toHaveCount(1) // the repeat merged into one row (×2)
 
   // Move one entry in the item sheet: the item learns the store without asking.
   await add('bread')
@@ -155,7 +156,7 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
   await page.getByRole('dialog', { name: /bread/ }).getByRole('button', { name: 'Costco' }).click()
   await expect(costco.getByRole('checkbox', { name: 'bread' })).toBeVisible()
   await add('bread')
-  await expect(costco.getByRole('checkbox', { name: 'bread' })).toHaveCount(2)
+  await expect(costco.getByRole('checkbox', { name: 'bread' })).toHaveCount(1) // the repeat merged into one row (×2)
 
   // Items the app remembers.
   await openSettings(page)

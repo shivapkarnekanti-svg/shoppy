@@ -17,18 +17,17 @@ M6 acceptance also needs iPhone, so do not tag m6-done until the iPhone and next
 
 Session note: this session reports model claude-sonnet-5-5 although the user asked for Opus for M6 part 2; the switch never took effect. Three commits carry a wrong "Claude Opus 5.5" trailer. Harmless, not rewritten.
 
-## UX fixes (U1): status after wave 2 (2026-10-20)
+## UX fixes (U1): done 2026-10-20 (waves 1-3)
 
-Spec: docs/05-ux-fixes-technical-design.md (TDD). Run prompt: docs/06-ux-fixes-run-prompt.md. Nothing committed yet; the working tree holds all of waves 1 and 2.
+Spec: docs/05-ux-fixes-technical-design.md. Run prompt: docs/06-ux-fixes-run-prompt.md. Not deployed, not pushed.
 
-- [x] T1 foundation: src/ui (icons, Check, Sheet, UndoToast, motion), tokens and global classes in styles.css, main.tsx touchstart listener.
-- [x] T2 logic and data: data/quantity.ts, findOpenSame, setQuantity, forgetItem, typo suggestions, 28-char invite alphabet and formatInviteCode, parseAdd `unmatched`, stripCommand.
-- [x] T3 home list and add flow: non-blocking add with in-row "Where do you buy X?", duplicate merge with Undo, typo "Did you mean", toasts via UndoToast, Back icon button, view transition into shopping mode, list.css.
-- [x] T4 shopping mode: no delete "×", "Done shopping" always enabled, finish sheet on Sheet with per-item move chips, "Keep screen on" switch, joined-banner batching.
-- [x] T5 settings, items, chrome: ItemSheet and ClearListDialog on Sheet (Cancel focused, no "undo" copy), connection banner timing, Forget this item, InviteBlock (share, copy, email), emoji picker, tabs pill.
-- Checks after wave 2: tsc clean, 166 unit tests pass, eslint clean (prettier only flagged docs/, since fixed). Emulators, rules and e2e not run yet (wave 3, T6).
-- E2E selectors known to break (for T6): smoke.spec.ts:119-150 (routing flow: groups instead of headings, input never disabled, "Not now" instead of "Cancel"), r3.spec.ts:22 (region to group), m5.spec.ts:212-219 (no "Delete eggs"), steps using the old "Move to which store?" select, multi-family.spec.ts:41-42 and m6.spec.ts:142,146 (invite code shown as "ABCD EFGH JKLM"; Copy button is "Copy invite code"), home quantity now "×2".
-- Known deviations: last row of a group has no leave animation; reverse view transition falls back to a crossfade; swatches shrink to ~35 px at 390 px; old `.confirm-*` CSS still in styles.css (can be deleted).
+- [x] T1-T5 (foundation, logic, home list, shopping mode, settings and chrome) in commit d7f2d8d.
+- [x] T6 integration: e2e specs updated for the new UI (×N quantities, row-level "Where do you buy" groups, merges on repeat adds, spaced invite codes, no delete in shopping mode), new e2e/ux.spec.ts (10 tests, findings #1, 2, 5, 6, 7, 9-13, 16, 25, 26, axe in both themes). e2e axe helper freezes transitions first.
+- Fixes found in T6: the faded sync pill is now visibility:hidden (axe contrast); Forget button aria-label is "Forget this item: <name>"; flaky ShoppingMode banner unit test made time-safe.
+- verify green: 166 unit, 61 rules, 72 e2e (2 viewports), JS 293.8 KB gz of 300, audit 0 vulnerabilities.
+- Not done: the manual browser-pane screenshots (home with a routed row, finish sheet); old .confirm-* CSS still in styles.css.
+- Still untested on phones (TDD section 12): airplane-mode trip, iPhone Safari and Android in both themes, iPhone switch haptic, :active press on iPhone, voice add, banner batching with a second phone, new-user onboarding timing, VoiceOver/TalkBack and 200% text, store drag reorder, backup and restore, install and update notices.
+- Deploy would be hosting only (no rules change). Ask first.
 
 ## Last `npm run verify` result
 

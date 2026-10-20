@@ -55,7 +55,7 @@ test('a change on one phone shows on the other within 2 seconds', async ({ page,
   await page.getByLabel('Quantity').fill('3')
   await measure(
     () => page.getByRole('button', { name: 'Save' }).click(),
-    () => expect(bo.locator('.qty', { hasText: /^3$/ })).toBeVisible({ timeout: 2000 }),
+    () => expect(bo.locator('.qty', { hasText: /^×3$/ })).toBeVisible({ timeout: 2000 }),
   )
   // Delete on Bo's phone, gone from Ada's.
   await bo.getByRole('button', { name: /^milk/ }).click()
@@ -96,7 +96,7 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   await page.getByRole('button', { name: 'Edit name / qty' }).click()
   await page.getByLabel('Quantity').fill('2')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.qty', { hasText: /^2$/ })).toBeVisible({ timeout: 1000 })
+  await expect(page.locator('.qty', { hasText: /^×2$/ })).toBeVisible({ timeout: 1000 })
   // The checked item must not drop out of the list while offline (the 30-day filter).
   await expect(row(page, 'milk')).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-offline`)
@@ -112,7 +112,7 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   await again.goto('/')
   await expect(row(again, 'eggs')).toBeVisible({ timeout: 10_000 })
   note('reopen-offline-ms', String(Date.now() - started))
-  await expect(again.locator('.qty', { hasText: /^2$/ })).toBeVisible()
+  await expect(again.locator('.qty', { hasText: /^×2$/ })).toBeVisible()
   await expect(row(again, 'milk')).toBeChecked()
   await expect(again.getByText(/Offline\. Changes will sync/)).toBeVisible()
   await expect(again.getByRole('heading', { name: 'Sign in' })).toHaveCount(0)
@@ -120,7 +120,7 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   // 3. Back online: both phones agree.
   await context.setOffline(false)
   await expect(row(bo, 'eggs')).toBeVisible({ timeout: 30_000 })
-  await expect(bo.locator('.qty', { hasText: /^2$/ })).toBeVisible()
+  await expect(bo.locator('.qty', { hasText: /^×2$/ })).toBeVisible()
   await expect(row(bo, 'milk')).toBeChecked()
   await expect(row(again, 'cheese')).toBeVisible({ timeout: 30_000 })
   await expect(again.getByText(/Offline\. Changes will sync/)).toHaveCount(0)
@@ -149,7 +149,7 @@ test('the same item added by two people, one offline, merges into one entry', as
   await context.setOffline(false)
   for (const phone of [page, bo]) {
     await expect(row(phone, 'milk')).toHaveCount(1, { timeout: 30_000 })
-    await expect(phone.locator('.qty', { hasText: '2 + 1' })).toBeVisible()
+    await expect(phone.locator('.qty', { hasText: /^(×3|2 [+] 1)$/ })).toBeVisible()
   }
   await page.screenshot({ path: `screenshots/${info.project.name}-merged-duplicate.png` })
 
@@ -208,15 +208,8 @@ test('shopping mode: big targets, stable order, done shopping, wake lock, back b
   await row(page, 'milk').click()
   await expect(row(page, 'milk')).toBeChecked()
 
-  // Delete has no Undo either.
-  await page.getByRole('button', { name: 'Delete eggs' }).click()
-  await expect(row(page, 'eggs')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
-  // Add eggs back from the list so the rest of the trip still has it.
-  await page.getByRole('button', { name: 'Back to list' }).click()
-  await addItem(page, 'eggs')
-  await page.getByRole('button', { name: 'Shop at Costco' }).click()
-  await expect(row(page, 'eggs')).toBeVisible()
+  // Shopping mode has no delete button at all (delete lives in the item sheet on the list).
+  await expect(page.getByRole('button', { name: /^Delete/ })).toHaveCount(0)
 
   // Done shopping: a sheet asks about the unbought items, then Finish trip leaves the screen,
   // soft-deletes what was checked in one batch.
@@ -361,6 +354,7 @@ test('speed: checking one item re-renders only that row; typical session read an
   await expect(row(page, 'okra')).toBeVisible()
   await settled(page)
 
+  await page.waitForTimeout(800) // the last row's enter animation finishes (one more render of that row)
   const before = await readCounters(page)
   const milkId = (await row(page, 'milk').getAttribute('id'))?.replace('chk-', '')
   await row(page, 'milk').click()

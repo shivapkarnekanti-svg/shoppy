@@ -817,7 +817,10 @@ button.round {
 }
 .sync.quiet {
   opacity: 0;
-  transition: opacity var(--dur-sheet) var(--ease-standard);
+  visibility: hidden;
+  transition:
+    opacity var(--dur-sheet) var(--ease-standard),
+    visibility 0s var(--dur-sheet);
 }
 .sync .pop {
   display: inline-flex;
