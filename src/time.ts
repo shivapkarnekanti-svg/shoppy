@@ -18,3 +18,7 @@ export function timeAgo(ts: Timestamp | null, now: number = Date.now()): string 
   }
   return rtf.format(-1, 'minute')
 }
+
+/** True when the time is less than `ms` ago. A pending (null) time counts as now. */
+export const within = (ts: Timestamp | null, ms: number, now: number = Date.now()): boolean =>
+  !ts || now - ts.toMillis() < ms

@@ -45,7 +45,7 @@ test('an allowlisted user adds 5, checks 2, undoes a delete, and stays signed in
     if (name === 'yogurt') await page.getByRole('button', { name: 'Any store' }).click()
     await expect(page.getByRole('checkbox', { name })).toBeVisible()
   }
-  await expect(page.getByText('Added by Tester').first()).toBeVisible()
+  await expect(page.getByText('5 items · 3 stores')).toBeVisible()
   await expect(page.getByRole('heading', { name: /Costco/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: /No store/ })).toBeVisible()
 
@@ -58,7 +58,7 @@ test('an allowlisted user adds 5, checks 2, undoes a delete, and stays signed in
   await page.getByRole('button', { name: /^bread/ }).click()
   await page.getByLabel('Quantity').fill('2')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('× 2')).toBeVisible()
+  await expect(page.locator('.qty', { hasText: /^2$/ })).toBeVisible()
 
   await page.getByRole('button', { name: /^okra/ }).click()
   await page.getByRole('button', { name: 'Delete' }).click()
@@ -101,7 +101,7 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
   // Known items go straight to their store, with the quantity pulled out.
   await add('a dozen eggs')
   await expect(costco.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
-  await expect(costco.getByText('× a dozen')).toBeVisible()
+  await expect(costco.locator('.qty', { hasText: 'a dozen' })).toBeVisible()
   await add('2% milk')
   await expect(costco.getByRole('checkbox', { name: '2% milk' })).toBeVisible()
 
@@ -142,11 +142,9 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
 
   // Override one entry, then "Always".
   await add('bread')
-  await page.getByRole('button', { name: /Change store for bread/ }).click()
-  await page
-    .getByRole('group', { name: 'Move bread to' })
-    .getByRole('button', { name: /Costco/ })
-    .click()
+  await page.getByRole('button', { name: 'bread', exact: true }).click()
+  await page.getByRole('combobox', { name: /Store/ }).selectOption({ label: 'Costco' })
+  await page.getByRole('button', { name: 'Save' }).click()
   await expect(costco.getByRole('checkbox', { name: 'bread' })).toBeVisible()
   await page.getByRole('button', { name: 'Yes' }).click()
   await add('bread')

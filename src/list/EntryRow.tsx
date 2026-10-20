@@ -2,19 +2,16 @@ import { memo, useEffect, useRef, useState, type FormEvent } from 'react'
 import { countRender } from '../dev/counters'
 import type { WithId } from '../data/group'
 import { LIMITS, type Entry, type Item, type Store } from '../data/types'
-import { timeAgo } from '../time'
-import { StoreChips } from './Prompts'
+import { timeAgo, within } from '../time'
 
-export type RowUi =
-  | { id: string; step: 'pick' }
-  | {
-      id: string
-      step: 'always'
-      storeId: string
-      storeName: string
-      item: WithId<Item> | null
-      name: string
-    }
+/** The "Always buy X at Y?" question shown under a row after its store was changed. */
+export interface RowUi {
+  id: string
+  storeId: string
+  storeName: string
+  item: WithId<Item> | null
+  name: string
+}
 
 export interface EntryFields {
   displayText: string
@@ -25,11 +22,11 @@ export interface EntryFields {
 
 interface Props {
   entry: WithId<Entry>
-  /** The entry's store, if it still exists. */
-  store: WithId<Store> | undefined
-  /** Active stores, for the move chips and the edit form. */
+  /** The signed-in user, to tell their own items from the ones other members added. */
+  uid: string
+  /** Active stores, for the edit form. */
   stores: WithId<Store>[]
-  /** The row's own pick/always panel, or null. Other rows' panels never reach this row. */
+  /** The row's own "always" question, or null. Other rows' questions never reach this row. */
   ui: RowUi | null
   editing: boolean
   onCheck: (id: string, checked: boolean) => void
@@ -37,11 +34,12 @@ interface Props {
   onSave: (id: string, fields: EntryFields) => void
   onCancelEdit: () => void
   onDelete: (entry: WithId<Entry>) => void
-  onToggleBadge: (id: string) => void
-  onPickStore: (entry: WithId<Entry>, storeId: string | null) => void
-  onAlways: (ui: Extract<RowUi, { step: 'always' }>) => void
+  onAlways: (ui: RowUi) => void
   onDismiss: () => void
 }
+
+const HOUR_MS = 3_600_000
+const initial = (name: string) => name.trim().charAt(0).toUpperCase() || '?'
 
 /**
  * One list row. Memoized: every prop is the same object when nothing about this row changed, so
@@ -49,7 +47,7 @@ interface Props {
  */
 export const EntryRow = memo(function EntryRow(p: Props) {
   countRender(`row:${p.entry.id}`)
-  const { entry, store, ui } = p
+  const { entry, ui } = p
   if (p.editing) {
     return (
       <li className="row editing">
@@ -63,6 +61,7 @@ export const EntryRow = memo(function EntryRow(p: Props) {
       </li>
     )
   }
+  const newcomer = entry.addedBy !== p.uid && within(entry.createdAt, HOUR_MS)
   return (
     <li className={`row${entry.checked ? ' done' : ''}`}>
       <input
@@ -74,34 +73,19 @@ export const EntryRow = memo(function EntryRow(p: Props) {
         onChange={(e) => p.onCheck(entry.id, e.target.checked)}
       />
       <button type="button" className="body" onClick={() => p.onOpenEdit(entry.id)}>
-        <span className="name">
-          {entry.displayText}
-          {entry.quantity && <span className="qty"> × {entry.quantity}</span>}
-        </span>
-        {entry.note && <span className="meta">{entry.note}</span>}
-        <span className="meta">
-          Added by {entry.addedByName} · {timeAgo(entry.createdAt)}
-        </span>
+        <span className="name">{entry.displayText}</span>
+        {entry.quantity && <span className="qty">{entry.quantity}</span>}
+        {entry.note && <span className="meta note">{entry.note}</span>}
+        {newcomer && (
+          <span className="meta added">
+            <span className="avatar-sm" aria-hidden="true">
+              {initial(entry.addedByName)}
+            </span>
+            added {timeAgo(entry.createdAt)}
+          </span>
+        )}
       </button>
-      <button
-        type="button"
-        className={`badge c-${store?.color ?? 'gray'}`}
-        aria-label={`Store: ${store?.name ?? 'Any store'}. Change store for ${entry.displayText}`}
-        aria-expanded={ui !== null}
-        onClick={() => p.onToggleBadge(entry.id)}
-      >
-        {store?.name ?? 'Any store'}
-      </button>
-      {ui?.step === 'pick' && (
-        <div className="rowtools">
-          <StoreChips
-            label={`Move ${entry.displayText} to`}
-            stores={p.stores}
-            onPick={(id) => p.onPickStore(entry, id)}
-          />
-        </div>
-      )}
-      {ui?.step === 'always' && (
+      {ui && (
         <div className="rowtools" role="status">
           <span>
             Always buy {ui.name} at {ui.storeName}?

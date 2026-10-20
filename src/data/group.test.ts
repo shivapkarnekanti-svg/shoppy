@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase/firestore'
 import { expect, it } from 'vitest'
-import { groupEntries, type WithId } from './group'
+import { groupEntries, summarize, type WithId } from './group'
 import type { Entry, Store } from './types'
 
 const store = (id: string, sortOrder: number): WithId<Store> => ({
@@ -50,4 +50,12 @@ it('lists unchecked first, oldest first, and counts only unchecked', () => {
   )
   expect(g?.entries.map((e) => e.id)).toEqual(['z', 'y', 'x'])
   expect(g?.open).toBe(2)
+})
+
+it('summarizes open items and the real stores that have some', () => {
+  const groups = groupEntries(
+    [entry('a', 'a'), entry('b', 'a'), entry('c', 'b', true), entry('d', null)],
+    [store('a', 0), store('b', 1)],
+  )
+  expect(summarize(groups)).toEqual({ items: 3, stores: 1 })
 })

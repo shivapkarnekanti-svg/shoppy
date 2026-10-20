@@ -23,7 +23,7 @@ import {
 } from '../data/actions'
 import type { Actor } from '../data/actions'
 import { findDuplicates } from '../data/duplicates'
-import { groupEntries, type WithId } from '../data/group'
+import { groupEntries, inStoreOrder, summarize, type WithId } from '../data/group'
 import { useFamilyData } from '../data/useFamilyData'
 import { LIMITS, type Entry, type Item, type Role } from '../data/types'
 import { InstallPrompt } from '../pwa/InstallPrompt'
@@ -102,6 +102,9 @@ export function ShoppingList({ uid, displayName, role }: Props) {
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const groups = useMemo(() => groupEntries(entries, stores), [entries, stores])
+  const totals = useMemo(() => summarize(groups), [groups])
+  const cards = useMemo(() => inStoreOrder(active), [active])
+  const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
 
   const go = useCallback((next: View) => {
     history.pushState({ view: next }, '')
@@ -174,25 +177,22 @@ export function ShoppingList({ uid, displayName, role }: Props) {
   }
 
   // Row handlers keep a fixed identity (see useStable) so memoized rows only re-render for their own data.
-  const pickStore = useStable((entry: WithId<Entry>, storeId: string | null) => {
-    moveEntry(actor, entry.id, storeId)
+  /** After the store of an entry was changed in the edit form: offer to remember it for the item. */
+  const offerAlways = (entry: WithId<Entry>, storeId: string | null) => {
+    if (!storeId || storeId === entry.storeId) return
     const found = entry.itemId ? itemById.get(entry.itemId) : undefined
     const guess = found ?? matchExact(entry.displayText)
     const current = guess ? route(guess, activeIds) : null
-    if (!storeId || (current?.kind === 'store' && current.storeId === storeId)) {
-      setRowUi(null)
-      return
-    }
+    if (current?.kind === 'store' && current.storeId === storeId) return
     setRowUi({
       id: entry.id,
-      step: 'always',
       storeId,
       storeName: storeById.get(storeId)?.name ?? '',
       item: guess,
       name: guess?.canonicalName ?? normalize(entry.displayText).name,
     })
-  })
-  const always = useStable((r: Extract<RowUi, { step: 'always' }>) => {
+  }
+  const always = useStable((r: RowUi) => {
     rememberItem(actor, r.item?.id ?? null, learn(r.item, r.name, r.storeId, { primary: true }))
     setRowUi(null)
   })
@@ -209,24 +209,19 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     (id: string, checked: boolean) => setChecked(actor, id, checked),
     [actor],
   )
-  const save = useCallback(
-    (id: string, fields: EntryFields) => {
-      editEntry(actor, id, fields)
-      setEditing(null)
-    },
-    [actor],
-  )
+  const save = useStable((id: string, fields: EntryFields) => {
+    editEntry(actor, id, fields)
+    setEditing(null)
+    const entry = entries.find((e) => e.id === id)
+    if (entry) offerAlways(entry, fields.storeId)
+  })
   const openEdit = useCallback((id: string) => setEditing(id), [])
   const cancelEdit = useCallback(() => setEditing(null), [])
   const dismissUi = useCallback(() => setRowUi(null), [])
-  const toggleBadge = useCallback(
-    (id: string) => setRowUi((cur) => (cur?.id === id ? null : { id, step: 'pick' })),
-    [],
-  )
 
   const shopStore = view.kind === 'shop' ? storeById.get(view.storeId) : undefined
   const toast = undo && (
-    <div className="toast" role="status">
+    <div className={`toast${view.kind === 'list' ? ' above-bar' : ''}`} role="status">
       <span>{undo.text}</span>
       <button
         type="button"
@@ -295,48 +290,6 @@ export function ShoppingList({ uid, displayName, role }: Props) {
         </Suspense>
       ) : (
         <main className="list">
-          <form className="add" onSubmit={submit}>
-            <label className="field">
-              <span>Add an item</span>
-              <input
-                id="add-item"
-                value={text}
-                maxLength={LIMITS.displayText}
-                autoComplete="off"
-                autoCapitalize="none"
-                enterKeyHint="done"
-                disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
-                onChange={(e) => setText(e.target.value)}
-              />
-            </label>
-            <button
-              className="primary"
-              type="submit"
-              disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
-            >
-              Add
-            </button>
-          </form>
-
-          {prompt && (
-            <PromptPanel
-              prompt={prompt}
-              stores={active}
-              storeById={storeById}
-              onChoose={choose}
-              onAccept={(p) => fileKnown({ ...p, alias: true })}
-              onReject={(p) => setPrompt({ ...p, kind: 'ask', item: null, alias: false })}
-              onSwitch={(entryId, storeId) => {
-                moveEntry(actor, entryId, storeId)
-                setPrompt(null)
-              }}
-              onCancel={(back) => {
-                if (back) setText(back)
-                setPrompt(null)
-              }}
-            />
-          )}
-
           {error && (
             <p className="error" role="alert">
               Could not load the list. Check your connection.
@@ -351,55 +304,137 @@ export function ShoppingList({ uid, displayName, role }: Props) {
               </button>
             </section>
           )}
-          {loaded && entries.length === 0 && stores.length > 0 && (
-            <p className="empty">Nothing on the list. Add your first item above.</p>
-          )}
-
-          {groups.map((g) => {
-            const store = g.store
-            return (
-              <section key={g.key} className="group" aria-labelledby={`g-${g.key}`}>
-                <div className="grouphead">
-                  <h2 id={`g-${g.key}`}>
-                    <span className={`dot c-${g.store?.color ?? 'gray'}`} aria-hidden="true" />
-                    {g.store ? `${g.store.emoji} ${g.store.name}`.trim() : 'No store'}
-                    <span className="count">{g.open}</span>
-                  </h2>
-                  {store && !store.archived && (
+          {loaded && cards.length > 0 && (
+            <>
+              <p className="summary">
+                {totals.items === 0
+                  ? 'Nothing to buy'
+                  : `${totals.items} ${totals.items === 1 ? 'item' : 'items'} · ${totals.stores} ${totals.stores === 1 ? 'store' : 'stores'}`}
+              </p>
+              <div className="storecards">
+                {cards.map((store) => {
+                  const g = groupByKey.get(store.id)
+                  const open = g?.open ?? 0
+                  const meta = g
+                    ? open > 0
+                      ? `${open} to buy · Shop`
+                      : 'All in cart · Shop'
+                    : 'Nothing yet'
+                  const face = (
+                    <>
+                      <span className={`tile c-${store.color}`} aria-hidden="true">
+                        {store.emoji || store.name.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="sname">
+                        {g && <span className="sr">Shop at </span>}
+                        {store.name}
+                      </span>
+                      <span className="smeta">{meta}</span>
+                    </>
+                  )
+                  return g ? (
                     <button
+                      key={store.id}
                       type="button"
-                      className="link"
-                      aria-label={`Shop at ${store.name}`}
+                      className="storecard"
                       onClick={() => go({ kind: 'shop', storeId: store.id })}
                     >
-                      Shop
+                      {face}
                     </button>
-                  )}
-                </div>
-                <ul>
-                  {g.entries.map((entry) => (
-                    <EntryRow
-                      key={entry.id}
-                      entry={entry}
-                      store={entry.storeId ? storeById.get(entry.storeId) : undefined}
-                      stores={active}
-                      ui={rowUi?.id === entry.id ? rowUi : null}
-                      editing={editing === entry.id}
-                      onCheck={check}
-                      onOpenEdit={openEdit}
-                      onSave={save}
-                      onCancelEdit={cancelEdit}
-                      onDelete={remove}
-                      onToggleBadge={toggleBadge}
-                      onPickStore={pickStore}
-                      onAlways={always}
-                      onDismiss={dismissUi}
-                    />
-                  ))}
-                </ul>
-              </section>
-            )
-          })}
+                  ) : (
+                    <div key={store.id} className="storecard empty">
+                      {face}
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          )}
+          {loaded && entries.length === 0 && stores.length > 0 && (
+            <p className="empty">Nothing on the list. Add your first item below.</p>
+          )}
+
+          {groups.map((g) => (
+            <section key={g.key} className="group" aria-labelledby={`g-${g.key}`}>
+              <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
+                <span className="gicon" aria-hidden="true">
+                  {g.store?.emoji || (g.store ? '' : '•')}
+                  {g.store && !g.store.emoji && <span className="dot" />}
+                </span>
+                {g.store ? g.store.name : 'No store'}
+                <span className="count">{g.open}</span>
+              </h2>
+              <ul>
+                {g.entries.map((entry) => (
+                  <EntryRow
+                    key={entry.id}
+                    entry={entry}
+                    uid={uid}
+                    stores={active}
+                    ui={rowUi?.id === entry.id ? rowUi : null}
+                    editing={editing === entry.id}
+                    onCheck={check}
+                    onOpenEdit={openEdit}
+                    onSave={save}
+                    onCancelEdit={cancelEdit}
+                    onDelete={remove}
+                    onAlways={always}
+                    onDismiss={dismissUi}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+
+          <div className="addbar">
+            {prompt && (
+              <PromptPanel
+                prompt={prompt}
+                stores={active}
+                storeById={storeById}
+                onChoose={choose}
+                onAccept={(p) => fileKnown({ ...p, alias: true })}
+                onReject={(p) => setPrompt({ ...p, kind: 'ask', item: null, alias: false })}
+                onSwitch={(entryId, storeId) => {
+                  moveEntry(actor, entryId, storeId)
+                  setPrompt(null)
+                }}
+                onCancel={(back) => {
+                  if (back) setText(back)
+                  setPrompt(null)
+                }}
+              />
+            )}
+            <form className="add" onSubmit={submit}>
+              <input
+                id="add-item"
+                aria-label="Add an item"
+                placeholder="Add item, e.g. 2 atta @indian"
+                value={text}
+                maxLength={LIMITS.displayText}
+                autoComplete="off"
+                autoCapitalize="none"
+                enterKeyHint="done"
+                disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <button
+                className="primary round"
+                type="submit"
+                aria-label="Add"
+                disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
+              >
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                  <path
+                    d="M12 5v14M5 12h14"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            </form>
+          </div>
         </main>
       )}
       {toast}
