@@ -233,7 +233,7 @@ Work is split into tracks with **disjoint files** so sessions can run side by si
 ### Wave 4 (needs the user's explicit go-ahead)
 
 - [ ] **F6 Deploy.** Rules and hosting together (old clients see the "new version" notice). Existing members self-migrate on first open; the admin then makes the first invite code. Test with a second account, then M7 App Check enforcement. Later cleanup: remove the legacy claim rule.
-  - 2026-10-20: hosting redeployed with the sync fix (54b2195: reconnect Firestore when the app resumes or comes back online). Hosting only; the rules from be00b54 (legacy rule removed) were not deployed in this session.
+  - 2026-10-20: hosting redeployed with the sync fix (54b2195: reconnect Firestore when the app resumes or comes back online). Hosting only; the rules from be00b54 (legacy rule removed) were then deployed by the user from cmd (firestore:rules, "Deploy complete").
 
 ### Run prompts (after `/clear`, one per session)
 
