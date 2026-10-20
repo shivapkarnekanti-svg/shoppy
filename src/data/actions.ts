@@ -89,16 +89,29 @@ export function setDeleted(a: Actor, id: string, deleted: boolean): void {
   })
 }
 
-/** "Done shopping" and its Undo: soft-deletes or restores several entries in one batch. */
-export function setManyDeleted(a: Actor, ids: string[], deleted: boolean): void {
+/** What "Finish trip" writes: entries to soft-delete and unbought entries to move to another store. */
+export interface TripWrites {
+  deleteIds: string[]
+  moves: { id: string; from: string | null; to: string }[]
+}
+
+/**
+ * "Finish trip" and its Undo as ONE batch, so a trip is applied whole or not at all (also offline).
+ * Forward: soft-delete `deleteIds` and move `moves` to their new store. Undo: clear `deletedAt`
+ * and put each moved entry back in the store it came from. An entry is in only one of the two
+ * lists, so no document is written twice. A batch holds at most 500 writes, far above one trip.
+ */
+export function writeTrip(a: Actor, trip: TripWrites, undo: boolean): void {
   const batch = writeBatch(a.db)
-  for (const id of ids) {
-    batch.update(entryRef(a.db, id), {
-      deletedAt: deleted ? serverTimestamp() : null,
-      ...stamp(a),
-    })
+  for (const id of trip.deleteIds) {
+    batch.update(entryRef(a.db, id), { deletedAt: undo ? null : serverTimestamp(), ...stamp(a) })
   }
-  countWrites(ids.length)
+  for (const m of trip.moves) {
+    batch.update(entryRef(a.db, m.id), { storeId: undo ? m.from : m.to, ...stamp(a) })
+  }
+  const n = trip.deleteIds.length + trip.moves.length
+  if (n === 0) return
+  countWrites(n)
   void batch.commit()
 }
 

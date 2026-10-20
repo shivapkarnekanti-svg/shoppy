@@ -196,16 +196,15 @@ test('shopping mode: big targets, in-cart, undo, done shopping, wake lock, back 
   expect(boxBox?.height).toBeGreaterThanOrEqual(44)
   await checkBothThemes(page, `${info.project.name}-shop`)
 
-  // Check: it moves to the collapsed "In cart", with a 5-second Undo.
+  // Check: it moves down to "In cart · 1" (still visible, checked), with a 5-second Undo.
   await row(page, 'milk').click()
   await expect(page.getByText('Checked “milk”')).toBeVisible()
-  const cart = page.locator('details.cart')
-  await expect(cart.getByText('In cart (1)')).toBeVisible()
-  expect(await cart.evaluate((d: HTMLDetailsElement) => d.open)).toBe(false)
-  await expect(row(page, 'milk')).toBeHidden()
+  const cart = page.getByRole('region', { name: 'In cart · 1' })
+  await expect(cart).toBeVisible()
+  await expect(cart.getByRole('checkbox', { name: 'milk' })).toBeChecked()
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.locator('details.cart')).toHaveCount(0)
-  await expect(row(page, 'milk')).toBeVisible()
+  await expect(page.getByRole('region', { name: /In cart/ })).toHaveCount(0)
+  await expect(row(page, 'milk')).not.toBeChecked()
 
   // The Undo message goes away after about 5 seconds.
   await row(page, 'milk').click()
@@ -218,8 +217,13 @@ test('shopping mode: big targets, in-cart, undo, done shopping, wake lock, back 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(row(page, 'eggs')).toBeVisible()
 
-  // Done shopping: leaves the screen, soft-deletes what was checked, and can be undone.
+  // Done shopping: a sheet asks about the unbought items, then Finish trip leaves the screen,
+  // soft-deletes what was checked in one batch, and can be undone.
   await page.getByRole('button', { name: 'Done shopping' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Finish Costco trip?' })
+  await expect(sheet).toBeVisible()
+  await checkBothThemes(page, `${info.project.name}-finish-trip`)
+  await sheet.getByRole('button', { name: 'Finish trip' }).click()
   await expect(page.getByLabel('Add an item')).toBeVisible()
   await expect(row(page, 'milk')).toHaveCount(0)
   await expect(row(page, 'eggs')).toBeVisible()

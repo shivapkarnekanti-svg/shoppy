@@ -343,6 +343,7 @@ export function ShoppingList({ uid, displayName, role }: Props) {
             actor={actor}
             store={shopStore}
             entries={entries}
+            stores={active}
             onBack={goBack}
             showUndo={showUndo}
             syncing={syncing}
