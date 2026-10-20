@@ -30,17 +30,18 @@ import { LIMITS, type Entry, type Item, type Role } from '../data/types'
 import { InstallPrompt } from '../pwa/InstallPrompt'
 import { canon, learn, match, normalize, parseAdd, route, splitQuantity } from '../routing'
 import { useFocusLater } from '../useFocusLater'
-import { useStable } from '../useStable'
 import { AccountMenu } from './AccountMenu'
 import { DueAgain, Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
-import { EntryRow, type EntryFields, type RowUi } from './EntryRow'
+import { EntryRow } from './EntryRow'
+import type { EntryFields } from './ItemSheet'
 import { PromptPanel, type AskPrompt, type Draft, type Prompt } from './Prompts'
 
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
 const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
+const ItemSheet = lazy(() => import('./ItemSheet'))
 
 const UNDO_MS = 5000
 
@@ -71,8 +72,10 @@ export function ShoppingList({ uid, displayName, role }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [view, setView] = useState<View>(() => savedView(history.state))
-  const [rowUi, setRowUi] = useState<RowUi | null>(null)
-  const [editing, setEditing] = useState<string | null>(null)
+  /** The entry whose item sheet is open. */
+  const [sheetId, setSheetId] = useState<string | null>(null)
+  /** An element to focus once it exists again (a moved row remounts under its new store). */
+  const restore = useRef<{ id: string; until: number } | null>(null)
   const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const merging = useRef(new Set<string>())
@@ -83,6 +86,10 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     void navigator.storage?.persist?.()
   }, [])
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  // Fetch the item sheet once the list is up, so it also opens when the phone is offline.
+  useEffect(() => {
+    if (loaded) void import('./ItemSheet')
+  }, [loaded])
   // Back button: go to the view that was saved with the history entry.
   useEffect(() => {
     const onPop = (e: PopStateEvent) => setView(savedView(e.state))
@@ -249,49 +256,66 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     return found.kind === 'exact' ? found.item : null
   }
 
-  // Row handlers keep a fixed identity (see useStable) so memoized rows only re-render for their own data.
-  /** After the store of an entry was changed in the edit form: offer to remember it for the item. */
-  const offerAlways = (entry: WithId<Entry>, storeId: string | null) => {
-    if (!storeId || storeId === entry.storeId) return
-    const found = entry.itemId ? itemById.get(entry.itemId) : undefined
-    const guess = found ?? matchExact(entry.displayText)
-    const current = guess ? route(guess, activeIds) : null
-    if (current?.kind === 'store' && current.storeId === storeId) return
-    setRowUi({
-      id: entry.id,
-      storeId,
-      storeName: storeById.get(storeId)?.name ?? '',
-      item: guess,
-      name: guess?.canonicalName ?? normalize(entry.displayText).name,
-    })
+  // Row handlers keep a fixed identity so memoized rows only re-render for their own data.
+  const closeSheet = useCallback((focus: string | null) => {
+    setSheetId(null)
+    restore.current = focus ? { id: focus, until: Date.now() + 1500 } : null
+  }, [])
+  // After the sheet closes, put focus back on the row. A moved row is a new element once the
+  // change arrives, so keep trying for a moment, but never take focus from something the user chose.
+  useEffect(() => {
+    const r = restore.current
+    if (!r || sheetId) return
+    if (Date.now() > r.until) {
+      restore.current = null
+      return
+    }
+    const el = document.getElementById(r.id)
+    const now = document.activeElement
+    if (el && el !== now && (!now || now === document.body || !now.isConnected)) el.focus()
+  }, [sheetId, entries])
+  const sheetEntry = sheetId ? entries.find((e) => e.id === sheetId) : undefined
+  /** Moving a row teaches the item its new store, without asking. */
+  const moveTo = (entry: WithId<Entry>, storeId: string | null) => {
+    moveEntry(actor, entry.id, storeId)
+    if (storeId) {
+      const guess =
+        (entry.itemId ? itemById.get(entry.itemId) : undefined) ?? matchExact(entry.displayText)
+      const current = guess ? route(guess, activeIds) : null
+      if (!(current?.kind === 'store' && current.storeId === storeId))
+        rememberItem(
+          actor,
+          guess?.id ?? null,
+          learn(guess, guess?.canonicalName ?? normalize(entry.displayText).name, storeId, {
+            primary: true,
+          }),
+        )
+    }
+    closeSheet(`row-${entry.id}`)
   }
-  const always = useStable((r: RowUi) => {
-    rememberItem(actor, r.item?.id ?? null, learn(r.item, r.name, r.storeId, { primary: true }))
-    setRowUi(null)
-  })
-  const remove = useStable((entry: WithId<Entry>) => {
+  const remove = (entry: WithId<Entry>) => {
     setDeleted(actor, entry.id, true)
-    setEditing(null)
+    closeSheet(null)
     showUndo(`Deleted “${entry.displayText}”`, () => {
       setDeleted(actor, entry.id, false)
       focusId(`chk-${entry.id}`)
     })
     focusId('add-item')
-  })
+  }
   const check = useCallback(
     (id: string, checked: boolean) => setChecked(actor, id, checked),
     [actor],
   )
-  const save = useStable((id: string, fields: EntryFields) => {
-    editEntry(actor, id, fields)
-    setEditing(null)
-    const entry = entries.find((e) => e.id === id)
-    if (entry) offerAlways(entry, fields.storeId)
-  })
-  const openEdit = useCallback((id: string) => setEditing(id), [])
-  const cancelEdit = useCallback(() => setEditing(null), [])
-  const dismissUi = useCallback(() => setRowUi(null), [])
+  const openSheet = useCallback((id: string) => setSheetId(id), [])
 
+  /** The store the item usually goes to, when that store is active. */
+  const usualStoreId = (entry: WithId<Entry>) => {
+    const guess =
+      (entry.itemId ? itemById.get(entry.itemId) : undefined) ?? matchExact(entry.displayText)
+    return guess?.primaryStoreId && activeIds.has(guess.primaryStoreId)
+      ? guess.primaryStoreId
+      : null
+  }
   const shopStore = view.kind === 'shop' ? storeById.get(view.storeId) : undefined
   const toast = undo && (
     <div className={`toast${view.kind === 'list' ? ' above-bar' : ''}`} role="status">
@@ -443,16 +467,8 @@ export function ShoppingList({ uid, displayName, role }: Props) {
                     key={entry.id}
                     entry={entry}
                     uid={uid}
-                    stores={active}
-                    ui={rowUi?.id === entry.id ? rowUi : null}
-                    editing={editing === entry.id}
                     onCheck={check}
-                    onOpenEdit={openEdit}
-                    onSave={save}
-                    onCancelEdit={cancelEdit}
-                    onDelete={remove}
-                    onAlways={always}
-                    onDismiss={dismissUi}
+                    onOpen={openSheet}
                   />
                 ))}
               </ul>
@@ -564,6 +580,22 @@ export function ShoppingList({ uid, displayName, role }: Props) {
             </div>
           </div>
         </main>
+      )}
+      {view.kind === 'list' && sheetEntry && (
+        <Suspense fallback={null}>
+          <ItemSheet
+            entry={sheetEntry}
+            stores={cards}
+            usualStoreId={usualStoreId(sheetEntry)}
+            onClose={() => closeSheet(`row-${sheetEntry.id}`)}
+            onMove={(storeId) => moveTo(sheetEntry, storeId)}
+            onSave={(fields: EntryFields) => {
+              editEntry(actor, sheetEntry.id, { ...fields, storeId: sheetEntry.storeId })
+              closeSheet(`row-${sheetEntry.id}`)
+            }}
+            onDelete={() => remove(sheetEntry)}
+          />
+        </Suspense>
       )}
       {view.kind !== 'list' && toast}
     </>

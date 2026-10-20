@@ -56,6 +56,7 @@ test('an allowlisted user adds 5, checks 2, undoes a delete, and stays signed in
 
   // Edit, then delete with Undo.
   await page.getByRole('button', { name: /^bread/ }).click()
+  await page.getByRole('button', { name: 'Edit name / qty' }).click()
   await page.getByLabel('Quantity').fill('2')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('.qty', { hasText: /^2$/ })).toBeVisible()
@@ -140,13 +141,11 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
   await add('kale')
   await expect(costco.getByRole('checkbox', { name: 'kale' })).toHaveCount(2)
 
-  // Override one entry, then "Always".
+  // Move one entry in the item sheet: the item learns the store without asking.
   await add('bread')
   await page.getByRole('button', { name: 'bread', exact: true }).click()
-  await page.getByRole('combobox', { name: /Store/ }).selectOption({ label: 'Costco' })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('dialog', { name: /bread/ }).getByRole('button', { name: 'Costco' }).click()
   await expect(costco.getByRole('checkbox', { name: 'bread' })).toBeVisible()
-  await page.getByRole('button', { name: 'Yes' }).click()
   await add('bread')
   await expect(costco.getByRole('checkbox', { name: 'bread' })).toHaveCount(2)
 
