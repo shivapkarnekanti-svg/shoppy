@@ -20,7 +20,8 @@ export default defineConfig({
     timeout: 120_000,
   },
   workers: 1,
-  use: { baseURL: 'http://localhost:4173' },
+  // Reduced motion keeps axe from sampling a sheet or scrim mid-fade (contrast reads 4.46 instead of 4.5).
+  use: { baseURL: 'http://localhost:4173', reducedMotion: 'reduce' },
   projects: [
     { name: 'pixel-390', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
     { name: 'pixel-412', use: { ...devices['Pixel 7'], viewport: { width: 412, height: 915 } } },
