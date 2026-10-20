@@ -25,7 +25,6 @@ interface Props {
 }
 
 const created = (e: Entry) => e.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER
-const checkedAt = (e: Entry) => e.checkedAt?.toMillis() ?? 0
 
 /** Someone else's item counts as "just added" for this long (generous, to forgive clock skew). */
 const NEW_MS = 15 * 60_000
@@ -53,44 +52,37 @@ export default function ShoppingMode({
   const [screenOn, setScreenOn] = useState(readScreenOn)
   useWakeLock(screenOn)
   const [finishing, setFinishing] = useState(false)
-  const { toBuy, inCart } = useMemo(() => {
-    const mine = entries.filter((e) => e.storeId === store.id)
+  // One list in a fixed order: ticking an item never moves it, so a mis-tap is fixed by tapping again.
+  const { rows, toBuy, inCart } = useMemo(() => {
+    const mine = entries
+      .filter((e) => e.storeId === store.id)
+      .sort((a, b) => created(a) - created(b))
     return {
-      toBuy: mine.filter((e) => !e.checked).sort((a, b) => created(a) - created(b)),
-      inCart: mine.filter((e) => e.checked).sort((a, b) => checkedAt(b) - checkedAt(a)),
+      rows: mine,
+      toBuy: mine.filter((e) => !e.checked),
+      inCart: mine.filter((e) => e.checked),
     }
   }, [entries, store.id])
   const otherStores = useMemo(
     () => inStoreOrder(stores.filter((s) => s.id !== store.id && !s.archived)),
     [stores, store.id],
   )
-  const focusId = useFocusLater(toBuy)
+  const focusId = useFocusLater(rows)
   const banner = useJoinedBanner(entries, store.id, actor.uid)
 
   /** After a row leaves the list, keep keyboard focus nearby instead of dropping it on the page. */
   function focusNeighbour(id: string) {
-    const i = toBuy.findIndex((e) => e.id === id)
-    const next = toBuy[i + 1] ?? toBuy[i - 1]
+    const i = rows.findIndex((e) => e.id === id)
+    const next = rows[i + 1] ?? rows[i - 1]
     focusId(next ? `chk-${next.id}` : 'shop-heading')
   }
 
   const toggle = useStable((entry: WithId<Entry>) => {
-    const checked = !entry.checked
-    setChecked(actor, entry.id, checked)
-    if (!checked) return
-    focusNeighbour(entry.id)
-    showUndo(`Checked “${entry.displayText}”`, () => {
-      setChecked(actor, entry.id, false)
-      focusId(`chk-${entry.id}`)
-    })
+    setChecked(actor, entry.id, !entry.checked)
   })
   const remove = useStable((entry: WithId<Entry>) => {
     setDeleted(actor, entry.id, true)
     focusNeighbour(entry.id)
-    showUndo(`Deleted “${entry.displayText}”`, () => {
-      setDeleted(actor, entry.id, false)
-      focusId(`chk-${entry.id}`)
-    })
   })
 
   function finish(choices: Record<string, Leftover>, moveTo: string | null) {
@@ -161,31 +153,17 @@ export default function ShoppingMode({
         <h2 id="shop-heading" tabIndex={-1} className="trip-sr">
           To buy <span className="count">{toBuy.length}</span>
         </h2>
-        {toBuy.length === 0 ? (
-          <p className="empty">
-            {inCart.length > 0
-              ? 'Everything is in the cart.'
-              : `Nothing to buy at ${store.name} right now.`}
-          </p>
+        {rows.length === 0 ? (
+          <p className="empty">{`Nothing to buy at ${store.name} right now.`}</p>
         ) : (
-          <ul aria-labelledby="shop-heading" className="trip-list">
-            {toBuy.map((entry) => (
-              <ShopRow key={entry.id} entry={entry} onToggle={toggle} onRemove={remove} />
-            ))}
-          </ul>
-        )}
-
-        {inCart.length > 0 && (
-          <section className="cart" aria-labelledby="cart-heading">
-            <h2 id="cart-heading" className="trip-cart-head">
-              In cart · {inCart.length}
-            </h2>
-            <ul className="trip-list">
-              {inCart.map((entry) => (
+          <>
+            {toBuy.length === 0 && <p className="empty">Everything is in the cart.</p>}
+            <ul aria-labelledby="shop-heading" className="trip-list">
+              {rows.map((entry) => (
                 <ShopRow key={entry.id} entry={entry} onToggle={toggle} onRemove={remove} />
               ))}
             </ul>
-          </section>
+          </>
         )}
 
         <div className="trip-done">

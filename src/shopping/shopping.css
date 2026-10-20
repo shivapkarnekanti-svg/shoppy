@@ -160,15 +160,6 @@
   }
 }
 
-/* "In cart · N" */
-.trip-cart-head {
-  margin: 8px 0 4px;
-  color: var(--accent);
-  font-size: 0.875rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 /* Sticky "Done shopping" */
 .trip-done {
   position: sticky;

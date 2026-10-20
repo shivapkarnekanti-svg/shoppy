@@ -80,36 +80,31 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('lists only this store’s unchecked items, with checked ones under "In cart · N"', () => {
+it('lists this store’s items in one list, checked ones in place', () => {
   mount()
-  const toBuy = within(screen.getByRole('list', { name: /To buy/ }))
-  expect(toBuy.getByRole('checkbox', { name: 'milk' })).toBeTruthy()
-  expect(toBuy.getByRole('checkbox', { name: 'eggs' })).toBeTruthy()
+  const list = within(screen.getByRole('list', { name: /To buy/ }))
+  expect(list.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual([
+    'milk',
+    'eggs',
+    'cheese',
+  ])
   expect(screen.queryByRole('checkbox', { name: 'bread' })).toBeNull()
-  expect(toBuy.queryByRole('checkbox', { name: 'cheese' })).toBeNull()
-  const cart = within(screen.getByRole('region', { name: 'In cart · 1' }))
-  expect((cart.getByRole('checkbox', { name: 'cheese' }) as HTMLInputElement).checked).toBe(true)
+  expect((list.getByRole('checkbox', { name: 'cheese' }) as HTMLInputElement).checked).toBe(true)
   expect(screen.getByText('1 of 3 in cart')).toBeTruthy()
 })
 
-it('checking an item writes it and offers an Undo that unchecks it', () => {
+it('checking an item writes it with no Undo and keeps its place', () => {
   mount()
   fireEvent.click(screen.getByRole('checkbox', { name: 'milk' }))
   expect(actions.setChecked).toHaveBeenCalledWith(actor, 'milk', true)
-  expect(showUndo).toHaveBeenCalledOnce()
-  const [text, undo] = showUndo.mock.calls[0] as [string, () => void]
-  expect(text).toBe('Checked “milk”')
-  undo()
-  expect(actions.setChecked).toHaveBeenLastCalledWith(actor, 'milk', false)
+  expect(showUndo).not.toHaveBeenCalled()
 })
 
-it('deleting an item soft-deletes it and offers Undo', () => {
+it('deleting an item soft-deletes it with no Undo', () => {
   mount()
   fireEvent.click(screen.getByRole('button', { name: 'Delete eggs' }))
   expect(actions.setDeleted).toHaveBeenCalledWith(actor, 'eggs', true)
-  const [, undo] = showUndo.mock.calls[0] as [string, () => void]
-  undo()
-  expect(actions.setDeleted).toHaveBeenLastCalledWith(actor, 'eggs', false)
+  expect(showUndo).not.toHaveBeenCalled()
 })
 
 it('"Done shopping" opens the finish sheet, and "Keep shopping" closes it without writing', () => {

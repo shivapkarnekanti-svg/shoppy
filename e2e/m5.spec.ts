@@ -88,6 +88,7 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   await expect(page.getByText(/Offline\. Changes will sync/)).toBeVisible()
 
   // 1. Offline: add, check and edit. The screen updates at once (nothing waits for the server).
+  await page.getByRole('button', { name: 'Back to list' }).click()
   await addItem(page, 'eggs')
   await expect(row(page, 'eggs')).toBeVisible({ timeout: 1000 })
   await row(page, 'milk').click()
@@ -158,7 +159,7 @@ test('the same item added by two people, one offline, merges into one entry', as
   await expect(row(page, 'milk')).toBeChecked({ timeout: 2000 })
 })
 
-test('shopping mode: big targets, in-cart, undo, done shopping, wake lock, back button', async ({
+test('shopping mode: big targets, stable order, done shopping, wake lock, back button', async ({
   page,
 }, info) => {
   await page.addInitScript(() => {
@@ -196,25 +197,26 @@ test('shopping mode: big targets, in-cart, undo, done shopping, wake lock, back 
   expect(boxBox?.height).toBeGreaterThanOrEqual(44)
   await checkBothThemes(page, `${info.project.name}-shop`)
 
-  // Check: it moves down to "In cart · 1" (still visible, checked), with a 5-second Undo.
+  // Check: the row stays exactly where it was (no "In cart" section, no Undo message).
   await row(page, 'milk').click()
-  await expect(page.getByText('Checked “milk”')).toBeVisible()
-  const cart = page.getByRole('region', { name: 'In cart · 1' })
-  await expect(cart).toBeVisible()
-  await expect(cart.getByRole('checkbox', { name: 'milk' })).toBeChecked()
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row(page, 'milk')).toBeChecked()
   await expect(page.getByRole('region', { name: /In cart/ })).toHaveCount(0)
-  await expect(row(page, 'milk')).not.toBeChecked()
-
-  // The Undo message goes away after about 5 seconds.
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  await expect(page.locator('.shoprow').first().getByRole('checkbox')).toHaveAccessibleName('milk')
+  // Tapping again unchecks it.
   await row(page, 'milk').click()
-  await expect(page.getByText('Checked “milk”')).toBeVisible()
-  await expect(page.getByText('Checked “milk”')).toBeHidden({ timeout: 7000 })
+  await expect(row(page, 'milk')).not.toBeChecked()
+  await row(page, 'milk').click()
+  await expect(row(page, 'milk')).toBeChecked()
 
-  // Delete with Undo.
+  // Delete has no Undo either.
   await page.getByRole('button', { name: 'Delete eggs' }).click()
   await expect(row(page, 'eggs')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  // Add eggs back from the list so the rest of the trip still has it.
+  await page.getByRole('button', { name: 'Back to list' }).click()
+  await addItem(page, 'eggs')
+  await page.getByRole('button', { name: 'Shop at Costco' }).click()
   await expect(row(page, 'eggs')).toBeVisible()
 
   // Done shopping: a sheet asks about the unbought items, then Finish trip leaves the screen,
