@@ -521,34 +521,6 @@ describe('users lock, family create and join', () => {
     await assertFails(setDoc(doc(eve(), 'families/famA/entries/x'), entryDoc('eve')))
     await assertFails(getDoc(doc(dave(), 'families/famB')))
   })
-
-  describe('legacy claim', () => {
-    beforeEach(async () => {
-      await env.withSecurityRulesDisabled(async (ctx) => {
-        const db = ctx.firestore()
-        await setDoc(doc(db, 'families/family'), { name: 'Old', createdAt: NOW })
-        await setDoc(doc(db, 'families/family/members/zoe'), {
-          email: 'zoe@x.com',
-          displayName: 'Zoe',
-          role: 'member',
-          createdAt: NOW,
-        })
-      })
-    })
-    const zoe = () => as('zoe', 'zoe@x.com')
-
-    it('lets an existing family member create their own users doc', async () => {
-      await assertSucceeds(setDoc(doc(zoe(), 'users/zoe'), userDoc('family')))
-    })
-
-    it('rejects non-members, other uids, other families, and unverified users', async () => {
-      await assertFails(setDoc(doc(dave(), 'users/dave'), userDoc('family')))
-      await assertFails(setDoc(doc(zoe(), 'users/dave'), userDoc('family')))
-      await assertFails(setDoc(doc(zoe(), 'users/zoe'), userDoc('famA')))
-      await assertFails(setDoc(doc(as('zoe', 'zoe@x.com', false), 'users/zoe'), userDoc('family')))
-      await assertFails(setDoc(doc(zoe(), 'users/zoe'), userDoc('family', { extra: 1 })))
-    })
-  })
 })
 
 describe('invites', () => {

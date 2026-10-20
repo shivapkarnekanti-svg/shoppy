@@ -53,10 +53,7 @@ You do these once. Steps 2 to 8 are done in the Firebase console
 9. **Create the first family.** There is no allowlist any more. Open the site, tap **Create account**,
    click the link in the verification email, tap "I've verified my email", then on "Set up your
    family" tap **Create a family** and give it a name. You are its admin.
-   - Existing install (the old `families/family`): each existing member just opens the app once.
-     It creates their `users/{uid}` record through a temporary migration rule. Then the admin
-     opens Settings and makes the first invite code. After everyone has signed in once, ask for the
-     cleanup that removes the temporary rule from `firestore.rules`, and redeploy rules.
+   - The original `families/family` members were moved over on 2026-10-20 (the one-time migration rule and client step have been removed).
 10. **Invite people** in the app: Settings, Family, share the invite code (see the runbooks).
 11. **Install it on each phone** (below).
 

@@ -19,7 +19,7 @@ Session note: this session reports model claude-sonnet-5-5 although the user ask
 
 ## Last `npm run verify` result
 
-Passed on multi-family (F5, 2026-10-20): lint, typecheck, 123 unit tests, 63 rules tests, 52 Playwright tests (2 viewports) on the emulators, build, JS 288.2 KB gz in total (budget 300), npm audit 0 vulnerabilities.
+Passed after removing the legacy migration rule (2026-10-20): lint, typecheck, 123 unit tests, 61 rules tests, 52 Playwright tests (2 viewports) on the emulators, build, JS 288.1 KB gz in total (budget 300), npm audit 0 vulnerabilities.
 
 Earlier, on R2: lint, typecheck, 103 unit tests, rules tests, Playwright (2 viewports) on the emulators, build, JS 277.5 KB gz in total (budget 300), npm audit 0 vulnerabilities.
 

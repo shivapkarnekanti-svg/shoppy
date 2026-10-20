@@ -111,7 +111,7 @@ service cloud.firestore {
       allow get: if isVerified() && uid == request.auth.uid;
 
       // Own doc only, never replaced (create fails if it exists), and only with
-      // a family create, a join, or the temporary legacy claim.
+      // a family create or a join.
       allow create: if isVerified()
         && uid == request.auth.uid
         && userShape(request.resource.data)
@@ -124,9 +124,6 @@ service cloud.firestore {
           || (exists(familyPath(request.resource.data.familyId))
             && !exists(memberPath(request.resource.data.familyId, uid))
             && getAfter(memberPath(request.resource.data.familyId, uid)).data.role == 'member')
-          // TEMPORARY legacy claim for the original family. Remove after everyone has signed in once.
-          || (request.resource.data.familyId == 'family'
-            && exists(memberPath('family', uid)))
         );
 
       // Leave (self) or removal (that family admin). The member doc must go in the same batch.

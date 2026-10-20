@@ -112,7 +112,7 @@ The rules on Google's servers are the authorization layer. (SAP comparison: auth
 - **Open signup, one family each.** There is no allowlist. Any user with a verified email may create a family or join one with an invite code, never both and never two.
 - **`users/{uid}`:** the one-family lock. Create only for yourself, only if it does not exist yet, and only in the same batch (checked with `getAfter`) as either a new family (you become admin) or a valid join. Never updated. Deleted by the user (leave) or by that family's admin (removal). Read by the owner.
 - **`invites/{code}`:** the doc id is the code (10+ characters from a 32-letter alphabet without look-alikes, so it cannot be guessed or listed). `get` for any verified user, `list` denied. Create and delete by that family's admin. One active code per family; "Regenerate" deletes the old one and creates a new one.
-- **Migration:** a temporary rule lets an existing `families/family` member create their own `users/{uid}` with `familyId == 'family'`. It is removed in a later cleanup once everyone has opened the app once.
+- **Migration:** done on 2026-10-20. Existing `families/family` members created their own `users/{uid}` through a temporary rule, which has since been removed.
 - **`members/{uid}`:**
   - Read by the same family.
   - Create only if `uid == auth.uid`, the user is verified, and it is written together with `users/{uid}` and either the new family (role `admin`) or a join (role `member`, with an `inviteCode` where `get(invites/code).familyId` is this family).

@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth'
-import { doc, getDoc, getDocFromCache, serverTimestamp, setDoc } from 'firebase/firestore'
+import { doc, getDoc, getDocFromCache } from 'firebase/firestore'
 import { memberConverter } from './data/converters'
 import { database } from './database'
 import type { Session } from './session'
@@ -11,9 +11,6 @@ const OFFLINE: Session = {
   status: 'error',
   message: 'Could not reach the server. Check your connection and try again.',
 }
-
-/** The family of the pre-multi-family deployment. Only used for the temporary legacy claim. */
-const LEGACY_FAMILY_ID = 'family'
 
 const isDenied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied'
 const emailOf = (user: User) => (user.email ?? '').toLowerCase()
@@ -66,11 +63,8 @@ export async function resolve(user: User): Promise<Session> {
     displayName: nameOf(user),
   }
   try {
-    let familyId = familyIdOf((await getDoc(doc(db, `users/${user.uid}`))).data())
-    if (!familyId) {
-      familyId = await claimLegacyFamily(user)
-      if (!familyId) return onboarding
-    }
+    const familyId = familyIdOf((await getDoc(doc(db, `users/${user.uid}`))).data())
+    if (!familyId) return onboarding
     const path = `families/${familyId}/members/${user.uid}`
     const member = (await getDoc(doc(db, path).withConverter(memberConverter))).data()
     if (!member) return onboarding
@@ -85,25 +79,5 @@ export async function resolve(user: User): Promise<Session> {
   } catch (e) {
     // Without a member doc reads are denied: that means "not in this family (any more)".
     return isDenied(e) ? onboarding : OFFLINE
-  }
-}
-
-/**
- * Temporary migration: a member of the old single family has no `users` doc yet. If their member
- * doc exists, create the `users` doc the rules now ask for. Returns the family id, or null.
- */
-async function claimLegacyFamily(user: User): Promise<string | null> {
-  const db = database()
-  try {
-    const legacy = await getDoc(doc(db, `families/${LEGACY_FAMILY_ID}/members/${user.uid}`))
-    if (!legacy.exists()) return null
-    await setDoc(doc(db, `users/${user.uid}`), {
-      familyId: LEGACY_FAMILY_ID,
-      createdAt: serverTimestamp(),
-    })
-    return LEGACY_FAMILY_ID
-  } catch (e) {
-    if (isDenied(e)) return null
-    throw e
   }
 }

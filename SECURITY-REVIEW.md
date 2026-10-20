@@ -135,7 +135,7 @@ Signup is open: any verified email can create a family or join one with a code. 
 
 - **One family each, enforced by rules.** `users/{uid}` is created once, in the same batch as a family create or a valid join, and never updated. Leave (self) or removal (that family's admin) deletes it, and the user can pick again.
 - **Invite codes** are the only way in. 10+ characters from a 32-letter alphabet without look-alikes; `get` needs the exact code, `list` is denied. Regenerating stops the old code. A leaked code lets a stranger join until it is regenerated, so the admin should regenerate after a mistake and remove anyone unexpected.
-- **Migration** (existing family): a temporary rule lets a `families/family` member create their own `users/{uid}`. **To do after everyone has opened the app once: remove the rule and redeploy rules.**
+- **Migration** (existing family): done 2026-10-20 through a temporary rule that has since been removed. No legacy path remains.
 - **Abuse and cost.** Anyone can now create an account and a family, so write volume is no longer limited to a known list. Email verification is required, and **App Check enforcement (M7) matters more**; turn it on after the monitor week. Spark's 50K reads a day is shared by all families (under 2,000 each, about 20 families); a runaway client could use up the day for everyone.
 - **Isolation.** Every item, store and entry rule is already scoped by `families/{familyId}`. E2E: `e2e/multi-family.spec.ts` "two families are isolated from each other".
 
