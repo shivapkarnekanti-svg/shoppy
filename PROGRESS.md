@@ -59,7 +59,9 @@ The PDF has 8 dark-theme phone mockups. They are saved one per screen in `design
 
 Done so far: R1, R2, R3. R3 is committed as c44b078 on main (verify passed: 109 unit tests, 34 e2e on both viewports, JS 279.4 of 300 KB gz, 0 vulnerabilities). Not looked at by hand in a browser or on a phone.
 
-Next: R4 to R7 run in parallel (decided 2026-10-19; they touch different files). Three Sonnet sessions, each in its own worktree cut from c44b078, started from cards in the session that built R3 (it may be cleared; if so, start them by hand with the briefs below):
+**Status: R4, R5, R6 and R7 are NOT started (pending).** The user will start them after `/clear`. Do not do any of them in the same session as another.
+
+Next: R4 to R7 run in parallel (decided 2026-10-19; they touch different files). Three Sonnet sessions, each in its own worktree cut from main. The full briefs are in `design/PARALLEL-BRIEFS.md`. To start one: open a new Claude Code session on Sonnet in its own worktree and say "Read design/PARALLEL-BRIEFS.md, the Shared rules and the section for R4 (or R5, or R6+R7), then do it." (Cards for these may still sit in the old session; either way works, but start each only once.)
 
 - R4 Item sheet: src/list/EntryRow.tsx, new src/list/ItemSheet.tsx, ShoppingList.tsx (replaces the inline edit panel and the "Always buy X at Y?" prompt `offerAlways`/`RowUi`). Owns src/list.
 - R5 Shopping mode and finish trip: src/shopping/*, src/data/actions.ts. Do not touch src/list (a tiny change in ShoppingList.tsx only if unavoidable, and say so).
