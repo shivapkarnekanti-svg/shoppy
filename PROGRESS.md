@@ -27,7 +27,7 @@ Spec: docs/05-ux-fixes-technical-design.md. Run prompt: docs/06-ux-fixes-run-pro
 - verify green: 166 unit, 61 rules, 72 e2e (2 viewports), JS 293.8 KB gz of 300, audit 0 vulnerabilities.
 - Not done: the manual browser-pane screenshots (home with a routed row, finish sheet); old .confirm-* CSS still in styles.css.
 - Still untested on phones (TDD section 12): airplane-mode trip, iPhone Safari and Android in both themes, iPhone switch haptic, :active press on iPhone, voice add, banner batching with a second phone, new-user onboarding timing, VoiceOver/TalkBack and 200% text, store drag reorder, backup and restore, install and update notices.
-- Deploy would be hosting only (no rules change). Ask first.
+- DEPLOYED 2026-10-20 (user said yes): hosting only to https://shoppy-winr.web.app, no rules change. Phone checks above still open.
 
 ## Last `npm run verify` result
 
