@@ -38,7 +38,7 @@ The PDF has 8 dark-theme phone mockups. They are saved one per screen in `design
 ### How to run each phase (keeps token use low)
 
 - One phase per session. Start with `/clear`, then: "Read PROGRESS.md, do phase Rn." Read only the files listed for that phase, and view only that phase's mockup (one image).
-- Model: Sonnet for R1-R4, R6, R7; Opus only for R5.
+- Model: Sonnet for everything, R5 included (user decision 2026-10-19, to save tokens).
 - Check in the built-in browser pane (not Claude in Chrome): `npm run emulators` + dev build with `VITE_USE_EMULATORS=true`, never the real project. Read with `read_page`/`get_page_text`; take one screenshot per phase at 390 px, `scale: 0.5`.
 - While working: `npm test` and only the e2e spec you touched (`npx playwright test e2e/<spec> --project=<one>` inside `firebase emulators:exec`). Full `npm run verify` once, before the commit.
 - Keep existing accessible names ("Settings", "Sign out", "Shop", "Done shopping", "Undo", ...) so e2e selectors keep working; add an alias label rather than renaming.
@@ -57,7 +57,21 @@ The PDF has 8 dark-theme phone mockups. They are saved one per screen in `design
 - [x] **R8 Aisles: skipped** (user, 2026-10-19). No schema or rules change in the redesign.
 - [ ] **R9 Finish**: `npm run verify`, axe on every new screen in both themes, screenshots at 390 px light/dark into screenshots/, Lighthouse once, bundle under 300 KB. Ask, then deploy hosting only (no rules change), then a quick check on the Android phone. Tag `redesign-done`.
 
-Next: R4 Item sheet (Sonnet). Tap a row opens a bottom sheet (list/EntryRow.tsx, new list/ItemSheet.tsx); it replaces the inline edit panel and the "Always buy X at Y?" prompt (`offerAlways`/`RowUi` in ShoppingList.tsx). Keep the Undo toast on Delete. The "Due again" chips only show when the input is empty; the mic uses the browser's speech service (Chrome sends the audio to Google), only on tap.
+Done so far: R1, R2, R3. R3 is committed as c44b078 on main (verify passed: 109 unit tests, 34 e2e on both viewports, JS 279.4 of 300 KB gz, 0 vulnerabilities). Not looked at by hand in a browser or on a phone.
+
+Next: R4 to R7 run in parallel (decided 2026-10-19; they touch different files). Three Sonnet sessions, each in its own worktree cut from c44b078, started from cards in the session that built R3 (it may be cleared; if so, start them by hand with the briefs below):
+
+- R4 Item sheet: src/list/EntryRow.tsx, new src/list/ItemSheet.tsx, ShoppingList.tsx (replaces the inline edit panel and the "Always buy X at Y?" prompt `offerAlways`/`RowUi`). Owns src/list.
+- R5 Shopping mode and finish trip: src/shopping/*, src/data/actions.ts. Do not touch src/list (a tiny change in ShoppingList.tsx only if unavoidable, and say so).
+- R6 Settings, then R7 Install sheet (two commits, one session): src/settings, src/items, src/backup, src/pwa/InstallPrompt.tsx.
+
+Rules for all three: no new npm packages; new CSS goes in a new file next to the component (itemSheet.css, shopping.css, settings.css, install.css), not in src/styles.css; do not edit PROGRESS.md (the main session records results); run `npm ci` first in a fresh worktree; commit on their own branch, no push. The emulators and Playwright use fixed ports, so run e2e or verify only inside this lock (Git Bash): `until mkdir "$TEMP/shoppy-e2e.lock" 2>/dev/null; do sleep 10; done; (npm run verify); rmdir "$TEMP/shoppy-e2e.lock"`.
+
+After the three finish (a session note arrives, or ask each for its final message): merge the three branches into main one at a time with `git merge --no-ff refs/heads/<branch>` (ask the user first; branch names are in each session's note), fix any conflict (likely only ShoppingList.tsx, e2e specs, PROGRESS.md), run the full `npm run verify` once, tick R4 to R7 here, then do R9 (Finish). Nothing is pushed (no remote).
+
+Tools note: `python` is not found in the shell because the Windows Store shortcuts in WindowsApps come before the real Python 3.14.7 (%LOCALAPPDATA%/Python/bin) in PATH. Fix: Settings, Apps, Advanced app settings, App execution aliases, turn off the python.exe and python3.exe entries. Shoppy does not need Python (use node for scripted edits).
+
+The "Due again" chips only show when the input is empty; the mic uses the browser's speech service (Chrome sends the audio to Google), only on tap.
 
 ### Redesign decisions (user, 2026-10-19)
 
@@ -102,7 +116,7 @@ Next: R4 Item sheet (Sonnet). Tap a row opens a bottom sheet (list/EntryRow.tsx,
 
 ## Last commit and tag
 
-Docs commits after bad57b3 (phone test checklist). Last milestone tag: m5-done. m6-done is not tagged yet. Nothing has been pushed (no remote).
+Last commit: c44b078 feat(ui): R3 add flow (after R2 782cff0, R1 13dc2b4, docs 25907d7). Last milestone tag: m5-done. m6-done is not tagged yet. Nothing has been pushed (no remote).
 
 ## M6 part 2 notes (live deploy)
 
