@@ -7,6 +7,8 @@ test.beforeEach(resetEmulators)
 test('item sheet: move teaches the store, edit, keyboard, delete with Undo', async ({ page }) => {
   await joinFamily(page, 'Ada')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
+  // `@costco` is only parsed once the stores have arrived, so wait for them first.
+  await expect(page.getByRole('group', { name: 'Store cards' })).toContainText('Costco')
   const input = page.getByLabel('Add an item')
   await input.fill('palak @costco')
   await input.press('Enter')
