@@ -1,5 +1,5 @@
 import { timeAgo } from '../time'
-import type { Due, Suggestion } from '../data/suggest'
+import type { Suggestion } from '../data/suggest'
 import type { WithId } from '../data/group'
 import type { Store } from '../data/types'
 import { StoreChips } from './Prompts'
@@ -73,24 +73,5 @@ export function Preview(p: PreviewProps) {
       </div>
       {p.picking && <StoreChips label="Choose a store" stores={p.stores} onPick={p.onPickStore} />}
     </section>
-  )
-}
-
-interface DueProps {
-  due: Due[]
-  onAdd: (d: Due) => void
-}
-
-/** Things bought in the last 30 days that are not on the list now. One tap adds one. */
-export function DueAgain({ due, onAdd }: DueProps) {
-  return (
-    <div className="chips due" role="group" aria-label="Due again">
-      <span className="label">Due again</span>
-      {due.map((d) => (
-        <button key={d.itemId ?? d.text} type="button" className="chip" onClick={() => onAdd(d)}>
-          + {d.text}
-        </button>
-      ))}
-    </div>
   )
 }

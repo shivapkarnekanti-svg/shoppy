@@ -34,8 +34,8 @@ Android (Chrome):
 ## 3. Use it
 
 - [ ] Add an item (for example "bananas"). It appears at once under the right store.
-- [ ] Check it off. Tap **Undo**. It comes back.
-- [ ] Tap **Shop** on a store: big rows, the screen stays on, checked items go to "In cart".
+- [ ] Check it off. It stays where it is; tap it again to uncheck.
+- [ ] Tap **Shop** on a store: big rows, the screen stays on, ticked items stay in place (struck through).
 
 ## 4. Two phones at once
 

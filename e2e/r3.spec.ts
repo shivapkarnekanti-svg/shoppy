@@ -4,7 +4,7 @@ import { checkBothThemes, joinFamily } from './helpers'
 
 test.beforeEach(resetEmulators)
 
-test('add flow: @store, preview, suggestions and due-again chips', async ({ page }) => {
+test('add flow: @store, preview and suggestions', async ({ page }) => {
   await joinFamily(page, 'Ada')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   const input = page.getByLabel('Add an item')
@@ -38,15 +38,4 @@ test('add flow: @store, preview, suggestions and due-again chips', async ({ page
   await expect(preview).toContainText('Costco')
   await input.press('Enter')
   await expect(page.getByRole('heading', { name: /Costco/ })).toBeVisible()
-
-  // Checked off and not on the list now: it shows as "Due again".
-  const open = page.getByRole('checkbox', { name: /^atta/, checked: false })
-  await open.first().click()
-  await expect(open).toHaveCount(1)
-  await open.first().click()
-  await expect(open).toHaveCount(0)
-  const due = page.getByRole('group', { name: 'Due again' })
-  await expect(due).toContainText('atta')
-  await due.getByRole('button', { name: /atta/ }).click()
-  await expect(due).toHaveCount(0)
 })

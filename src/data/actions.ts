@@ -90,15 +90,15 @@ export function setDeleted(a: Actor, id: string, deleted: boolean): void {
 }
 
 /**
- * "Clear list" and its Undo: soft-deletes every given entry (or clears `deletedAt` on Undo), in
- * batches of at most 500 writes. Nothing is hard-deleted, so Undo restores the list as it was.
+ * "Clear list": soft-deletes every given entry, in batches of at most 500 writes. Nothing is
+ * hard-deleted.
  */
-export function clearEntries(a: Actor, ids: string[], undo: boolean): void {
+export function clearEntries(a: Actor, ids: string[]): void {
   for (let i = 0; i < ids.length; i += 500) {
     const chunk = ids.slice(i, i + 500)
     const batch = writeBatch(a.db)
     for (const id of chunk) {
-      batch.update(entryRef(a.db, id), { deletedAt: undo ? null : serverTimestamp(), ...stamp(a) })
+      batch.update(entryRef(a.db, id), { deletedAt: serverTimestamp(), ...stamp(a) })
     }
     countWrites(chunk.length)
     void batch.commit()
@@ -108,22 +108,21 @@ export function clearEntries(a: Actor, ids: string[], undo: boolean): void {
 /** What "Finish trip" writes: entries to soft-delete and unbought entries to move to another store. */
 export interface TripWrites {
   deleteIds: string[]
-  moves: { id: string; from: string | null; to: string }[]
+  moves: { id: string; to: string }[]
 }
 
 /**
- * "Finish trip" and its Undo as ONE batch, so a trip is applied whole or not at all (also offline).
- * Forward: soft-delete `deleteIds` and move `moves` to their new store. Undo: clear `deletedAt`
- * and put each moved entry back in the store it came from. An entry is in only one of the two
- * lists, so no document is written twice. A batch holds at most 500 writes, far above one trip.
+ * "Finish trip" as ONE batch, so a trip is applied whole or not at all (also offline): soft-delete
+ * `deleteIds` and move `moves` to their new store. An entry is in only one of the two lists, so no
+ * document is written twice. A batch holds at most 500 writes, far above one trip.
  */
-export function writeTrip(a: Actor, trip: TripWrites, undo: boolean): void {
+export function writeTrip(a: Actor, trip: TripWrites): void {
   const batch = writeBatch(a.db)
   for (const id of trip.deleteIds) {
-    batch.update(entryRef(a.db, id), { deletedAt: undo ? null : serverTimestamp(), ...stamp(a) })
+    batch.update(entryRef(a.db, id), { deletedAt: serverTimestamp(), ...stamp(a) })
   }
   for (const m of trip.moves) {
-    batch.update(entryRef(a.db, m.id), { storeId: undo ? m.from : m.to, ...stamp(a) })
+    batch.update(entryRef(a.db, m.id), { storeId: m.to, ...stamp(a) })
   }
   const n = trip.deleteIds.length + trip.moves.length
   if (n === 0) return

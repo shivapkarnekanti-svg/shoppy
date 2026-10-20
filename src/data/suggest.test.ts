@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase/firestore'
 import { expect, it } from 'vitest'
 import type { WithId } from './group'
-import { DAY_MS, dueAgain, suggestItems } from './suggest'
+import { DAY_MS, suggestItems } from './suggest'
 import type { Entry, Item } from './types'
 
 const NOW = 100 * DAY_MS
@@ -58,20 +58,4 @@ it('matches an alias and reports when it was last bought', () => {
   const [s] = suggestItems('bhe', items, entries)
   expect(s?.item.id).toBe('1')
   expect(s?.boughtAt?.toMillis()).toBe(ago(6).toMillis())
-})
-
-it('due again: bought lately, not on the list now, most often first, at most 3', () => {
-  const entries = [
-    entry('a1', '1', 'milk', 6),
-    entry('a2', '1', 'milk', 20),
-    entry('b1', '2', 'eggs', 3),
-    entry('c1', '3', 'rice', 2), // on the list now: skipped
-    entry('c2', '3', 'rice', null),
-    entry('d1', null, 'Naan', 4), // an old entry without an item id
-    entry('e1', '5', 'ghee', 1),
-    entry('f1', '6', 'old', 40), // outside the 30 days
-  ]
-  const due = dueAgain(entries, NOW)
-  expect(due.map((d) => d.text)).toEqual(['milk', 'ghee', 'eggs'])
-  expect(dueAgain(entries, NOW, 5).map((d) => d.text)).toEqual(['milk', 'ghee', 'eggs', 'Naan'])
 })

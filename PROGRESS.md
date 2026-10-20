@@ -75,7 +75,7 @@ After the three finish (a session note arrives, or ask each for its final messag
 
 Tools note: `python` is not found in the shell because the Windows Store shortcuts in WindowsApps come before the real Python 3.14.7 (%LOCALAPPDATA%/Python/bin) in PATH. Fix: Settings, Apps, Advanced app settings, App execution aliases, turn off the python.exe and python3.exe entries. Shoppy does not need Python (use node for scripted edits).
 
-The "Due again" chips only show when the input is empty; the mic uses the browser's speech service (Chrome sends the audio to Google), only on tap.
+The mic uses the browser's speech service (Chrome sends the audio to Google), only on tap.
 
 ### Redesign decisions (user, 2026-10-19)
 
@@ -181,6 +181,13 @@ Not built (never assigned a milestone, still in the spec): the "All | store" fil
 
 ## List order and Clear list (2026-10-20)
 
-- Home list: entries stay oldest first, checked or not (`groupEntries` no longer puts checked rows last), so ticking an item never moves it. Shopping mode still has its own "To buy" / "In cart" split.
-- Account menu has "Clear list" (any member, list view only). A confirm dialog (`ClearListDialog`, Cancel focused) then `clearEntries` soft-deletes every entry in batches of 500; the toast offers Undo for 5 seconds, which clears `deletedAt` again. Nothing is hard-deleted.
+- Home list: entries stay oldest first, checked or not (`groupEntries` no longer puts checked rows last), so ticking an item never moves it. Shopping mode now also keeps one list in the same order (see below).
+- Account menu has "Clear list" (any member, list view only). A confirm dialog (`ClearListDialog`, Cancel focused) then `clearEntries` soft-deletes every entry in batches of 500; no Undo any more (removed 2026-10-20). Nothing is hard-deleted.
 - Tests: `group.test.ts`, `ClearListDialog.test.tsx`, `e2e/clear-list.spec.ts`. `npm run verify` passed. Not committed or deployed.
+
+## Shop mode simplification (2026-10-20)
+
+- Shop mode: no Undo toasts for check or delete; ticked items stay in place (one list, oldest first, dimmed and struck through) instead of moving to an "In cart" section. Progress bar and "Done shopping" are unchanged.
+- Removed Undo from Finish trip (`writeTrip(actor, trip)`, `tripSummary` and `TripPlan.removed` gone, `moves` no longer remember `from`) and from Clear list (`clearEntries(actor, ids)`).
+- Removed the "Due again" chips (`dueAgain`, `DueAgain`). The Undo toast remains only for deleting one item from the list.
+- `entryConverter`: an entry this device created keeps its first-seen millisecond as `createdAt` for the session, so new rows never reshuffle when the server confirms them (fixed the flaky clear-list e2e).

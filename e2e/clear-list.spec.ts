@@ -4,9 +4,7 @@ import { addItem, checkBothThemes, joinFamily } from './helpers'
 
 test.beforeEach(resetEmulators)
 
-test('checking an item keeps its place, and Clear list asks first and can be undone', async ({
-  page,
-}, info) => {
+test('checking an item keeps its place, and Clear list asks first', async ({ page }, info) => {
   await joinFamily(page, 'Ada')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   for (const text of ['atta @indian', 'dal @indian', 'rice @indian']) await addItem(page, text)
@@ -33,10 +31,5 @@ test('checking an item keeps its place, and Clear list asks first and can be und
   await page.getByRole('menuitem', { name: 'Clear list' }).click()
   await dialog.getByRole('button', { name: 'Clear list' }).click()
   await expect(boxes).toHaveCount(0)
-  await expect(page.getByText('Cleared 3 items')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(boxes).toHaveCount(3)
-  expect(await names()).toEqual(before)
-  await expect(page.getByRole('checkbox', { name: /^atta/ })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
 })

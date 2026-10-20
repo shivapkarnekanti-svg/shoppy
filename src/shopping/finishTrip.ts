@@ -8,11 +8,10 @@ export type Leftover = 'keep' | 'move' | 'remove'
 export interface TripPlan {
   /** Soft-delete: the items in the cart plus the unbought ones the family chose to remove. */
   deleteIds: string[]
-  /** Unbought items that go to another store, with where they were so Undo can put them back. */
-  moves: { id: string; from: string | null; to: string }[]
+  /** Unbought items that go to another store. */
+  moves: { id: string; to: string }[]
   /** How many were in the cart (the "N items in cart will be cleared" number). */
   cleared: number
-  removed: number
 }
 
 /**
@@ -27,25 +26,13 @@ export function planTrip(
 ): TripPlan {
   const deleteIds = inCart.map((e) => e.id)
   const moves: TripPlan['moves'] = []
-  let removed = 0
   for (const e of unbought) {
     const choice = choices[e.id] ?? 'keep'
     if (choice === 'remove') {
       deleteIds.push(e.id)
-      removed += 1
     } else if (choice === 'move' && moveTo && moveTo !== e.storeId) {
-      moves.push({ id: e.id, from: e.storeId, to: moveTo })
+      moves.push({ id: e.id, to: moveTo })
     }
   }
-  return { deleteIds, moves, cleared: inCart.length, removed }
-}
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
-/** The Undo toast text, for example "Cleared 3 items · moved 1 · removed 1". */
-export function tripSummary(plan: TripPlan): string {
-  const parts = [`Cleared ${plural(plan.cleared, 'item')}`]
-  if (plan.moves.length > 0) parts.push(`moved ${plan.moves.length}`)
-  if (plan.removed > 0) parts.push(`removed ${plan.removed}`)
-  return parts.join(' · ')
+  return { deleteIds, moves, cleared: inCart.length }
 }

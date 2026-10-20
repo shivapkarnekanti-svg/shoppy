@@ -59,7 +59,6 @@ const entries = [
   entry({ id: 'cheese', checked: true, checkedAt: Timestamp.fromMillis(5_000) }),
 ]
 
-const showUndo = vi.fn()
 const onBack = vi.fn()
 const mount = (list = entries) =>
   render(
@@ -69,7 +68,6 @@ const mount = (list = entries) =>
       entries={list}
       stores={[store, indian]}
       onBack={onBack}
-      showUndo={showUndo}
       syncing={false}
     />,
   )
@@ -93,18 +91,16 @@ it('lists this store’s items in one list, checked ones in place', () => {
   expect(screen.getByText('1 of 3 in cart')).toBeTruthy()
 })
 
-it('checking an item writes it with no Undo and keeps its place', () => {
+it('checking an item writes it and keeps its place', () => {
   mount()
   fireEvent.click(screen.getByRole('checkbox', { name: 'milk' }))
   expect(actions.setChecked).toHaveBeenCalledWith(actor, 'milk', true)
-  expect(showUndo).not.toHaveBeenCalled()
 })
 
-it('deleting an item soft-deletes it with no Undo', () => {
+it('deleting an item soft-deletes it', () => {
   mount()
   fireEvent.click(screen.getByRole('button', { name: 'Delete eggs' }))
   expect(actions.setDeleted).toHaveBeenCalledWith(actor, 'eggs', true)
-  expect(showUndo).not.toHaveBeenCalled()
 })
 
 it('"Done shopping" opens the finish sheet, and "Keep shopping" closes it without writing', () => {
@@ -126,18 +122,14 @@ it('Escape closes the finish sheet', () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-it('"Finish trip" keeps the unbought items by default, writes one batch, and Undo reverses it', () => {
+it('"Finish trip" keeps the unbought items by default, and writes one batch', () => {
   mount()
   fireEvent.click(screen.getByRole('button', { name: 'Done shopping' }))
   fireEvent.click(screen.getByRole('button', { name: 'Finish trip' }))
   expect(actions.writeTrip).toHaveBeenCalledOnce()
-  const trip = { deleteIds: ['cheese'], moves: [], cleared: 1, removed: 0 }
-  expect(actions.writeTrip).toHaveBeenCalledWith(actor, trip, false)
+  const trip = { deleteIds: ['cheese'], moves: [], cleared: 1 }
+  expect(actions.writeTrip).toHaveBeenCalledWith(actor, trip)
   expect(onBack).toHaveBeenCalledOnce()
-  const [text, undo] = showUndo.mock.calls[0] as [string, () => void]
-  expect(text).toBe('Cleared 1 item')
-  undo()
-  expect(actions.writeTrip).toHaveBeenLastCalledWith(actor, trip, true)
 })
 
 it('moves or removes unbought items as chosen, all in the same batch', () => {
@@ -151,16 +143,11 @@ it('moves or removes unbought items as chosen, all in the same batch', () => {
   fireEvent.click(sheet.getByRole('button', { name: 'Finish trip' }))
   const trip = {
     deleteIds: ['cheese', 'eggs'],
-    moves: [{ id: 'milk', from: 's1', to: 's2' }],
+    moves: [{ id: 'milk', to: 's2' }],
     cleared: 1,
-    removed: 1,
   }
   expect(actions.writeTrip).toHaveBeenCalledOnce()
-  expect(actions.writeTrip).toHaveBeenCalledWith(actor, trip, false)
-  const [text, undo] = showUndo.mock.calls[0] as [string, () => void]
-  expect(text).toBe('Cleared 1 item · moved 1 · removed 1')
-  undo()
-  expect(actions.writeTrip).toHaveBeenLastCalledWith(actor, trip, true)
+  expect(actions.writeTrip).toHaveBeenCalledWith(actor, trip)
 })
 
 it('shows a banner when another member adds to this store while you shop', () => {
@@ -187,7 +174,6 @@ it('shows a banner when another member adds to this store while you shop', () =>
       entries={[...entries, mine, theirs]}
       stores={[store, indian]}
       onBack={onBack}
-      showUndo={showUndo}
       syncing={false}
     />,
   )

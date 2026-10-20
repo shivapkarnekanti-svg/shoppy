@@ -25,7 +25,7 @@ import {
 import type { Actor } from '../data/actions'
 import { findDuplicates } from '../data/duplicates'
 import { groupEntries, inStoreOrder, summarize, type WithId } from '../data/group'
-import { dueAgain, suggestItems, type Due, type Suggestion } from '../data/suggest'
+import { suggestItems, type Suggestion } from '../data/suggest'
 import { useFamilyData } from '../data/useFamilyData'
 import { LIMITS, type Entry, type Item, type Role } from '../data/types'
 import { InstallPrompt } from '../pwa/InstallPrompt'
@@ -33,7 +33,7 @@ import { canon, learn, match, normalize, parseAdd, route, splitQuantity } from '
 import { useFocusLater } from '../useFocusLater'
 import { AccountMenu } from './AccountMenu'
 import { ClearListDialog } from './ClearListDialog'
-import { DueAgain, Preview, Suggestions } from './AddAssist'
+import { Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { EntryRow } from './EntryRow'
@@ -154,7 +154,6 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     () => (parts.rest ? suggestItems(parts.rest, items, entries) : []),
     [parts.rest, items, entries],
   )
-  const due = useMemo(() => dueAgain(entries), [entries])
   const voice = useVoice((heard) => {
     const clean = heard.replace(/[.!?]+$/, '')
     setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
@@ -186,10 +185,6 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     setText(`${parts.quantity ? `${parts.quantity} ` : ''}${s.item.canonicalName}${tail}`)
     inputRef.current?.focus()
   }
-  const addDue = (d: Due) =>
-    addEntry(actor, d.text, d.storeId && activeIds.has(d.storeId) ? d.storeId : null, {
-      itemId: d.itemId,
-    })
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -305,15 +300,12 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     })
     focusId('add-item')
   }
-  /** Soft-deletes every entry on the list for the whole family; Undo brings them all back. */
+  /** Soft-deletes every entry on the list, for the whole family. */
   const clearList = () => {
     const ids = entries.map((e) => e.id)
     setConfirmClear(false)
     if (ids.length === 0) return
-    clearEntries(actor, ids, false)
-    showUndo(`Cleared ${ids.length} ${ids.length === 1 ? 'item' : 'items'}`, () =>
-      clearEntries(actor, ids, true),
-    )
+    clearEntries(actor, ids)
   }
   const check = useCallback(
     (id: string, checked: boolean) => setChecked(actor, id, checked),
@@ -358,7 +350,6 @@ export function ShoppingList({ uid, displayName, role }: Props) {
             entries={entries}
             stores={active}
             onBack={goBack}
-            showUndo={showUndo}
             syncing={syncing}
             offline={offline}
           />
@@ -544,7 +535,6 @@ export function ShoppingList({ uid, displayName, role }: Props) {
                   }}
                 />
               )}
-              {!prompt && !text && due.length > 0 && <DueAgain due={due} onAdd={addDue} />}
               <form className="add" onSubmit={submit}>
                 <input
                   id="add-item"

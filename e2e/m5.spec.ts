@@ -219,7 +219,7 @@ test('shopping mode: big targets, stable order, done shopping, wake lock, back b
   await expect(row(page, 'eggs')).toBeVisible()
 
   // Done shopping: a sheet asks about the unbought items, then Finish trip leaves the screen,
-  // soft-deletes what was checked in one batch, and can be undone.
+  // soft-deletes what was checked in one batch.
   await page.getByRole('button', { name: 'Done shopping' }).click()
   const sheet = page.getByRole('dialog', { name: 'Finish Costco trip?' })
   await expect(sheet).toBeVisible()
@@ -228,9 +228,7 @@ test('shopping mode: big targets, stable order, done shopping, wake lock, back b
   await expect(page.getByLabel('Add an item')).toBeVisible()
   await expect(row(page, 'milk')).toHaveCount(0)
   await expect(row(page, 'eggs')).toBeVisible()
-  await expect(page.getByText('Cleared 1 item')).toBeVisible()
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(row(page, 'milk')).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
 
   // The back button leaves shopping mode instead of closing the app.
   await page.getByRole('button', { name: 'Shop at Costco' }).click()

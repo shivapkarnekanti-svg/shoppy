@@ -4,7 +4,6 @@ import type { WithId } from './group'
 import type { Entry, Item } from './types'
 
 export const DAY_MS = 86_400_000
-const WINDOW_MS = 30 * DAY_MS
 
 /** Same key an entry and its item share: the item id, or the normalized text for old entries. */
 const keyOf = (e: Entry) => e.itemId ?? `n:${canon(e.displayText)}`
@@ -60,34 +59,4 @@ export function suggestItems(
       item,
       boughtAt: lastBought.get(item.id) ?? lastBought.get(`n:${canon(item.canonicalName)}`) ?? null,
     }))
-}
-
-export interface Due {
-  text: string
-  itemId: string | null
-  storeId: string | null
-}
-
-/**
- * Things checked off in the last 30 days that are not on the list now, most often bought first
- * (ties: the most recent). The text and store come from the latest time it was bought.
- */
-export function dueAgain(entries: WithId<Entry>[], now: number = Date.now(), limit = 3): Due[] {
-  const open = new Set(entries.filter((e) => !e.checked).map(keyOf))
-  const seen = new Map<string, { count: number; last: number; e: WithId<Entry> }>()
-  for (const e of entries) {
-    if (!e.checked || !e.checkedAt) continue
-    const at = e.checkedAt.toMillis()
-    if (now - at > WINDOW_MS) continue
-    const key = keyOf(e)
-    if (open.has(key)) continue
-    const cur = seen.get(key)
-    if (!cur) seen.set(key, { count: 1, last: at, e })
-    else if (at > cur.last) seen.set(key, { count: cur.count + 1, last: at, e })
-    else cur.count += 1
-  }
-  return [...seen.values()]
-    .sort((a, b) => b.count - a.count || b.last - a.last)
-    .slice(0, limit)
-    .map(({ e }) => ({ text: e.displayText, itemId: e.itemId, storeId: e.storeId }))
 }

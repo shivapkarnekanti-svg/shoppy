@@ -7,7 +7,7 @@ import { timeAgo } from '../time'
 import { useFocusLater } from '../useFocusLater'
 import { useStable } from '../useStable'
 import { FinishSheet } from './FinishSheet'
-import { planTrip, tripSummary, type Leftover } from './finishTrip'
+import { planTrip, type Leftover } from './finishTrip'
 import './shopping.css'
 import { canKeepScreenOn, useWakeLock } from './useWakeLock'
 
@@ -18,8 +18,6 @@ interface Props {
   /** Active stores, for "Move to other store" when finishing the trip. */
   stores: WithId<Store>[]
   onBack: () => void
-  /** Shows the 5-second Undo message (it lives in the parent so it survives leaving this screen). */
-  showUndo: (text: string, run: () => void) => void
   syncing: boolean
   offline?: boolean
 }
@@ -45,7 +43,6 @@ export default function ShoppingMode({
   entries,
   stores,
   onBack,
-  showUndo,
   syncing,
   offline,
 }: Props) {
@@ -89,8 +86,7 @@ export default function ShoppingMode({
     // Planned from the lists as they are now, not as they were when the sheet opened.
     const plan = planTrip(inCart, toBuy, choices, moveTo)
     if (plan.cleared === 0) return
-    writeTrip(actor, plan, false)
-    showUndo(tripSummary(plan), () => writeTrip(actor, plan, true))
+    writeTrip(actor, plan)
     onBack()
   }
 

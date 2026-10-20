@@ -561,9 +561,6 @@ button.round {
 .pchip.store[class*='c-'] {
   border-color: currentColor;
 }
-.due {
-  padding: 0 2px;
-}
 .mic.on {
   background: var(--accent);
   color: var(--on-accent);
