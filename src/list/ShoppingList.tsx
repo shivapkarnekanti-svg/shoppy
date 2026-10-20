@@ -24,13 +24,16 @@ import {
 import type { Actor } from '../data/actions'
 import { findDuplicates } from '../data/duplicates'
 import { groupEntries, inStoreOrder, summarize, type WithId } from '../data/group'
+import { dueAgain, suggestItems, type Due, type Suggestion } from '../data/suggest'
 import { useFamilyData } from '../data/useFamilyData'
 import { LIMITS, type Entry, type Item, type Role } from '../data/types'
 import { InstallPrompt } from '../pwa/InstallPrompt'
-import { canon, learn, match, normalize, route, splitQuantity } from '../routing'
+import { canon, learn, match, normalize, parseAdd, route, splitQuantity } from '../routing'
 import { useFocusLater } from '../useFocusLater'
 import { useStable } from '../useStable'
 import { AccountMenu } from './AccountMenu'
+import { DueAgain, Preview, Suggestions } from './AddAssist'
+import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { EntryRow, type EntryFields, type RowUi } from './EntryRow'
 import { PromptPanel, type AskPrompt, type Draft, type Prompt } from './Prompts'
@@ -62,6 +65,10 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     [uid, displayName],
   )
   const [text, setText] = useState('')
+  /** A store picked on the preview chip: undefined = decide by the item, null = "Any store". */
+  const [pick, setPick] = useState<string | null | undefined>(undefined)
+  const [picking, setPicking] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [view, setView] = useState<View>(() => savedView(history.state))
   const [rowUi, setRowUi] = useState<RowUi | null>(null)
@@ -121,26 +128,92 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     timer.current = window.setTimeout(() => setUndo(null), UNDO_MS)
   }, [])
 
+  // What the typed text will become: "2 atta @indian" is quantity "2", item "atta", Indian store.
+  const parsed = useMemo(() => parseAdd(text, active), [text, active])
+  const typed = parsed.text.trim()
+  const parts = useMemo(() => splitQuantity(typed), [typed])
+  const found = useMemo(() => (typed ? match(normalize(typed).name, items) : null), [typed, items])
+  const chosenStore = parsed.storeId ?? pick
+  const defaultStore = (() => {
+    if (found?.kind !== 'exact') return null
+    const where = route(found.item, activeIds)
+    return where.kind === 'store' ? where.storeId : null
+  })()
+  const previewStore = storeById.get((chosenStore === undefined ? defaultStore : chosenStore) ?? '')
+  const suggestions = useMemo(
+    () => (parts.rest ? suggestItems(parts.rest, items, entries) : []),
+    [parts.rest, items, entries],
+  )
+  const due = useMemo(() => dueAgain(entries), [entries])
+  const voice = useVoice((heard) => {
+    const clean = heard.replace(/[.!?]+$/, '')
+    setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
+    inputRef.current?.focus()
+  })
+
+  const storeLabel = (item: Suggestion['item']) => {
+    const where = route(item, activeIds)
+    return where.kind === 'store' ? (storeById.get(where.storeId)?.name ?? '') : ''
+  }
+  /** Focus the input and select a range once React has put the text in it. */
+  const select = (start: number, end: number) =>
+    requestAnimationFrame(() => {
+      inputRef.current?.focus()
+      inputRef.current?.setSelectionRange(start, end)
+    })
+  const editQuantity = () => {
+    const at = parts.rest ? text.indexOf(parts.rest) : -1
+    if (parts.quantity && at > 0) return select(Math.max(0, text.search(/\S/)), at - 1)
+    setText(`1 ${text.trimStart()}`)
+    select(0, 1)
+  }
+  const editName = () => {
+    const at = parts.rest ? text.indexOf(parts.rest) : -1
+    if (at >= 0) select(at, at + parts.rest.length)
+  }
+  const pickSuggestion = (s: Suggestion) => {
+    const tail = parsed.storeId ? (/\s@\S*$/.exec(text.trimEnd())?.[0] ?? '') : ''
+    setText(`${parts.quantity ? `${parts.quantity} ` : ''}${s.item.canonicalName}${tail}`)
+    inputRef.current?.focus()
+  }
+  const addDue = (d: Due) =>
+    addEntry(actor, d.text, d.storeId && activeIds.has(d.storeId) ? d.storeId : null, {
+      itemId: d.itemId,
+    })
+
   function submit(e: FormEvent) {
     e.preventDefault()
-    const typed = text.trim()
     if (!typed || prompt) return
-    const { rest, quantity } = splitQuantity(typed)
-    const found = match(normalize(typed).name, items)
+    const { rest, quantity } = parts
     const draft = {
       text: (rest || typed).slice(0, LIMITS.displayText),
       name: canon(rest || typed),
       quantity: quantity.slice(0, LIMITS.quantity),
+      storeId: chosenStore,
     }
     setText('')
-    if (found.kind === 'exact') fileKnown({ ...draft, item: found.item, alias: false })
-    else if (found.kind === 'suggestion') setPrompt({ kind: 'suggest', ...draft, item: found.item })
+    setPick(undefined)
+    setPicking(false)
+    if (chosenStore === null) {
+      // "Any store" was picked on the preview.
+      choose(
+        { ...draft, kind: 'ask', item: found?.kind === 'exact' ? found.item : null, alias: false },
+        null,
+      )
+    } else if (found?.kind === 'exact') fileKnown({ ...draft, item: found.item, alias: false })
+    else if (found?.kind === 'suggestion')
+      setPrompt({ kind: 'suggest', ...draft, item: found.item })
+    else if (chosenStore) choose({ ...draft, kind: 'ask', item: null, alias: false }, chosenStore)
     else setPrompt({ kind: 'ask', ...draft, item: null, alias: false })
+    inputRef.current?.focus()
   }
 
   /** A known item: file it at its store at once, or ask when it has none. */
   function fileKnown(d: Draft & { item: WithId<Item>; alias: boolean }) {
-    const where = route(d.item, activeIds)
+    const where =
+      d.storeId && activeIds.has(d.storeId)
+        ? { kind: 'store' as const, storeId: d.storeId, others: [] as string[] }
+        : route(d.item, activeIds)
     if (where.kind === 'ask') {
       setPrompt({ ...d, kind: 'ask' })
       return
@@ -311,7 +384,7 @@ export function ShoppingList({ uid, displayName, role }: Props) {
                   ? 'Nothing to buy'
                   : `${totals.items} ${totals.items === 1 ? 'item' : 'items'} · ${totals.stores} ${totals.stores === 1 ? 'store' : 'stores'}`}
               </p>
-              <div className="storecards">
+              <div className="storecards" role="group" aria-label="Store cards" tabIndex={0}>
                 {cards.map((store) => {
                   const g = groupByKey.get(store.id)
                   const open = g?.open ?? 0
@@ -386,58 +459,113 @@ export function ShoppingList({ uid, displayName, role }: Props) {
             </section>
           ))}
 
-          <div className="addbar">
-            {prompt && (
-              <PromptPanel
-                prompt={prompt}
-                stores={active}
-                storeById={storeById}
-                onChoose={choose}
-                onAccept={(p) => fileKnown({ ...p, alias: true })}
-                onReject={(p) => setPrompt({ ...p, kind: 'ask', item: null, alias: false })}
-                onSwitch={(entryId, storeId) => {
-                  moveEntry(actor, entryId, storeId)
-                  setPrompt(null)
-                }}
-                onCancel={(back) => {
-                  if (back) setText(back)
-                  setPrompt(null)
-                }}
-              />
-            )}
-            <form className="add" onSubmit={submit}>
-              <input
-                id="add-item"
-                aria-label="Add an item"
-                placeholder="Add item, e.g. 2 atta @indian"
-                value={text}
-                maxLength={LIMITS.displayText}
-                autoComplete="off"
-                autoCapitalize="none"
-                enterKeyHint="done"
-                disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
-                onChange={(e) => setText(e.target.value)}
-              />
-              <button
-                className="primary round"
-                type="submit"
-                aria-label="Add"
-                disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
-              >
-                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-                  <path
-                    d="M12 5v14M5 12h14"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            </form>
+          <div className="addwrap">
+            {toast}
+            <div className="addbar">
+              {prompt && (
+                <PromptPanel
+                  prompt={prompt}
+                  stores={active}
+                  storeById={storeById}
+                  onChoose={choose}
+                  onAccept={(p) => fileKnown({ ...p, alias: true })}
+                  onReject={(p) => {
+                    const ask: AskPrompt = { ...p, kind: 'ask', item: null, alias: false }
+                    if (p.storeId) choose(ask, p.storeId)
+                    else if (p.storeId === null) choose(ask, null)
+                    else setPrompt(ask)
+                  }}
+                  onSwitch={(entryId, storeId) => {
+                    moveEntry(actor, entryId, storeId)
+                    setPrompt(null)
+                  }}
+                  onCancel={(back) => {
+                    if (back) setText(back)
+                    setPrompt(null)
+                  }}
+                />
+              )}
+              {!prompt && suggestions.length > 0 && (
+                <Suggestions
+                  suggestions={suggestions}
+                  storeName={storeLabel}
+                  onPick={pickSuggestion}
+                />
+              )}
+              {!prompt && typed && (
+                <Preview
+                  quantity={parts.quantity}
+                  name={parts.rest || typed}
+                  store={previewStore ?? null}
+                  fallback={chosenStore === null ? 'Any store' : 'Ask me'}
+                  stores={active}
+                  picking={picking}
+                  onQuantity={editQuantity}
+                  onName={editName}
+                  onStore={() => setPicking((p) => !p)}
+                  onPickStore={(id) => {
+                    setPick(id)
+                    setPicking(false)
+                    inputRef.current?.focus()
+                  }}
+                />
+              )}
+              {!prompt && !text && due.length > 0 && <DueAgain due={due} onAdd={addDue} />}
+              <form className="add" onSubmit={submit}>
+                <input
+                  id="add-item"
+                  ref={inputRef}
+                  aria-label="Add an item"
+                  placeholder="Add item, e.g. 2 atta @indian"
+                  value={text}
+                  maxLength={LIMITS.displayText}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  enterKeyHint="done"
+                  disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                {voice.supported && (
+                  <button
+                    className={`round mic${voice.listening ? ' on' : ''}`}
+                    type="button"
+                    aria-label="Speak an item"
+                    aria-pressed={voice.listening}
+                    disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
+                    onClick={voice.toggle}
+                  >
+                    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                      <path
+                        d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                )}
+                <button
+                  className="primary round"
+                  type="submit"
+                  aria-label="Add"
+                  disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
+                >
+                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                    <path
+                      d="M12 5v14M5 12h14"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
+              </form>
+            </div>
           </div>
         </main>
       )}
-      {toast}
+      {view.kind !== 'list' && toast}
     </>
   )
 }

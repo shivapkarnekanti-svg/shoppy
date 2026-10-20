@@ -7,6 +7,8 @@ export interface Draft {
   /** The normalized name used for matching and for a new item. */
   name: string
   quantity: string
+  /** A store chosen up front ("@costco" or the preview chip): the item is filed there without asking. */
+  storeId?: string | null
 }
 export type AskPrompt = Draft & {
   kind: 'ask'

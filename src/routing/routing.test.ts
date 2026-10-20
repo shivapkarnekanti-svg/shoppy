@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import seed from '../../seed/seed.json'
-import { learn, match, mergeFields, normalize, route, type RoutableItem } from './index'
+import { learn, match, mergeFields, normalize, parseAdd, route, type RoutableItem } from './index'
 
 /** The starter data from seed/seed.json, with the store key standing in for the store id. */
 function seedItems(): RoutableItem[] {
@@ -258,5 +258,30 @@ describe('mergeFields', () => {
     expect(merged.aliases).not.toContain('milk')
     expect(merged.primaryStoreId).toBe('costco')
     expect(merged.timesChosen).toEqual({ costco: 2, tj: 1 })
+  })
+})
+
+describe('parseAdd (@store)', () => {
+  const stores = [
+    { id: 'c', name: 'Costco', sortOrder: 0 },
+    { id: 'i', name: 'Indian store', sortOrder: 1 },
+    { id: 't', name: "Trader Joe's", sortOrder: 2 },
+    { id: 'ia', name: 'Instacart', sortOrder: 3 },
+  ]
+  it('takes a trailing @store by prefix of the name or of a word', () => {
+    expect(parseAdd('2 gal milk @costco', stores)).toEqual({ text: '2 gal milk', storeId: 'c' })
+    expect(parseAdd('atta @ind', stores)).toEqual({ text: 'atta', storeId: 'i' })
+    expect(parseAdd('atta @store', stores)).toEqual({ text: 'atta', storeId: 'i' })
+    expect(parseAdd('nuts @joes', stores)).toEqual({ text: 'nuts', storeId: 't' })
+    expect(parseAdd('nuts @TRADER', stores)).toEqual({ text: 'nuts', storeId: 't' })
+  })
+  it('lets the first store in the family order win when several fit', () => {
+    expect(parseAdd('x @in', stores).storeId).toBe('i')
+  })
+  it('leaves the text alone when nothing fits or the @ is not a suffix', () => {
+    expect(parseAdd('eggs @nope', stores)).toEqual({ text: 'eggs @nope', storeId: null })
+    expect(parseAdd('eggs @', stores)).toEqual({ text: 'eggs @', storeId: null })
+    expect(parseAdd('a@costco b', stores).storeId).toBeNull()
+    expect(parseAdd('@costco eggs', stores).storeId).toBeNull()
   })
 })
