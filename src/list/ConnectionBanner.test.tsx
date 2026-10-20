@@ -17,11 +17,13 @@ it('says changes will sync while offline, and shows nothing when online', () => 
   expect(container.textContent).toBe('')
 })
 
-it('shows "Syncing…" only while changes are on their way', () => {
-  const { rerender } = render(<SyncState pending />)
-  expect(screen.getByRole('status').textContent).toBe('Syncing…')
-  rerender(<SyncState pending={false} />)
-  expect(screen.getByRole('status').textContent).toBe('')
+it('shows Synced, Saving or Offline in the header pill', () => {
+  const { rerender } = render(<SyncState pending={false} />)
+  expect(screen.getByRole('status').textContent).toMatch(/Synced/)
+  rerender(<SyncState pending />)
+  expect(screen.getByRole('status').textContent).toMatch(/Saving/)
+  rerender(<SyncState pending offline />)
+  expect(screen.getByRole('status').textContent).toMatch(/Offline/)
 })
 
 it('follows the phone going offline and online', () => {

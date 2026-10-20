@@ -40,11 +40,14 @@ export function OfflineNotice({ offline }: { offline: boolean }) {
   )
 }
 
-/** A quiet "Syncing…" while this device has changes the server has not confirmed yet. Lives in the header. */
-export function SyncState({ pending }: { pending: boolean }) {
+/** The "Synced / Saving / Offline" pill in the header. */
+export function SyncState({ pending, offline = false }: { pending: boolean; offline?: boolean }) {
+  const state = offline ? 'offline' : pending ? 'saving' : 'synced'
+  const label = { offline: 'Offline', saving: 'Saving…', synced: 'Synced' }[state]
+  const mark = { offline: '○', saving: '↻', synced: '✓' }[state]
   return (
-    <span className="sync" role="status">
-      {pending ? 'Syncing…' : ''}
+    <span className={`sync ${state}`} role="status">
+      <span aria-hidden="true">{mark}</span> {label}
     </span>
   )
 }

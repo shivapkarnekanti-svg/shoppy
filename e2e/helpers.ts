@@ -63,3 +63,9 @@ export async function readCounters(page: Page): Promise<Counters> {
   if (!found) throw new Error('Dev counters are off: build with VITE_DEV_COUNTERS=true')
   return found
 }
+
+/** Opens the avatar menu and taps Settings. */
+export async function openSettings(page: Page) {
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+}

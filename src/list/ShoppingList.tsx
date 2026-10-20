@@ -30,6 +30,7 @@ import { InstallPrompt } from '../pwa/InstallPrompt'
 import { canon, learn, match, normalize, route, splitQuantity } from '../routing'
 import { useFocusLater } from '../useFocusLater'
 import { useStable } from '../useStable'
+import { AccountMenu } from './AccountMenu'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { EntryRow, type EntryFields, type RowUi } from './EntryRow'
 import { PromptPanel, type AskPrompt, type Draft, type Prompt } from './Prompts'
@@ -253,6 +254,7 @@ export function ShoppingList({ uid, displayName, role }: Props) {
             onBack={goBack}
             showUndo={showUndo}
             syncing={syncing}
+            offline={offline}
           />
         </Suspense>
         {toast}
@@ -264,18 +266,17 @@ export function ShoppingList({ uid, displayName, role }: Props) {
     <>
       <header className="top">
         <h1>Shoppy</h1>
-        <span className="who">{displayName}</span>
-        <SyncState pending={syncing} />
-        <button
-          type="button"
-          className="link"
-          onClick={() => (view.kind === 'list' ? go({ kind: 'settings' }) : goBack())}
-        >
-          {view.kind === 'list' ? 'Settings' : 'Back'}
-        </button>
-        <button type="button" className="link" onClick={() => void signOut(services().auth)}>
-          Sign out
-        </button>
+        <SyncState pending={syncing} offline={offline} />
+        {view.kind !== 'list' && (
+          <button type="button" className="link" onClick={goBack}>
+            Back
+          </button>
+        )}
+        <AccountMenu
+          name={displayName}
+          onSettings={() => view.kind !== 'settings' && go({ kind: 'settings' })}
+          onSignOut={() => void signOut(services().auth)}
+        />
       </header>
       <OfflineNotice offline={offline} />
       <InstallPrompt />

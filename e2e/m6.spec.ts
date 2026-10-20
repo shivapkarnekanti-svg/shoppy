@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { allowEmail, deleteDocument, resetEmulators, uniqueEmail } from './emulator'
-import { checkBothThemes, confirmEmail, createAccount, joinFamily } from './helpers'
+import { checkBothThemes, confirmEmail, createAccount, joinFamily, openSettings } from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -21,7 +21,7 @@ const add = async (page: Page, text: string) => {
 test('any member manages stores, but sees no admin tools', async ({ page }, info) => {
   await joinFamily(page, 'John')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openSettings(page)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Backup' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Family' })).toHaveCount(0)
@@ -53,7 +53,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await add(page, 'eggs')
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openSettings(page)
   await expect(page.getByRole('heading', { name: 'Backup' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Family' })).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-settings-admin`)
@@ -80,7 +80,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await deleteDocument(`families/family/entries/${eggs.id}`)
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openSettings(page)
   await page.getByLabel('Backup file').setInputFiles(file)
   await expect(page.getByRole('group', { name: 'Confirm import' })).toContainText('3 stores')
   await page.getByRole('button', { name: 'Import now' }).click()
@@ -92,7 +92,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
 
 test('admin refuses a file that is not a backup, and manages the allowlist', async ({ page }) => {
   await joinAsAdmin(page)
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openSettings(page)
   await page.getByLabel('Backup file').setInputFiles({
     name: 'nope.json',
     mimeType: 'application/json',
@@ -119,7 +119,7 @@ test('removing a member also takes them off the allowlist, so they cannot rejoin
   const guest = await guestContext.newPage()
   const email = await joinFamily(guest, 'Guest')
 
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openSettings(page)
   await expect(page.getByText(`${email} (member)`)).toBeVisible()
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: /Remove member Guest/ }).click()

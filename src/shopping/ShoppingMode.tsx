@@ -16,13 +16,22 @@ interface Props {
   /** Shows the 5-second Undo message (it lives in the parent so it survives leaving this screen). */
   showUndo: (text: string, run: () => void) => void
   syncing: boolean
+  offline?: boolean
 }
 
 const created = (e: Entry) => e.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER
 const checkedAt = (e: Entry) => e.checkedAt?.toMillis() ?? 0
 
 /** Full-screen list of one store's items, with big tap targets, for use in the aisle. */
-export default function ShoppingMode({ actor, store, entries, onBack, showUndo, syncing }: Props) {
+export default function ShoppingMode({
+  actor,
+  store,
+  entries,
+  onBack,
+  showUndo,
+  syncing,
+  offline,
+}: Props) {
   useWakeLock()
   const { toBuy, inCart } = useMemo(() => {
     const mine = entries.filter((e) => e.storeId === store.id)
@@ -76,7 +85,7 @@ export default function ShoppingMode({ actor, store, entries, onBack, showUndo, 
           ← List
         </button>
         <h1 className={`c-${store.color}`}>{`${store.emoji} ${store.name}`.trim()}</h1>
-        <SyncState pending={syncing} />
+        <SyncState pending={syncing} offline={offline} />
       </header>
 
       <h2 id="shop-heading" tabIndex={-1}>

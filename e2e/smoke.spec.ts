@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { allowEmail, resetEmulators, uniqueEmail } from './emulator'
-import { confirmEmail, createAccount, expectNoViolations } from './helpers'
+import { confirmEmail, createAccount, expectNoViolations, openSettings } from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -153,7 +153,7 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
   await expect(costco.getByRole('checkbox', { name: 'bread' })).toHaveCount(2)
 
   // Items & stores.
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await openSettings(page)
   await page.getByRole('button', { name: 'Items & stores' }).click()
   await expect(page.getByRole('heading', { name: 'Items & stores' })).toBeVisible()
   await page.locator('summary', { hasText: 'okra' }).click()

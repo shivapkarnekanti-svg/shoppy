@@ -19,7 +19,7 @@ Session note: this session reports model claude-sonnet-5-5 although the user ask
 
 ## Last `npm run verify` result
 
-Passed on the last code change (commit 9739c4a): lint, typecheck, 102 unit tests, 42 rules tests, 32 Playwright tests (2 viewports) on the emulators, build, JS 276.8 KB gz in total (budget 300), npm audit 0 vulnerabilities. Docs-only commits since then.
+Passed on R1: lint, typecheck, 102 unit tests, rules tests, Playwright (2 viewports) on the emulators, build, JS 277.2 KB gz in total (budget 300), npm audit 0 vulnerabilities.
 
 Live checks (2026-10-19, https://shoppy-winr.web.app): Lighthouse mobile Performance 100, Accessibility 100, Best Practices 100, LCP 1.4 s, TBT 0 ms, CLS 0 (before the App Check fix: 83 / 100 / 77). Headers all present (curl -I). Signed in, list loads, offline banner clears, "new version" notice works. First open of a day with no cached App Check token: token exchange at about 2.3 s, Firestore connected at about 2.7 s.
 
@@ -30,6 +30,40 @@ Older evidence (M5, emulator): sync between two contexts 132-160 ms; offline reo
 1. Finish PHONE-TEST-CHECKLIST.md: (a) non-family account test and live export, both doable on a laptop; (b) iPhone install, login, restart, and the next-day check; (c) next-day open on Android. Report to Claude, which records each result here.
 2. If all passes and the user approves: update SECURITY-REVIEW.md and this file, commit, tag m6-done. Do not git push (asks first; no remote yet).
 3. M7 about 2026-10-26: App Check console, Apps / APIs tabs, look at verified vs unverified requests for Firestore and Authentication, then Enforce Firestore (and Authentication if offered). The runbook for undoing it is in the README. Also add John (README runbook "Add a family member") if not done.
+
+## Redesign plan (R1-R9, from the designer's Shoppy_Redesign.pdf, added 2026-10-19)
+
+The PDF has 8 dark-theme phone mockups. They are saved one per screen in `design/mockups/` (1-home, 2-add, 3-item-sheet, 4-shop, 5-finish-trip, 6-settings-stores, 7-settings-family, 8-install-ios). Never re-read the PDF; the specs below replace it. Can run alongside the M6 phone checks (those are the user's tasks).
+
+### How to run each phase (keeps token use low)
+
+- One phase per session. Start with `/clear`, then: "Read PROGRESS.md, do phase Rn." Read only the files listed for that phase, and view only that phase's mockup (one image).
+- Model: Sonnet for R1-R4, R6, R7; Opus only for R5.
+- Check in the built-in browser pane (not Claude in Chrome): `npm run emulators` + dev build with `VITE_USE_EMULATORS=true`, never the real project. Read with `read_page`/`get_page_text`; take one screenshot per phase at 390 px, `scale: 0.5`.
+- While working: `npm test` and only the e2e spec you touched (`npx playwright test e2e/<spec> --project=<one>` inside `firebase emulators:exec`). Full `npm run verify` once, before the commit.
+- Keep existing accessible names ("Settings", "Sign out", "Shop", "Done shopping", "Undo", ...) so e2e selectors keep working; add an alias label rather than renaming.
+- No new npm packages (JS is 276.8 of 300 KB gz). New screens and sheets stay lazy. Light theme must still work (tokens for both); mockups only show dark.
+- End of each phase: verify, commit `feat(ui): Rn ...`, tick it here, write the next phase's status in 1-2 lines.
+
+### Phases
+
+- [x] **R1 Look and header** (done 2026-10-19; header pill, avatar menu `list/AccountMenu.tsx`, tokens; e2e uses `openSettings` helper in e2e/helpers.ts; "Syncing…" text is now "Saving…") (styles.css, App.tsx, list/ConnectionBanner.tsx). Design tokens: near-black background, card surfaces, green accent, 16 px radius cards, store colors as accent tokens (blue/orange/red...). Header: green "Shoppy" title, "Synced / Offline / Saving" pill (reuse the connection state), round avatar button with the user's initial that opens a small menu (Settings, Sign out). Mockup 1 top.
+- [ ] **R2 Home list** (list/ShoppingList.tsx, list/EntryRow.tsx, data/group.ts). Summary line "6 items · 2 stores". Horizontal row of store cards: store emoji (the existing field; no icon set), name, "3 to buy · Shop" (tap opens shopping mode), empty store as a dashed card "Nothing yet". Store group headers in the store color with a count. Rows: name left, quantity right in muted text; for items another member added in the last hour, a small initial avatar + "added 5m ago". Sticky bottom add bar: rounded input (placeholder "Add item, e.g. 2 atta @indian"), mic button, round green + button. Mockup 1.
+- [ ] **R3 Add flow** (list/ShoppingList.tsx, list/Prompts.tsx, routing/route.ts + match.ts, new list/useVoice.ts). Suggestions under the input while typing: item name + "Costco · bought 6 days ago" (from checked entries in the 30-day window, no new reads). A "Will add as · tap to change" preview with chips Qty / Item / Store, each tappable. `@store` suffix picks the store (prefix match on store name). Enter adds and keeps focus. Mic uses the browser Web Speech API (`webkitSpeechRecognition`), hidden when not supported. "Due again" chips above the bar = items bought in the last 30 days that are not on the list now, most frequent first, max 3 (this is the old "Recently bought chips" gap). Unit tests for `@store` parsing and the due-again ranking. Mockups 1 (bottom) and 2.
+- [ ] **R4 Item sheet** (list/EntryRow.tsx, new list/ItemSheet.tsx). Tap a row opens a bottom sheet: title "Palak in Costco"; "Move to" list of stores with the item's primary store tagged "Usually bought here", plus "Any store"; "Edit name / qty"; "Delete" with the existing 5 s Undo, no confirm. Replaces the inline edit panel. Mockup 3.
+- [ ] **R5 Shopping mode + finish trip** (shopping/ShoppingMode.tsx, useWakeLock.ts, data/actions.ts). Back button, store name with icon, "Screen on" toggle (existing wake lock) as a pill. "1 of 4 in cart" + progress bar + "Saved offline" status. Banner when another member adds to this store while you shop ("John added Olive oil · just now", from the entries listener, no new reads). Big card rows with a round check; checked rows move to "In cart · N" with strikethrough. Sticky "Done shopping" opens a sheet: "Finish Costco trip?", "3 items in cart will be cleared", for each unbought item choose Keep for next trip / Move to other store / Remove; buttons Finish trip / Keep shopping; one batch write, existing Undo. No aisle sections (R8 skipped). Mockups 4 and 5.
+- [ ] **R6 Settings** (settings/SettingsScreen.tsx, settings/AdminSection.tsx, items/ItemsScreen.tsx). Two tabs: Stores | Family & account. Stores: drag to reorder with pointer events (keep Move up/down as the keyboard fallback, no dnd library), tap a store to expand Name / Color / Hide store (= archive), "Add store", row "Items the app remembers · 42" opening the Items screen. Family: member rows with initial avatar and role; allowlisted emails without a member doc show "Invited · not joined yet"; "Share invite link" uses `navigator.share` with the site URL (fallback: copy), "Invite by email instead" is a `mailto:` link; Backup: "Download a backup" with "Last: <date>" (localStorage, per device), "Restore from backup" shows a preview of counts before writing; Account: Sign out. Emoji editing for stores goes here too. Mockups 6 and 7.
+- [ ] **R7 Install sheet** (pwa/InstallPrompt.tsx). Bottom sheet: app icon, "Put Shoppy on your Home Screen", "Opens full screen and works offline", numbered steps (iOS: Share, Add to Home Screen, Add; Android: native prompt button), "Not now". Mockup 8.
+- [x] **R8 Aisles: skipped** (user, 2026-10-19). No schema or rules change in the redesign.
+- [ ] **R9 Finish**: `npm run verify`, axe on every new screen in both themes, screenshots at 390 px light/dark into screenshots/, Lighthouse once, bundle under 300 KB. Ask, then deploy hosting only (no rules change), then a quick check on the Android phone. Tag `redesign-done`.
+
+Next: R2 Home list (Sonnet). Store cards, summary line and sticky add bar are not started; the old "Add an item" label/box and per-row store badges are still in place.
+
+### Redesign decisions (user, 2026-10-19)
+
+1. R8 aisles: skipped. Shopping mode has no aisle sections.
+2. Store icons: the existing emoji field (R6 adds emoji editing).
+3. Mic: shown only where the browser supports speech recognition; hidden elsewhere.
 
 ## Decisions made
 
@@ -94,7 +128,7 @@ Code changes made during part 2:
 Windows and tooling notes:
 
 - The Firebase CLI was not installed on the user's real machine (Claude's shell saw a different file view). Installed globally in the user's terminal: npm.cmd install -g firebase-tools@15.34.0 (MIT). PowerShell blocks .ps1 scripts, so use firebase.cmd and npm.cmd, for example: & "C:\Users\shiva\AppData\Roaming\npm\firebase.cmd" deploy --only hosting --project shoppy-winr. Login is stored by the CLI on the laptop; CLI usage reporting was declined.
-- The user prefers Claude in Chrome (mcp__claude-in-chrome__*) over the built-in browser pane for browser work. Claude never types passwords; the user typed them in the Chrome tab. Changing security settings (API key restrictions, quotas) is done by the user; Claude reads the page and guides.
+- From 2026-10-19 the user wants the built-in browser pane (mcp__Claude_Browser__*) for browser work because it uses fewer tokens; use Claude in Chrome only for real sign-ins in the user's own Chrome. Claude never types passwords; the user typed them in the Chrome tab. Changing security settings (API key restrictions, quotas) is done by the user; Claude reads the page and guides.
 - Two tabs of Shoppy in one browser share one Firestore connection (multi-tab cache), so network timing in the second tab looks empty. Test timing with one tab.
 
 Reviews and docs written: SECURITY-REVIEW.md (all of SPEC section 4; only "Partly done" items left: addedByName not bound to the writer, export/import admin-only is UI-only), README.md (setup steps, runbooks, troubleshooting), PHONE-TEST-CHECKLIST.md.

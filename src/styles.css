@@ -16,6 +16,7 @@
   --c-teal: #00796b;
   --c-pink: #ad1457;
   --c-gray: #5f6368;
+  --radius: 16px;
   font-family:
     system-ui,
     -apple-system,
@@ -25,13 +26,13 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121212;
-    --surface: #1e1f21;
-    --fg: #f0f0f0;
-    --muted: #b0b0b0;
-    --line: #44474b;
-    --accent: #4cc38a;
-    --on-accent: #08170f;
+    --bg: #111111;
+    --surface: #1f1f1f;
+    --fg: #f2f2f2;
+    --muted: #a8a8a8;
+    --line: #3a3a3a;
+    --accent: #4ade80;
+    --on-accent: #06180d;
     --danger: #ff8a80;
     --c-blue: #7ab4ff;
     --c-green: #6fcf76;
@@ -101,14 +102,42 @@ select {
 }
 .top h1 {
   color: var(--accent);
-  font-size: 1.5rem;
+  font-size: 2rem;
+  line-height: 1.1;
   flex: 1;
+}
+.avatar {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.account {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 10;
+  min-width: 10rem;
+  display: grid;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.menu button {
+  border: 0;
+  background: none;
+  text-align: left;
 }
 .shophead .sync {
   margin-left: auto;
-}
-.who {
-  color: var(--muted);
 }
 
 /* Controls */
@@ -179,7 +208,7 @@ button:disabled {
 .setup,
 .empty {
   padding: 16px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   display: grid;
   gap: 8px;
@@ -316,7 +345,7 @@ ul {
   display: grid;
   gap: 8px;
   padding: 16px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--line);
 }
@@ -428,13 +457,27 @@ ul {
   margin: 8px auto 0;
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--fg);
 }
 .sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.sync.synced [aria-hidden] {
+  color: var(--accent);
+}
+.sync.offline {
+  color: var(--fg);
 }
 .grouphead {
   display: flex;

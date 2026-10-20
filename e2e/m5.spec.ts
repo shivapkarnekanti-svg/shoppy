@@ -20,7 +20,8 @@ async function seedStores(page: Page) {
 }
 
 /** Waits for the quiet "Syncing…" text to clear, i.e. the server has confirmed every write. */
-const settled = (page: Page) => expect(page.locator('.sync')).toHaveText('', { timeout: 15_000 })
+const settled = (page: Page) =>
+  expect(page.locator('.sync')).toContainText('Synced', { timeout: 15_000 })
 
 test('a change on one phone shows on the other within 2 seconds', async ({ page, browser }) => {
   await joinFamily(page, 'Ada')
