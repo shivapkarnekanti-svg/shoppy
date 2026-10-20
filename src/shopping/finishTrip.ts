@@ -16,13 +16,14 @@ export interface TripPlan {
 
 /**
  * Turns the choices in the finish-trip sheet into writes. Items without a choice are kept, and a
- * "move" with no target store is kept too, so a missing answer never loses or hides an item.
+ * "move" with no target store (or the store it is already in) is kept too, so a missing answer
+ * never loses or hides an item. `moveTargets` maps an item id to the store it moves to.
  */
 export function planTrip(
   inCart: Pick<WithId<Entry>, 'id'>[],
   unbought: Pick<WithId<Entry>, 'id' | 'storeId'>[],
   choices: Record<string, Leftover | undefined>,
-  moveTo: string | null,
+  moveTargets: Record<string, string | undefined>,
 ): TripPlan {
   const deleteIds = inCart.map((e) => e.id)
   const moves: TripPlan['moves'] = []
@@ -30,8 +31,9 @@ export function planTrip(
     const choice = choices[e.id] ?? 'keep'
     if (choice === 'remove') {
       deleteIds.push(e.id)
-    } else if (choice === 'move' && moveTo && moveTo !== e.storeId) {
-      moves.push({ id: e.id, to: moveTo })
+    } else if (choice === 'move') {
+      const to = moveTargets[e.id]
+      if (to && to !== e.storeId) moves.push({ id: e.id, to })
     }
   }
   return { deleteIds, moves, cleared: inCart.length }

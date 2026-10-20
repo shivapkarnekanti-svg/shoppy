@@ -5,6 +5,16 @@
   --fg: #1a1a1a;
   --muted: #5c5c5c;
   --line: #c9ccd0;
+  --field-line: #868b92;
+  --dur-press: 100ms;
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-sheet: 300ms;
+  --dur-flash: 900ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --undo-ms: 8000ms;
   --accent: #1b7f4b;
   --on-accent: #ffffff;
   --danger: #b3261e;
@@ -31,6 +41,7 @@
     --fg: #f2f2f2;
     --muted: #a8a8a8;
     --line: #3a3a3a;
+    --field-line: #707070;
     --accent: #4ade80;
     --on-accent: #06180d;
     --danger: #ff8a80;
@@ -60,9 +71,18 @@ p {
 p {
   color: var(--muted);
 }
+#root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+#root > * {
+  width: 100%;
+}
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -79,6 +99,11 @@ select {
   padding: 16px;
   display: grid;
   gap: 16px;
+}
+.list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 .auth {
   padding-top: max(24px, env(safe-area-inset-top));
@@ -130,6 +155,8 @@ select {
   border-radius: 12px;
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  transform-origin: top right;
+  animation: menu-in var(--dur-fast) var(--ease-enter);
 }
 .menu button {
   border: 0;
@@ -187,10 +214,11 @@ select {
   color: var(--muted);
 }
 input:not([type='checkbox']),
-select {
+select,
+textarea {
   min-height: 48px;
   padding: 8px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   background: var(--bg);
   font-size: 1rem;
@@ -202,6 +230,35 @@ button {
   border: 1px solid var(--line);
   background: var(--surface);
   cursor: pointer;
+  transition:
+    transform var(--dur-press) var(--ease-standard),
+    background-color var(--dur-press) var(--ease-standard);
+}
+.pressable {
+  transition: transform var(--dur-press) var(--ease-standard);
+}
+button:active:not(:disabled),
+.pressable:active {
+  transform: scale(0.97);
+  background-image: linear-gradient(
+    color-mix(in srgb, currentColor 8%, transparent),
+    color-mix(in srgb, currentColor 8%, transparent)
+  );
+}
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.icon {
+  vertical-align: middle;
 }
 button.primary {
   background: var(--accent);
@@ -218,6 +275,13 @@ button.link {
   color: var(--accent);
   text-decoration: underline;
   padding: 8px;
+}
+button.link.danger {
+  color: var(--danger);
+}
+button.link.neutral,
+.btn-neutral {
+  color: var(--fg);
 }
 button:disabled {
   opacity: 0.6;
@@ -306,12 +370,69 @@ ul {
   display: block;
   padding: 8px 0;
 }
+/* Round check: a 44 px hit area with the circle drawn inside (28 px, or 32 px when .lg). */
+.check-wrap {
+  --cpad: 8px;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+}
+.check-wrap.lg {
+  --cpad: 6px;
+}
 .check {
+  appearance: none;
   width: 44px;
   height: 44px;
   margin: 0;
-  flex: none;
-  accent-color: var(--accent);
+  padding: var(--cpad);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background-clip: content-box;
+  background-origin: content-box;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-image:
+    linear-gradient(var(--accent), var(--accent)),
+    radial-gradient(
+      circle closest-side,
+      transparent calc(100% - 2.5px),
+      var(--field-line) calc(100% - 2px)
+    );
+  background-size:
+    0 0,
+    100% 100%;
+  transition: background-size var(--dur-fast) var(--ease-standard);
+}
+.check:checked {
+  background-size:
+    100% 100%,
+    100% 100%;
+}
+.check:focus-visible {
+  outline-offset: -2px;
+}
+.check-mark {
+  position: absolute;
+  left: var(--cpad);
+  top: var(--cpad);
+  width: calc(44px - 2 * var(--cpad));
+  height: calc(44px - 2 * var(--cpad));
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  pointer-events: none;
+  transition: stroke-dashoffset var(--dur-fast) var(--ease-standard) 50ms;
+}
+.check:checked + .check-mark {
+  stroke-dashoffset: 0;
 }
 .body {
   flex: 1;
@@ -357,8 +478,17 @@ ul {
   font-size: 0.8125rem;
   font-weight: 700;
 }
-.row.done .name {
-  text-decoration: line-through;
+/* Strike-through drawn as a background line so it can animate. */
+.row-name {
+  background: linear-gradient(currentColor, currentColor) 0 55% / 0% 2px no-repeat;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition:
+    background-size var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+.done .row-name {
+  background-size: 100% 2px;
   color: var(--muted);
 }
 .edit {
@@ -459,7 +589,7 @@ ul {
   position: sticky;
   bottom: 0;
   z-index: 5;
-  margin: 0 -16px;
+  margin: auto -16px 0;
 }
 .addbar {
   display: grid;
@@ -642,18 +772,33 @@ button.round {
 
 /* Banners, sync state, install and update notices */
 .notice {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  width: calc(100% - 32px);
-  max-width: 30rem;
-  margin: 8px auto 0;
+  max-width: 32rem;
+  margin: 0 auto;
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
   background: var(--surface);
   color: var(--fg);
+  animation: notice-in var(--dur-base) var(--ease-enter);
+  transition: transform var(--dur-base) var(--ease-exit);
+}
+.notice.leaving {
+  transform: translateY(-100%);
+}
+.notice.back {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 .sync {
   display: inline-flex;
@@ -669,6 +814,17 @@ button.round {
 }
 .sync.synced [aria-hidden] {
   color: var(--accent);
+}
+.sync.quiet {
+  opacity: 0;
+  transition: opacity var(--dur-sheet) var(--ease-standard);
+}
+.sync .pop {
+  display: inline-flex;
+  animation: pop var(--dur-fast) var(--ease-enter);
+}
+.sync.saving .mark {
+  animation: pulse 1.2s ease-in-out infinite;
 }
 .sync.offline {
   color: var(--fg);
@@ -722,10 +878,6 @@ button.round {
 }
 .shoprow .name {
   font-size: 1.1875rem;
-}
-.shoprow.done .name {
-  text-decoration: line-through;
-  color: var(--muted);
 }
 .cart summary {
   display: flex;
@@ -785,4 +937,267 @@ button.big {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Rows: enter, flash, leave */
+.row-enter {
+  animation:
+    row-in var(--dur-base) var(--ease-enter),
+    flash var(--dur-flash) linear;
+}
+.row-flash {
+  animation: flash var(--dur-flash) linear;
+}
+li.row-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--dur-fast) var(--ease-exit) var(--dur-fast);
+}
+.row-inner {
+  min-height: 0;
+  overflow: hidden;
+  transition:
+    transform var(--dur-fast) var(--ease-exit),
+    opacity var(--dur-fast) var(--ease-exit);
+}
+li.row-wrap.leaving {
+  grid-template-rows: 0fr;
+}
+.row-wrap.leaving .row-inner {
+  transform: translateX(-24px);
+  opacity: 0;
+}
+.fade-in {
+  animation: fade-in var(--dur-sheet) var(--ease-standard);
+}
+.assist-in {
+  animation: assist-in var(--dur-fast) var(--ease-enter);
+}
+
+/* Sheet (src/ui/Sheet.tsx) */
+.ui-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ui-scrim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+  animation: fade-in var(--dur-base) var(--ease-standard);
+}
+.ui-scrim.closing::before {
+  animation: fade-out var(--dur-base) var(--ease-standard) forwards;
+}
+.ui-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 32rem;
+  max-height: 92dvh;
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+  padding: 12px 20px max(20px, env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  color: var(--fg);
+  animation: sheet-in var(--dur-sheet) var(--ease-enter);
+}
+.ui-sheet:focus {
+  outline: none;
+}
+.ui-sheet.closing {
+  animation: sheet-out var(--dur-base) var(--ease-exit) forwards;
+}
+.ui-grab {
+  display: block;
+  width: 48px;
+  height: 5px;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+/* Toast (src/ui/UndoToast.tsx) */
+.ui-toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 30;
+  max-width: 28rem;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 16px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--fg);
+  color: var(--bg);
+  animation: toast-in var(--dur-base) var(--ease-enter);
+  transition: opacity var(--dur-fast) linear;
+}
+.ui-toast.above-bar {
+  position: absolute;
+  bottom: calc(100% + 8px);
+}
+.trip ~ .ui-toast {
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px);
+}
+.ui-toast.leaving {
+  opacity: 0;
+}
+.ui-toast::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  transform-origin: left;
+  animation: toast-bar var(--undo-ms) linear forwards;
+}
+.ui-toast:hover::after,
+.ui-toast:focus-within::after {
+  animation-play-state: paused;
+}
+.ui-toast-text {
+  flex: 1;
+  padding: 8px 0;
+}
+.ui-toast button {
+  border: 0;
+}
+.ui-toast-action {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.ui-toast-x {
+  width: 44px;
+  padding: 0;
+  background: none;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Keyframes (mount-only; anything that can be toggled uses transitions) */
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes flash {
+  from {
+    background-color: color-mix(in srgb, var(--store, var(--accent)) 16%, transparent);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes assist-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes toast-bar {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes notice-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* Home <-> shopping mode view transition */
+::view-transition-group(*) {
+  animation-duration: var(--dur-sheet);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* Reduced motion: movement becomes a short fade; every state change still shows. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+  .ui-sheet,
+  .ui-toast,
+  .notice {
+    animation: fade-in 150ms linear;
+  }
+  .row-enter {
+    animation:
+      fade-in 150ms linear,
+      flash var(--dur-flash) linear;
+  }
+  .menu,
+  .assist-in,
+  .sync .pop,
+  .sync.saving .mark {
+    animation: none;
+  }
+  .notice.leaving {
+    transform: none;
+    opacity: 0;
+  }
+  .row-wrap.leaving .row-inner {
+    transform: none;
+  }
+  button:active:not(:disabled),
+  .pressable:active {
+    transform: none;
+  }
 }

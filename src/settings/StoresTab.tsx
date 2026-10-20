@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { addStore, reorderStores, updateStore, type Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import { LIMITS, STORE_COLORS, type Store, type StoreColor } from '../data/types'
+import { Icon } from '../ui/icons'
 
 interface Props {
   actor: Actor
@@ -87,14 +88,14 @@ export function StoresTab({ actor, stores, itemCount, onOpenItems }: Props) {
         />
       ) : (
         <button type="button" className="st-add" onClick={() => setAdding(true)}>
-          <span aria-hidden="true">+</span> Add store
+          <Icon name="plus" size={20} /> Add store
         </button>
       )}
       <button type="button" className="st-row" onClick={onOpenItems}>
         <span>Items the app remembers</span>
         <span className="st-row-end">
           <span aria-label={`${itemCount} items`}>{itemCount}</span>
-          <span aria-hidden="true">›</span>
+          <Icon name="chevron-right" size={20} />
         </span>
       </button>
     </>
@@ -115,6 +116,22 @@ function moved<T>(list: T[], from: number, to: number): T[] {
   next.splice(to, 0, item!)
   return next
 }
+
+/** One-tap emoji for the store. The text field next to it takes anything else. */
+const EMOJI_CHOICES = [
+  { emoji: '🛒', name: 'Cart' },
+  { emoji: '🏬', name: 'Store' },
+  { emoji: '🥬', name: 'Vegetables' },
+  { emoji: '🍎', name: 'Fruit' },
+  { emoji: '🥩', name: 'Meat' },
+  { emoji: '🧀', name: 'Dairy' },
+  { emoji: '🍞', name: 'Bakery' },
+  { emoji: '🌶️', name: 'Spices' },
+  { emoji: '🍜', name: 'Noodles' },
+  { emoji: '💊', name: 'Pharmacy' },
+  { emoji: '🏠', name: 'Home goods' },
+  { emoji: '🐾', name: 'Pets' },
+] as const
 
 function Swatches({
   label,
@@ -176,6 +193,11 @@ function StoreCard(p: CardProps) {
     setEmoji(clean)
   }
 
+  function pickEmoji(value: string) {
+    setEmoji(value)
+    if (value !== store.emoji) updateStore(actor, store.id, { emoji: value })
+  }
+
   const classes = ['st-card', open && 'open', store.archived && 'archived', p.dragging && 'drag']
   return (
     <li
@@ -191,7 +213,7 @@ function StoreCard(p: CardProps) {
           onPointerUp={p.onGripUp}
           onPointerCancel={p.onGripCancel}
         >
-          ⠿
+          <Icon name="drag" size={22} />
         </span>
         <button
           type="button"
@@ -205,62 +227,84 @@ function StoreCard(p: CardProps) {
           <span className="st-name">{store.name}</span>
           {store.archived && <span className="st-tag">Hidden</span>}
           <span className="st-chev" aria-hidden="true">
-            {open ? '⌃' : '⌄'}
+            <Icon name="chevron-down" size={20} />
           </span>
         </button>
       </div>
-      {open && (
-        <div className="st-body" id={panel}>
-          <div className="inline">
-            <form className="st-grow" onSubmit={rename}>
-              <label className="field">
-                <span>Name of {store.name}</span>
+      <div className="st-collapse">
+        <div className="st-clip" inert={!open}>
+          <div className="st-body" id={panel}>
+            <div className="inline">
+              <form className="st-grow" onSubmit={rename}>
+                <label className="field">
+                  <span>Name of {store.name}</span>
+                  <input
+                    value={name}
+                    maxLength={LIMITS.storeName}
+                    autoComplete="off"
+                    onChange={(e) => setName(e.target.value)}
+                    onBlur={() => rename()}
+                  />
+                </label>
+              </form>
+              <label className="field st-emoji">
+                <span>Emoji for {store.name}</span>
                 <input
-                  value={name}
-                  maxLength={LIMITS.storeName}
+                  value={emoji}
+                  maxLength={8}
                   autoComplete="off"
-                  onChange={(e) => setName(e.target.value)}
-                  onBlur={() => rename()}
+                  onChange={(e) => setEmoji(e.target.value)}
+                  onBlur={saveEmoji}
+                  onKeyDown={(e) => e.key === 'Enter' && saveEmoji()}
                 />
               </label>
-            </form>
-            <label className="field st-emoji">
-              <span>Emoji for {store.name}</span>
-              <input
-                value={emoji}
-                maxLength={8}
-                autoComplete="off"
-                onChange={(e) => setEmoji(e.target.value)}
-                onBlur={saveEmoji}
-                onKeyDown={(e) => e.key === 'Enter' && saveEmoji()}
-              />
-            </label>
-          </div>
-          <div className="st-label">Color for {store.name}</div>
-          <Swatches
-            label={`Color for ${store.name}`}
-            value={store.color}
-            onChange={(color) => updateStore(actor, store.id, { color })}
-          />
-          <div className="st-actions">
-            <button type="button" disabled={!p.canUp} onClick={() => p.onMove(-1)}>
-              Move up<span className="sr"> {store.name}</span>
-            </button>
-            <button type="button" disabled={!p.canDown} onClick={() => p.onMove(1)}>
-              Move down<span className="sr"> {store.name}</span>
-            </button>
-            <button
-              type="button"
-              className={store.archived ? 'st-restore' : 'st-hide'}
-              onClick={() => updateStore(actor, store.id, { archived: !store.archived })}
+            </div>
+            <div className="st-label">Quick emoji</div>
+            <div
+              className="st-emojis"
+              role="radiogroup"
+              aria-label={`Quick emoji choices for ${store.name}`}
             >
-              {store.archived ? 'Restore' : 'Hide store'}
-              <span className="sr"> {store.name}</span>
-            </button>
+              {EMOJI_CHOICES.map((c) => (
+                <button
+                  key={c.emoji}
+                  type="button"
+                  role="radio"
+                  aria-checked={emoji === c.emoji}
+                  aria-label={c.name}
+                  className="st-emoji-pick"
+                  onClick={() => pickEmoji(c.emoji)}
+                >
+                  {c.emoji}
+                </button>
+              ))}
+            </div>
+            <div className="st-label">Color for {store.name}</div>
+            <Swatches
+              label={`Color for ${store.name}`}
+              value={store.color}
+              onChange={(color) => updateStore(actor, store.id, { color })}
+            />
+            <div className="st-actions">
+              <button type="button" disabled={!p.canUp} onClick={() => p.onMove(-1)}>
+                Move up<span className="sr"> {store.name}</span>
+              </button>
+              <button type="button" disabled={!p.canDown} onClick={() => p.onMove(1)}>
+                Move down<span className="sr"> {store.name}</span>
+              </button>
+              <button
+                type="button"
+                className={store.archived ? 'st-restore' : 'st-hide'}
+                onClick={() => updateStore(actor, store.id, { archived: !store.archived })}
+              >
+                {store.archived ? 'Restore' : 'Hide store'}
+                <span className="sr"> {store.name}</span>
+              </button>
+            </div>
+            {store.archived && <p className="meta">Hidden. Restore to use it again.</p>}
           </div>
-          {store.archived && <p className="meta">Hidden. Restore to use it again.</p>}
         </div>
-      )}
+      </div>
     </li>
   )
 }

@@ -5,34 +5,42 @@ interface NamedStore {
 }
 
 interface Parsed {
-  /** The text without a matched "@store" suffix. */
+  /** The text without the "@store" suffix (matched or not). */
   text: string
   /** The store the suffix picked, or null. */
   storeId: string | null
+  /** The "@token" (without the @) that fits no store, or null. */
+  unmatched: string | null
 }
 
 const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
-/** True when `token` is the start of the store name or of one of its words ("trader", "joes"). */
-function prefixOf(token: string, name: string): boolean {
-  const words = name.toLowerCase().split(/\s+/).map(letters)
-  return [letters(name), ...words].some((w) => w.startsWith(token))
+/**
+ * True when `token` is the start of the store name or of one of its words ("trader", "joes"),
+ * equals the initials of its words ("tj" for Trader Joe's), or starts its initials.
+ */
+function fits(token: string, name: string): boolean {
+  const parts = name.toLowerCase().split(/\s+/).map(letters).filter(Boolean)
+  const initials = parts.map((w) => w[0]).join('')
+  return [letters(name), ...parts].some((w) => w.startsWith(token)) || initials.startsWith(token)
 }
 
 /**
  * Pulls a trailing "@store" off the typed text: "2 atta @indian" gives "2 atta" at the Indian
- * store. The token is a prefix of the store name or of one of its words; the first store in the
- * family's order wins when several fit. A token that fits no store stays in the text.
+ * store. The token is a prefix of the store name or of one of its words, or the name's initials
+ * ("@tj"); the first store in the family's order wins when several fit. A token that fits no
+ * store is removed from the text and returned as `unmatched`. A bare "@" is left alone.
  */
 export function parseAdd(typed: string, stores: NamedStore[]): Parsed {
   const m = /(?:^|\s)@([^\s@]*)$/.exec(typed.trimEnd())
-  if (!m) return { text: typed, storeId: null }
-  const token = letters(m[1]!)
-  if (!token) return { text: typed, storeId: null }
+  const token = m ? letters(m[1]!) : ''
+  if (!m || !token) return { text: typed, storeId: null, unmatched: null }
   const ordered = [...stores].sort(
     (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
   )
-  const store = ordered.find((s) => prefixOf(token, s.name))
-  if (!store) return { text: typed, storeId: null }
-  return { text: typed.trimEnd().slice(0, m.index).trim(), storeId: store.id }
+  const store = ordered.find((s) => fits(token, s.name))
+  const text = typed.trimEnd().slice(0, m.index).trim()
+  return store
+    ? { text, storeId: store.id, unmatched: null }
+    : { text, storeId: null, unmatched: m[1]! }
 }

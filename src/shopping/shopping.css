@@ -9,15 +9,16 @@
   white-space: nowrap;
 }
 
+/* A flex column, so "Done shopping" (margin-top: auto) sits at the bottom on a short list. */
 .shop.trip {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   padding-bottom: 0;
   min-height: 100dvh;
-  align-content: start;
-  grid-template-rows: auto auto auto;
 }
 
-/* Header: back button, store name in the middle, "Screen on" pill */
+/* Header: back button, store name in the middle, "Keep screen on" switch */
 .trip-head {
   display: grid;
   grid-template-columns: 44px 1fr auto;
@@ -32,25 +33,57 @@
   font-weight: 700;
   letter-spacing: -0.01em;
 }
-.trip-back {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  font-size: 1.25rem;
-  background: var(--surface);
-  border-color: transparent;
-}
 .trip-screen {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 44px;
   padding: 4px 14px;
   border-radius: 999px;
   white-space: nowrap;
   background: var(--surface);
-  border-color: transparent;
+  cursor: pointer;
 }
-.trip-screen[aria-pressed='true'] {
-  border-color: var(--accent);
+.trip-screen input {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+/* Where the browser has no native switch, draw one (Safari keeps its own, with its haptic). */
+@supports not (appearance: switch) {
+  .trip-screen input {
+    appearance: none;
+    position: relative;
+    width: 44px;
+    height: 26px;
+    border-radius: 999px;
+    background: var(--field-line);
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-standard);
+  }
+  .trip-screen input::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform var(--dur-fast) var(--ease-standard);
+  }
+  .trip-screen input:checked {
+    background: var(--accent);
+  }
+  .trip-screen input:checked::before {
+    transform: translateX(18px);
+  }
+  .trip-screen input:focus-visible {
+    outline: 3px solid var(--fg);
+    outline-offset: 2px;
+  }
 }
 
 /* "1 of 4 in cart", status, progress bar */
@@ -74,15 +107,39 @@
   background: var(--line);
   overflow: hidden;
 }
+/* The fill grows with transform (not width); --p is the share in the cart, 0 to 1. */
 .trip-bar-fill {
   height: 100%;
   border-radius: 999px;
   background: var(--accent);
-  transition: width 0.3s ease;
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+  transition: transform var(--dur-sheet) var(--ease-standard);
+}
+/* One pulse when the last item goes in the cart. */
+.trip-bar-track.pulse {
+  animation: trip-pulse 300ms var(--ease-standard);
+}
+.trip-done .grow {
+  animation: trip-grow 300ms var(--ease-standard);
+}
+@keyframes trip-pulse {
+  50% {
+    transform: scaleY(1.6);
+  }
+}
+@keyframes trip-grow {
+  50% {
+    transform: scale(1.04);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .trip-bar-fill {
     transition: none;
+  }
+  .trip-bar-track.pulse,
+  .trip-done .grow {
+    animation: none;
   }
 }
 
@@ -102,11 +159,15 @@
 
 /* Big card rows */
 .trip-list {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+/* The gap between cards lives inside .row-inner, so a row that leaves takes its gap with it. */
+.shop.trip .row-inner > .shoprow {
+  margin: 0 0 10px;
 }
 .shop.trip .shoprow {
   gap: 8px;
@@ -117,6 +178,7 @@
   background: var(--surface);
 }
 .shop.trip .shopname {
+  display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -127,11 +189,21 @@
   font-size: 1.25rem;
   font-weight: 600;
 }
+.shop.trip .shoptext {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
 .shop.trip .shoprow .meta {
   color: var(--muted);
-  white-space: nowrap;
 }
-/* Ticked rows stay where they are: dimmed with a strike-through instead of moving away. */
+.shop.trip .shoprow .qty {
+  flex: none;
+  padding-right: 8px;
+  white-space: nowrap;
+  font-size: 1.125rem;
+}
+/* Ticked rows stay where they are: dimmed and struck through instead of moving away. */
 .shop.trip .shoprow {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
 }
@@ -144,49 +216,10 @@
 .shop.trip .shoprow.done .name,
 .shop.trip .shoprow.done .meta {
   color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
 }
 .shop.trip .shoprow.done .name {
   font-weight: 500;
 }
-.trip-delete {
-  flex: none;
-  width: 44px;
-  padding: 0;
-  font-size: 1.5rem;
-  color: var(--muted);
-}
-
-/* Round check */
-.shop.trip .check {
-  appearance: none;
-  border: 0;
-  border-radius: 50%;
-  background: transparent center no-repeat;
-  cursor: pointer;
-  /* A 44 px tap target with the circle drawn 34 px wide inside it (5 px ring cut by a shadow). */
-  box-shadow:
-    inset 0 0 0 5px var(--surface),
-    inset 0 0 0 7px var(--muted);
-}
-.shop.trip .shoprow.done .check,
-.shop.trip .check:checked {
-  background-color: var(--accent);
-  box-shadow: inset 0 0 0 5px var(--row-done, var(--surface));
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-  background-size: 22px;
-}
-.shop.trip .check:focus-visible {
-  outline: 3px solid var(--fg);
-  outline-offset: 2px;
-}
-@media (prefers-color-scheme: dark) {
-  .shop.trip .check:checked {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306180d' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
-  }
-}
-
 /* Sticky "Done shopping" */
 .trip-done {
   position: sticky;
@@ -197,43 +230,8 @@
   background: var(--bg);
   border-top: 1px solid var(--line);
 }
-.trip ~ .toast {
-  z-index: 30;
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px);
-}
 
-/* Finish-trip sheet */
-.trip-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgb(0 0 0 / 0.6);
-}
-.trip-sheet {
-  width: 100%;
-  max-width: 32rem;
-  max-height: 92dvh;
-  overflow-y: auto;
-  display: grid;
-  gap: 12px;
-  padding: 12px 20px max(20px, env(safe-area-inset-bottom));
-  border-radius: 24px 24px 0 0;
-  background: var(--surface);
-  color: var(--fg);
-}
-.trip-sheet:focus {
-  outline: none;
-}
-.trip-grab {
-  width: 48px;
-  height: 5px;
-  margin: 0 auto 8px;
-  border-radius: 999px;
-  background: var(--line);
-}
+/* Finish-trip sheet (the sheet itself is src/ui/Sheet.tsx) */
 .trip-sheet h2 {
   font-size: 1.5rem;
 }
@@ -298,4 +296,59 @@
 }
 .trip-sheet button.big {
   width: 100%;
+}
+
+/* "Move to which store?" chips under one item, opened by height so the sheet does not jump. */
+.trip-moveto {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-fast) var(--ease-standard);
+}
+.trip-moveto.open {
+  grid-template-rows: 1fr;
+}
+.trip-moveto > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.trip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 2px 2px;
+}
+.trip-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.trip-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  min-height: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.trip-chip:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.trip-chip:has(input:focus-visible) {
+  outline: 3px solid var(--fg);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trip-moveto {
+    transition: none;
+  }
 }

@@ -21,7 +21,15 @@ export function Suggestions({ suggestions, storeName, onPick }: SuggestionsProps
           return (
             <li key={s.item.id}>
               <button type="button" className="sugg" onClick={() => onPick(s)}>
-                <span className="sname">{s.item.canonicalName}</span>
+                <span className="sname">
+                  {s.typo ? (
+                    <>
+                      Did you mean <b>{s.item.canonicalName}</b>?
+                    </>
+                  ) : (
+                    s.item.canonicalName
+                  )}
+                </span>
                 <span className="meta">
                   {[where, s.boughtAt && `bought ${timeAgo(s.boughtAt)}`]
                     .filter(Boolean)
@@ -42,6 +50,8 @@ interface PreviewProps {
   store: WithId<Store> | null
   /** Shown instead of a store name when none is known yet. */
   fallback: string
+  /** An "@token" that fits no store, shown as a warning on the Store chip. */
+  unmatched: string | null
   stores: WithId<Store>[]
   picking: boolean
   onQuantity: () => void
@@ -64,13 +74,23 @@ export function Preview(p: PreviewProps) {
         </button>
         <button
           type="button"
-          className={`pchip store${p.store ? ` c-${p.store.color}` : ''}`}
+          className={`pchip store${p.store && !p.unmatched ? ` c-${p.store.color}` : ''}`}
           aria-expanded={p.picking}
           onClick={p.onStore}
         >
-          <span className="meta">Store</span> <b>{p.store ? p.store.name : p.fallback}</b>
+          <span className="meta">Store</span>{' '}
+          {p.unmatched ? (
+            <b className="warn">No store “@{p.unmatched}”</b>
+          ) : (
+            <b>{p.store ? p.store.name : p.fallback}</b>
+          )}
         </button>
       </div>
+      {p.unmatched && (
+        <p className="meta warn" role="status">
+          Not a store. It won&apos;t be added to the name.
+        </p>
+      )}
       {p.picking && <StoreChips label="Choose a store" stores={p.stores} onPick={p.onPickStore} />}
     </section>
   )

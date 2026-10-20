@@ -1,5 +1,5 @@
 import type { Timestamp } from 'firebase/firestore'
-import { canon } from '../routing'
+import { canon, match } from '../routing'
 import type { WithId } from './group'
 import type { Entry, Item } from './types'
 
@@ -12,6 +12,8 @@ export interface Suggestion {
   item: WithId<Item>
   /** When it was last checked off, within the 30 days the list keeps. */
   boughtAt: Timestamp | null
+  /** True when the item is a spelling guess, not a prefix hit. */
+  typo?: boolean
 }
 
 /**
@@ -43,7 +45,9 @@ export function suggestItems(
     const seen = lastBought.get(key)
     if (!seen || seen.toMillis() < e.checkedAt.toMillis()) lastBought.set(key, e.checkedAt)
   }
-  return items
+  const bought = (item: WithId<Item>) =>
+    lastBought.get(item.id) ?? lastBought.get(`n:${canon(item.canonicalName)}`) ?? null
+  const hits = items
     .flatMap((item) => {
       const r = rank(item)
       return r === null ? [] : [{ item, r }]
@@ -55,8 +59,11 @@ export function suggestItems(
         a.item.canonicalName.localeCompare(b.item.canonicalName),
     )
     .slice(0, limit)
-    .map(({ item }) => ({
-      item,
-      boughtAt: lastBought.get(item.id) ?? lastBought.get(`n:${canon(item.canonicalName)}`) ?? null,
-    }))
+    .map(({ item }): Suggestion => ({ item, boughtAt: bought(item) }))
+  if (hits.length > 0 || q.length < 3) return hits
+  // Nothing starts with it: offer one spelling fix (the same fuzzy match the add flow uses).
+  const guess = match(q, items)
+  return guess.kind === 'suggestion'
+    ? [{ item: guess.item, boughtAt: bought(guess.item), typo: true }]
+    : []
 }

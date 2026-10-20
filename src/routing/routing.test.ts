@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import seed from '../../seed/seed.json'
-import { learn, match, mergeFields, normalize, parseAdd, route, type RoutableItem } from './index'
+import {
+  learn,
+  match,
+  mergeFields,
+  normalize,
+  parseAdd,
+  route,
+  stripCommand,
+  type RoutableItem,
+} from './index'
 
 /** The starter data from seed/seed.json, with the store key standing in for the store id. */
 function seedItems(): RoutableItem[] {
@@ -268,20 +277,49 @@ describe('parseAdd (@store)', () => {
     { id: 't', name: "Trader Joe's", sortOrder: 2 },
     { id: 'ia', name: 'Instacart', sortOrder: 3 },
   ]
+  const none = { storeId: null, unmatched: null }
   it('takes a trailing @store by prefix of the name or of a word', () => {
-    expect(parseAdd('2 gal milk @costco', stores)).toEqual({ text: '2 gal milk', storeId: 'c' })
-    expect(parseAdd('atta @ind', stores)).toEqual({ text: 'atta', storeId: 'i' })
-    expect(parseAdd('atta @store', stores)).toEqual({ text: 'atta', storeId: 'i' })
-    expect(parseAdd('nuts @joes', stores)).toEqual({ text: 'nuts', storeId: 't' })
-    expect(parseAdd('nuts @TRADER', stores)).toEqual({ text: 'nuts', storeId: 't' })
+    expect(parseAdd('2 gal milk @costco', stores)).toEqual({
+      text: '2 gal milk',
+      storeId: 'c',
+      unmatched: null,
+    })
+    expect(parseAdd('atta @ind', stores).storeId).toBe('i')
+    expect(parseAdd('atta @store', stores).storeId).toBe('i')
+    expect(parseAdd('nuts @joes', stores).storeId).toBe('t')
+    expect(parseAdd('nuts @TRADER', stores).storeId).toBe('t')
   })
   it('lets the first store in the family order win when several fit', () => {
     expect(parseAdd('x @in', stores).storeId).toBe('i')
   })
-  it('leaves the text alone when nothing fits or the @ is not a suffix', () => {
-    expect(parseAdd('eggs @nope', stores)).toEqual({ text: 'eggs @nope', storeId: null })
-    expect(parseAdd('eggs @', stores)).toEqual({ text: 'eggs @', storeId: null })
-    expect(parseAdd('a@costco b', stores).storeId).toBeNull()
-    expect(parseAdd('@costco eggs', stores).storeId).toBeNull()
+  it('takes initials and prefixes of initials', () => {
+    expect(parseAdd('pears @tj', stores).storeId).toBe('t')
+    expect(parseAdd('pears @is', stores).storeId).toBe('i')
+  })
+  it('removes a token that fits no store and reports it', () => {
+    expect(parseAdd('test pears @xyz', stores)).toEqual({
+      text: 'test pears',
+      storeId: null,
+      unmatched: 'xyz',
+    })
+  })
+  it('leaves the text alone when the @ is bare or not a suffix', () => {
+    expect(parseAdd('eggs @', stores)).toEqual({ text: 'eggs @', ...none })
+    expect(parseAdd('a@costco b', stores)).toMatchObject(none)
+    expect(parseAdd('a@b', stores)).toMatchObject(none)
+    expect(parseAdd('@costco eggs', stores)).toMatchObject(none)
+  })
+})
+
+describe('stripCommand', () => {
+  it('drops leading command words and a trailing "to the list"', () => {
+    expect(stripCommand('add pasta')).toBe('pasta')
+    expect(stripCommand('Buy 2 pounds of rice')).toBe('2 pounds of rice')
+    expect(stripCommand('please add milk to my list')).toBe('milk')
+    expect(stripCommand('we need eggs')).toBe('eggs')
+  })
+  it('keeps text without commands and never returns empty', () => {
+    expect(stripCommand('pasta')).toBe('pasta')
+    expect(stripCommand('add')).toBe('add')
   })
 })

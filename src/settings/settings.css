@@ -1,6 +1,7 @@
 /* Settings screen (R6). Colors come from the tokens in styles.css, so both themes work. */
 
 .st-tabs {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
@@ -10,19 +11,41 @@
   background: var(--surface);
 }
 .st-tabs button {
+  position: relative;
+  z-index: 1;
   border: 0;
   background: none;
   border-radius: 12px;
   font-weight: 600;
   color: var(--muted);
+  transition: color var(--dur-fast) var(--ease-standard);
 }
 .st-tabs button[aria-selected='true'] {
-  background: var(--line);
   color: var(--fg);
+}
+/* One pill under the selected tab; it slides one column (half the width, minus the gap). */
+.st-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 12px) / 2);
+  border-radius: 12px;
+  background: var(--line);
+  transition: transform var(--dur-base) var(--ease-standard);
+}
+.st-tabs[data-tab='family'] .st-pill {
+  transform: translateX(calc(100% + 4px));
 }
 .st-panel {
   display: grid;
   gap: 12px;
+  animation: st-fade var(--dur-fast) var(--ease-standard);
+}
+@keyframes st-fade {
+  from {
+    opacity: 0;
+  }
 }
 .st-hint {
   color: var(--muted);
@@ -78,7 +101,7 @@
   min-height: 56px;
   border-radius: var(--radius);
   background: var(--surface);
-  color: var(--danger);
+  color: var(--fg);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -104,7 +127,7 @@
   border-color: var(--accent);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
 }
-.st-dragging .st-body {
+.st-dragging .st-collapse {
   display: none;
 }
 .st-head {
@@ -143,7 +166,30 @@
   overflow-wrap: anywhere;
 }
 .st-chev {
+  display: inline-flex;
   color: var(--muted);
+  transition: transform var(--dur-base) var(--ease-standard);
+}
+.st-card.open .st-chev {
+  transform: rotate(180deg);
+}
+/* A store opens by height: the grid row grows from 0 to its content. */
+.st-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--dur-fast) var(--ease-standard),
+    visibility 0s linear var(--dur-fast);
+}
+.st-card.open .st-collapse {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.st-clip {
+  min-height: 0;
+  overflow: hidden;
 }
 .st-tag {
   padding: 2px 10px;
@@ -180,15 +226,51 @@
   font-size: 0.875rem;
   color: var(--muted);
 }
+/* Eight swatches in one row, up to 44 px each; two rows of four on very narrow screens. */
 .st-colors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 44px));
+  justify-content: space-between;
+  gap: 6px;
 }
-.st-swatch {
+/* Inside a store card the row also uses the space under the drag handle. */
+.st-body .st-colors {
+  margin-left: -28px;
+}
+@media (max-width: 359px) {
+  .st-colors {
+    grid-template-columns: repeat(4, minmax(0, 44px));
+    justify-content: start;
+    gap: 12px;
+  }
+  .st-body .st-colors {
+    margin-left: 0;
+  }
+}
+.st-emojis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 44px);
+  gap: 4px;
+}
+.st-emoji-pick {
   width: 44px;
   height: 44px;
   min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: var(--bg);
+  font-size: 1.375rem;
+  line-height: 1;
+}
+.st-emoji-pick[aria-checked='true'] {
+  border-color: var(--fg);
+}
+.st-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  min-height: 0;
   padding: 0;
   border-radius: 50%;
   background: currentColor;
@@ -207,7 +289,7 @@
   margin-left: auto;
   border: 0;
   background: none;
-  color: var(--danger);
+  color: var(--fg);
   font-weight: 600;
 }
 .st-restore {
@@ -304,4 +386,16 @@
   letter-spacing: 0.08em;
   word-break: break-all;
   user-select: all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-pill,
+  .st-chev,
+  .st-collapse,
+  .st-tabs button {
+    transition: none;
+  }
+  .st-panel {
+    animation-duration: 100ms;
+  }
 }

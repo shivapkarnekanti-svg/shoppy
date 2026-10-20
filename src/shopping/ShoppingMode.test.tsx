@@ -7,7 +7,6 @@ import type { Entry, Store } from '../data/types'
 
 const actions = vi.hoisted(() => ({
   setChecked: vi.fn(),
-  setDeleted: vi.fn(),
   writeTrip: vi.fn(),
 }))
 vi.mock('../data/actions', () => actions)
@@ -59,20 +58,28 @@ const entries = [
   entry({ id: 'cheese', checked: true, checkedAt: Timestamp.fromMillis(5_000) }),
 ]
 
+const third: WithId<Store> = { ...store, id: 's3', name: 'Third store', sortOrder: 2 }
+
 const onBack = vi.fn()
-const mount = (list = entries) =>
+const onFinished = vi.fn()
+const mount = (list = entries, stores = [store, indian]) =>
   render(
     <ShoppingMode
       actor={actor}
       store={store}
       entries={list}
-      stores={[store, indian]}
+      stores={stores}
       onBack={onBack}
+      onFinished={onFinished}
       syncing={false}
     />,
   )
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  // Reduced motion: sheets close at once and rows leave without a delay.
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+})
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -97,10 +104,14 @@ it('checking an item writes it and keeps its place', () => {
   expect(actions.setChecked).toHaveBeenCalledWith(actor, 'milk', true)
 })
 
-it('deleting an item soft-deletes it', () => {
+it('has no delete button on a row', () => {
   mount()
-  fireEvent.click(screen.getByRole('button', { name: 'Delete eggs' }))
-  expect(actions.setDeleted).toHaveBeenCalledWith(actor, 'eggs', true)
+  expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull()
+})
+
+it('shows a quantity on the right as ×2', () => {
+  mount()
+  expect(screen.getByText('×2')).toBeTruthy()
 })
 
 it('"Done shopping" opens the finish sheet, and "Keep shopping" closes it without writing', () => {
@@ -150,6 +161,74 @@ it('moves or removes unbought items as chosen, all in the same batch', () => {
   expect(actions.writeTrip).toHaveBeenCalledWith(actor, trip)
 })
 
+it('"Finish trip" reports what was cleared, moved and removed', () => {
+  mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Done shopping' }))
+  const sheet = within(screen.getByRole('dialog'))
+  const milk = within(sheet.getByRole('group', { name: 'milk' }))
+  fireEvent.click(milk.getByRole('radio', { name: 'Move to Indian store' }))
+  fireEvent.click(
+    within(sheet.getByRole('group', { name: 'eggs' })).getByRole('radio', { name: 'Remove' }),
+  )
+  fireEvent.click(sheet.getByRole('button', { name: 'Finish trip' }))
+  expect(onFinished).toHaveBeenCalledWith({
+    storeName: 'Costco',
+    cleared: 1,
+    moved: 1,
+    removed: 1,
+  })
+})
+
+it('with several other stores, each moved item gets its own store chips', () => {
+  mount(entries, [store, indian, third])
+  fireEvent.click(screen.getByRole('button', { name: 'Done shopping' }))
+  const sheet = within(screen.getByRole('dialog'))
+  expect(sheet.queryByRole('combobox')).toBeNull()
+  const milk = within(sheet.getByRole('group', { name: 'milk' }))
+  const eggs = within(sheet.getByRole('group', { name: 'eggs' }))
+  fireEvent.click(milk.getByRole('radio', { name: 'Move' }))
+  fireEvent.click(eggs.getByRole('radio', { name: 'Move' }))
+  const milkTo = within(milk.getByRole('radiogroup', { name: 'Move milk to' }))
+  // The first other store is the default; milk is changed, eggs is left alone.
+  expect((milkTo.getByRole('radio', { name: /Indian store/ }) as HTMLInputElement).checked).toBe(
+    true,
+  )
+  fireEvent.click(milkTo.getByRole('radio', { name: /Third store/ }))
+  fireEvent.click(sheet.getByRole('button', { name: 'Finish trip' }))
+  expect(actions.writeTrip).toHaveBeenCalledWith(actor, {
+    deleteIds: ['cheese'],
+    moves: [
+      { id: 'milk', to: 's3' },
+      { id: 'eggs', to: 's2' },
+    ],
+    cleared: 1,
+  })
+})
+
+it('batches items other members add together into one banner', () => {
+  const view = mount()
+  const add = (id: string, who: string) =>
+    ({
+      ...entries[0],
+      id,
+      displayText: id,
+      addedBy: who === 'John' ? 'u2' : 'u3',
+      addedByName: who,
+      createdAt: Timestamp.now(),
+    }) as WithId<Entry>
+  view.rerender(
+    <ShoppingMode
+      actor={actor}
+      store={store}
+      entries={[...entries, add('a', 'John'), add('b', 'John'), add('c', 'Ravi')]}
+      stores={[store, indian]}
+      onBack={onBack}
+      syncing={false}
+    />,
+  )
+  expect(screen.getByText('John and Ravi added 3 items')).toBeTruthy()
+})
+
 it('shows a banner when another member adds to this store while you shop', () => {
   const view = mount()
   expect(screen.queryByText(/added/)).toBeNull()
@@ -182,11 +261,33 @@ it('shows a banner when another member adds to this store while you shop', () =>
   expect(screen.queryByText(/John added/)).toBeNull()
 })
 
-it('disables "Done shopping" when nothing is in the cart, and shows an empty state', () => {
+it('shows an empty state when this store has nothing', () => {
   mount([entry({ id: 'bread', storeId: 's2' })])
-  const done = screen.getByRole('button', { name: 'Done shopping' }) as HTMLButtonElement
-  expect(done.disabled).toBe(true)
   expect(screen.getByText(/Nothing to buy at Costco/)).toBeTruthy()
+})
+
+it('keeps "Done shopping" enabled with nothing ticked, and the sheet only closes', () => {
+  mount([entry({ id: 'milk' })])
+  const done = screen.getByRole('button', { name: 'Done shopping' }) as HTMLButtonElement
+  expect(done.disabled).toBe(false)
+  fireEvent.click(done)
+  expect(screen.queryByRole('button', { name: 'Finish trip' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(actions.writeTrip).not.toHaveBeenCalled()
+  expect(onBack).not.toHaveBeenCalled()
+})
+
+it('offers a "Keep screen on" switch that remembers its state', () => {
+  const request = vi.fn().mockResolvedValue({ release: vi.fn() })
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { wakeLock: { request } }))
+  mount()
+  const toggle = screen.getByRole('switch', { name: 'Keep screen on' }) as HTMLInputElement
+  expect(toggle.checked).toBe(true)
+  fireEvent.click(toggle)
+  expect(toggle.checked).toBe(false)
+  expect(localStorage.getItem('shoppy.screenOn')).toBe('off')
+  localStorage.removeItem('shoppy.screenOn')
 })
 
 it('keeps the screen awake while open and lets go when it closes', async () => {

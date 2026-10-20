@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase/firestore'
 import { describe, expect, it } from 'vitest'
-import { combineQuantities, findDuplicates } from './duplicates'
+import { combineQuantities, findDuplicates, findOpenSame } from './duplicates'
 import type { WithId } from './group'
 import type { Entry } from './types'
 
@@ -93,5 +93,19 @@ describe('findDuplicates', () => {
     const a = entry({ id: 'a', quantity: '12 large bottles' })
     const b = entry({ id: 'b', quantity: '12 small bottles', addedBy: 'bob' })
     expect(findDuplicates([a, b])).toEqual([])
+  })
+})
+
+describe('findOpenSame', () => {
+  it('finds the oldest open entry with the same name in any store', () => {
+    const old = entry({ id: 'a', displayText: 'Milk', storeId: 's1' })
+    const newer = entry({ id: 'b', displayText: 'milk', storeId: 's2' })
+    expect(findOpenSame([newer, old], 'milks')?.id).toBe('a')
+  })
+  it('ignores checked and deleted entries and other names', () => {
+    const done = entry({ id: 'a', checked: true })
+    const gone = entry({ id: 'b', deletedAt: Timestamp.fromMillis(1) })
+    const other = entry({ id: 'c', displayText: 'eggs' })
+    expect(findOpenSame([done, gone, other], 'milk')).toBeNull()
   })
 })

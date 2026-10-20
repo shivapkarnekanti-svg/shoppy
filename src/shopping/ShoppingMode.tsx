@@ -1,15 +1,34 @@
-import { memo, useMemo, useState } from 'react'
-import { setChecked, setDeleted, writeTrip, type Actor } from '../data/actions'
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { setChecked, writeTrip, type Actor } from '../data/actions'
 import { inStoreOrder, type WithId } from '../data/group'
+import { formatQty } from '../data/quantity'
 import type { Entry, Store } from '../data/types'
 import { countRender } from '../dev/counters'
 import { timeAgo } from '../time'
-import { useFocusLater } from '../useFocusLater'
+import { Check } from '../ui/Check'
+import { Icon } from '../ui/icons'
+import { tapHaptic, usePresence } from '../ui/motion'
 import { useStable } from '../useStable'
 import { FinishSheet } from './FinishSheet'
 import { planTrip, type Leftover } from './finishTrip'
 import './shopping.css'
 import { canKeepScreenOn, useWakeLock } from './useWakeLock'
+
+// React's types do not know the Safari `switch` attribute yet.
+declare module 'react' {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- must match React's own declaration
+  interface InputHTMLAttributes<T> {
+    switch?: ''
+  }
+}
+
+/** What the home list shows after a trip ends (a toast, no Undo). */
+interface TripDone {
+  storeName: string
+  cleared: number
+  moved: number
+  removed: number
+}
 
 interface Props {
   actor: Actor
@@ -18,6 +37,8 @@ interface Props {
   /** Active stores, for "Move to other store" when finishing the trip. */
   stores: WithId<Store>[]
   onBack: () => void
+  /** Called after the trip is written, just before going back to the list. */
+  onFinished?: (done: TripDone) => void
   syncing: boolean
   offline?: boolean
 }
@@ -26,6 +47,10 @@ const created = (e: Entry) => e.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER
 
 /** Someone else's item counts as "just added" for this long (generous, to forgive clock skew). */
 const NEW_MS = 15 * 60_000
+/** Items added by others within this long of the newest one share one banner. */
+const BATCH_MS = 2_000
+/** "Saving…" only shows once a write has been pending this long. */
+const SAVING_MS = 400
 const SCREEN_KEY = 'shoppy.screenOn'
 
 function readScreenOn(): boolean {
@@ -43,6 +68,7 @@ export default function ShoppingMode({
   entries,
   stores,
   onBack,
+  onFinished,
   syncing,
   offline,
 }: Props) {
@@ -64,35 +90,33 @@ export default function ShoppingMode({
     () => inStoreOrder(stores.filter((s) => s.id !== store.id && !s.archived)),
     [stores, store.id],
   )
-  const focusId = useFocusLater(rows)
   const banner = useJoinedBanner(entries, store.id, actor.uid)
-
-  /** After a row leaves the list, keep keyboard focus nearby instead of dropping it on the page. */
-  function focusNeighbour(id: string) {
-    const i = rows.findIndex((e) => e.id === id)
-    const next = rows[i + 1] ?? rows[i - 1]
-    focusId(next ? `chk-${next.id}` : 'shop-heading')
-  }
+  const present = usePresence(rows, (e) => e.id)
 
   const toggle = useStable((entry: WithId<Entry>) => {
     setChecked(actor, entry.id, !entry.checked)
   })
-  const remove = useStable((entry: WithId<Entry>) => {
-    setDeleted(actor, entry.id, true)
-    focusNeighbour(entry.id)
-  })
 
-  function finish(choices: Record<string, Leftover>, moveTo: string | null) {
+  function finish(choices: Record<string, Leftover>, moveTargets: Record<string, string>) {
     // Planned from the lists as they are now, not as they were when the sheet opened.
-    const plan = planTrip(inCart, toBuy, choices, moveTo)
-    if (plan.cleared === 0) return
-    writeTrip(actor, plan)
+    const plan = planTrip(inCart, toBuy, choices, moveTargets)
+    if (plan.deleteIds.length > 0 || plan.moves.length > 0) {
+      writeTrip(actor, plan)
+      tapHaptic([10, 60, 10])
+      onFinished?.({
+        storeName: store.name,
+        cleared: plan.cleared,
+        moved: plan.moves.length,
+        removed: plan.deleteIds.length - plan.cleared,
+      })
+    }
     onBack()
   }
 
   function toggleScreen() {
     const next = !screenOn
     setScreenOn(next)
+    tapHaptic(10)
     try {
       localStorage.setItem(SCREEN_KEY, next ? 'on' : 'off')
     } catch {
@@ -101,24 +125,31 @@ export default function ShoppingMode({
   }
 
   const total = toBuy.length + inCart.length
+  const full = total > 0 && inCart.length === total
+  const progress = { '--p': total === 0 ? 0 : inCart.length / total } as CSSProperties
+  const storeVar = `var(--c-${store.color})`
   return (
     <>
       <main className="shop trip" inert={finishing}>
-        <header className="shophead trip-head">
-          <button type="button" className="trip-back" aria-label="Back to list" onClick={onBack}>
-            <span aria-hidden="true">←</span>
+        <header
+          className="shophead trip-head"
+          style={{ viewTransitionName: 'shop-store' } as CSSProperties}
+        >
+          <button type="button" className="icon-btn" aria-label="Back to list" onClick={onBack}>
+            <Icon name="back" />
           </button>
           <h1 className={`c-${store.color}`}>{`${store.emoji} ${store.name}`.trim()}</h1>
           {canKeepScreenOn() ? (
-            <button
-              type="button"
-              className="trip-screen"
-              aria-pressed={screenOn}
-              aria-label="Screen on"
-              onClick={toggleScreen}
-            >
-              <span aria-hidden="true">☀</span> {screenOn ? 'On' : 'Off'}
-            </button>
+            <label className="trip-screen">
+              <input
+                type="checkbox"
+                switch=""
+                role="switch"
+                checked={screenOn}
+                onChange={toggleScreen}
+              />
+              <span>Keep screen on</span>
+            </label>
           ) : (
             <span />
           )}
@@ -130,21 +161,20 @@ export default function ShoppingMode({
           </p>
           <TripStatus pending={syncing} offline={offline} />
           <div
-            className="trip-bar-track"
+            className={full ? 'trip-bar-track pulse' : 'trip-bar-track'}
             role="progressbar"
             aria-label="Items in cart"
             aria-valuemin={0}
             aria-valuemax={total}
             aria-valuenow={inCart.length}
           >
-            <div
-              className="trip-bar-fill"
-              style={{ width: total === 0 ? '0%' : `${(inCart.length / total) * 100}%` }}
-            />
+            <div className="trip-bar-fill" style={progress} />
           </div>
         </div>
 
-        {banner && <JoinedBanner entry={banner} storeName={store.name} />}
+        {banner.length > 0 && (
+          <JoinedBanner batch={banner} storeName={store.name} onDismiss={banner.dismiss} />
+        )}
 
         <h2 id="shop-heading" tabIndex={-1} className="trip-sr">
           To buy <span className="count">{toBuy.length}</span>
@@ -155,8 +185,14 @@ export default function ShoppingMode({
           <>
             {toBuy.length === 0 && <p className="empty">Everything is in the cart.</p>}
             <ul aria-labelledby="shop-heading" className="trip-list">
-              {rows.map((entry) => (
-                <ShopRow key={entry.id} entry={entry} onToggle={toggle} onRemove={remove} />
+              {present.map((p) => (
+                <ShopRow
+                  key={p.key}
+                  entry={p.item}
+                  phase={p.phase}
+                  storeVar={storeVar}
+                  onToggle={toggle}
+                />
               ))}
             </ul>
           </>
@@ -165,8 +201,7 @@ export default function ShoppingMode({
         <div className="trip-done">
           <button
             type="button"
-            className="primary big"
-            disabled={inCart.length === 0}
+            className={full ? 'primary big grow' : 'primary big'}
             onClick={() => setFinishing(true)}
           >
             Done shopping
@@ -187,28 +222,41 @@ export default function ShoppingMode({
   )
 }
 
-/** "✓ Saved offline" / "Saving…" / "Synced": whether the checks are safe on this phone or the server. */
+/** "Saved offline" / "Saving…" / "Synced": whether the checks are safe on this phone or the server. */
 function TripStatus({ pending, offline }: { pending: boolean; offline?: boolean }) {
-  const [mark, label] = offline
-    ? ['✓', 'Saved offline']
-    : pending
-      ? ['↻', 'Saving…']
-      : ['✓', 'Synced']
+  // "Saving…" only after the write has been pending for a moment, so quick saves never flicker.
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!pending) return
+    const timer = window.setTimeout(() => setSlow(true), SAVING_MS)
+    return () => {
+      window.clearTimeout(timer)
+      setSlow(false)
+    }
+  }, [pending])
+  const [icon, label] = offline
+    ? (['check', 'Saved offline'] as const)
+    : pending && slow
+      ? (['sync', 'Saving…'] as const)
+      : (['check', 'Synced'] as const)
   return (
     <span className="trip-status" role="status">
-      <span aria-hidden="true">{mark}</span> {label}
+      <Icon name={icon} size={16} /> {label}
     </span>
   )
 }
 
+type Joined = WithId<Entry>[] & { dismiss: () => void }
+
 /**
- * The newest item another member added to this store since the screen opened (no extra reads: it
- * comes from the entries listener that is already running). Items that were already there when the
- * screen opened do not count, and neither do old ones that arrive late after a reload.
+ * Items other members added to this store since the screen opened (no extra reads: they come from
+ * the entries listener that is already running). Items that were already there when the screen
+ * opened do not count, and neither do old ones that arrive late after a reload. Adds that land
+ * within 2 s of the newest one are returned together, so they show as one banner.
  */
-function useJoinedBanner(entries: WithId<Entry>[], storeId: string, uid: string) {
+function useJoinedBanner(entries: WithId<Entry>[], storeId: string, uid: string): Joined {
   const [seen] = useState(() => new Set(entries.map((e) => e.id)))
-  const [dismissed, setDismissed] = useState<string | null>(null)
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set())
   const [mountedAt] = useState(() => Date.now())
   const fresh = entries
     .filter(
@@ -217,31 +265,52 @@ function useJoinedBanner(entries: WithId<Entry>[], storeId: string, uid: string)
         !e.checked &&
         e.addedBy !== uid &&
         !seen.has(e.id) &&
-        e.id !== dismissed &&
+        !dismissed.has(e.id) &&
         created(e) > mountedAt - NEW_MS,
     )
-    .sort((a, b) => created(b) - created(a))[0]
-  return fresh ? { ...fresh, dismiss: () => setDismissed(fresh.id) } : null
+    .sort((a, b) => created(b) - created(a))
+  const newest = fresh[0]
+  const batch = newest ? fresh.filter((e) => created(newest) - created(e) <= BATCH_MS) : []
+  return Object.assign(batch, {
+    dismiss: () => setDismissed(new Set([...dismissed, ...batch.map((e) => e.id)])),
+  })
+}
+
+function bannerText(batch: WithId<Entry>[], storeName: string): string {
+  const first = batch[0]
+  if (!first) return ''
+  const nameOf = (e: Entry) => e.addedByName || 'Someone'
+  if (batch.length === 1) {
+    return `${nameOf(first)} added ${first.displayText} to ${storeName} · ${timeAgo(first.createdAt)}`
+  }
+  const names = [...new Set(batch.map(nameOf))]
+  const who =
+    names.length === 1
+      ? names[0]
+      : names.length === 2
+        ? `${names[0]} and ${names[1]}`
+        : `${names[0]} and ${names.length - 1} others`
+  return `${who} added ${batch.length} items`
 }
 
 function JoinedBanner({
-  entry,
+  batch,
   storeName,
+  onDismiss,
 }: {
-  entry: WithId<Entry> & { dismiss: () => void }
+  batch: WithId<Entry>[]
   storeName: string
+  onDismiss: () => void
 }) {
-  const who = entry.addedByName || 'Someone'
+  const who = batch[0]?.addedByName || 'Someone'
   return (
-    <div className="trip-banner" role="status">
+    <div className="trip-banner row-enter" role="status">
       <span className="avatar-sm" aria-hidden="true">
         {who.slice(0, 1).toUpperCase()}
       </span>
-      <p>
-        {who} added {entry.displayText} to {storeName} · {timeAgo(entry.createdAt)}
-      </p>
-      <button type="button" className="link" aria-label="Dismiss" onClick={entry.dismiss}>
-        <span aria-hidden="true">×</span>
+      <p>{bannerText(batch, storeName)}</p>
+      <button type="button" className="link" aria-label="Dismiss" onClick={onDismiss}>
+        <Icon name="close" size={20} />
       </button>
     </div>
   )
@@ -249,39 +318,40 @@ function JoinedBanner({
 
 interface RowProps {
   entry: WithId<Entry>
+  phase: 'idle' | 'enter' | 'exit'
+  storeVar: string
   onToggle: (entry: WithId<Entry>) => void
-  onRemove: (entry: WithId<Entry>) => void
 }
 
-const ShopRow = memo(function ShopRow({ entry, onToggle, onRemove }: RowProps) {
+const ShopRow = memo(function ShopRow({ entry, phase, storeVar, onToggle }: RowProps) {
   countRender(`shop:${entry.id}`)
   const id = `chk-${entry.id}`
+  const qty = formatQty(entry.quantity)
+  const leaving = phase === 'exit'
+  const flash = phase === 'enter' ? ' row-enter' : ''
   return (
-    <li className={`shoprow${entry.checked ? ' done' : ''}`}>
-      <input
-        id={id}
-        type="checkbox"
-        className="check"
-        aria-label={entry.displayText}
-        checked={entry.checked}
-        onChange={() => onToggle(entry)}
-      />
-      <label htmlFor={id} className="shopname">
-        <span className="name">{entry.displayText}</span>
-        {(entry.quantity || entry.note) && (
-          <span className="meta">{[entry.quantity, entry.note].filter(Boolean).join(' · ')}</span>
-        )}
-      </label>
-      {!entry.checked && (
-        <button
-          type="button"
-          className="link trip-delete"
-          aria-label={`Delete ${entry.displayText}`}
-          onClick={() => onRemove(entry)}
+    <li className={leaving ? 'row-wrap leaving' : 'row-wrap'} inert={leaving}>
+      <div className="row-inner">
+        <div
+          className={`shoprow${entry.checked ? ' done' : ''}${flash}`}
+          style={{ '--store': storeVar } as CSSProperties}
         >
-          <span aria-hidden="true">×</span>
-        </button>
-      )}
+          <Check
+            id={id}
+            label={entry.displayText}
+            checked={entry.checked}
+            size="lg"
+            onChange={() => onToggle(entry)}
+          />
+          <label htmlFor={id} className="shopname">
+            <span className="shoptext">
+              <span className="name row-name">{entry.displayText}</span>
+              {entry.note && <span className="meta">{entry.note}</span>}
+            </span>
+            {qty && <span className="qty meta">{qty}</span>}
+          </label>
+        </div>
+      </div>
     </li>
   )
 })

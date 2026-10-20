@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   runTransaction,
   serverTimestamp,
@@ -63,6 +64,12 @@ export function editEntry(
 ): void {
   countWrites(1)
   void updateDoc(entryRef(a, id), { ...fields, ...stamp(a) })
+}
+
+/** Sets only the quantity (merging a duplicate add, and its Undo). */
+export function setQuantity(a: Actor, id: string, quantity: string): void {
+  countWrites(1)
+  void updateDoc(entryRef(a, id), { quantity, ...stamp(a) })
 }
 
 /**
@@ -220,6 +227,12 @@ export function rememberItem(a: Actor, id: string | null, fields: ItemFields): s
     updatedBy: a.uid,
   })
   return ref.id
+}
+
+/** Deletes a remembered item. Entries keep their itemId; routing falls back to the name. */
+export function forgetItem(a: Actor, itemId: string): void {
+  countWrites(1)
+  void deleteDoc(itemRef(a, itemId))
 }
 
 /** Edits an item from the "Items & stores" screen (no "last chosen" change). */

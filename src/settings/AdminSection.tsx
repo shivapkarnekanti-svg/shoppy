@@ -7,6 +7,7 @@ import type { Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import type { Role, Store } from '../data/types'
 import { regenerateInvite, removeMember } from '../data/familyActions'
+import { InviteBlock } from './InviteBlock'
 import { readySession } from './sessionOf'
 
 interface Props {
@@ -99,35 +100,18 @@ function FamilySection({ actor }: { actor: Actor }) {
       setCode(await regenerateInvite(readySession(actor, 'admin')))
     }, 'New invite code ready.')
 
-  async function copy() {
-    setMessage('')
-    setError('')
-    try {
-      await navigator.clipboard.writeText(code)
-      setMessage('Copied')
-    } catch {
-      setError('Could not copy. Select the code and copy it by hand.')
-    }
-  }
-
   const admins = members.filter((m) => m.role === 'admin').length
 
   return (
     <section aria-labelledby="family-h" className="st-section">
       <h3 id="family-h">Family</h3>
-      <div className="st-invite">
-        <h4>Invite code</h4>
-        <p className="st-code">{code}</p>
-        <div className="st-actions">
-          <button type="button" className="primary" disabled={!code} onClick={() => void copy()}>
-            Copy<span className="sr"> invite code</span>
-          </button>
-          <button type="button" disabled={busy} onClick={regenerate}>
-            Regenerate
-          </button>
-        </div>
-        <p className="meta">Share this code. Anyone who has it can join your family.</p>
-      </div>
+      <InviteBlock
+        code={code}
+        busy={busy}
+        onRegenerate={regenerate}
+        onMessage={setMessage}
+        onError={setError}
+      />
       <ul className="st-people">
         {members.map((p) => (
           <li key={p.key}>
@@ -143,7 +127,12 @@ function FamilySection({ actor }: { actor: Actor }) {
               <span className="st-psub">{p.email}</span>
             </span>
             {p.key !== actor.uid ? (
-              <button type="button" className="link" disabled={busy} onClick={() => remove(p)}>
+              <button
+                type="button"
+                className="link danger"
+                disabled={busy}
+                onClick={() => remove(p)}
+              >
                 Remove<span className="sr"> member {p.name}</span>
               </button>
             ) : (

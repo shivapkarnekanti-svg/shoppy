@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useState } from 'react'
 import type { WithId } from '../data/group'
 import type { Entry, Store } from '../data/types'
+import { Sheet } from '../ui/Sheet'
 import type { Leftover } from './finishTrip'
 
 interface Props {
@@ -11,11 +12,10 @@ interface Props {
   unbought: WithId<Entry>[]
   /** Other stores an unbought item can move to. */
   otherStores: WithId<Store>[]
-  onFinish: (choices: Record<string, Leftover>, moveTo: string | null) => void
+  /** `moveTargets` has a store id for every item whose choice is "move". */
+  onFinish: (choices: Record<string, Leftover>, moveTargets: Record<string, string>) => void
   onClose: () => void
 }
-
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled])'
 
 /** Bottom sheet "Finish <store> trip?": a modal dialog with Escape to close and Tab kept inside. */
 export function FinishSheet({
@@ -27,130 +27,114 @@ export function FinishSheet({
   onClose,
 }: Props) {
   const titleId = useId()
-  const box = useRef<HTMLDivElement>(null)
   const [choices, setChoices] = useState<Record<string, Leftover>>({})
-  const [moveTo, setMoveTo] = useState<string>(otherStores[0]?.id ?? '')
+  const [targets, setTargets] = useState<Record<string, string>>({})
   const canMove = otherStores.length > 0
   const choiceOf = (id: string): Leftover => choices[id] ?? 'keep'
+  const targetOf = (id: string): string => targets[id] ?? otherStores[0]?.id ?? ''
   const many = unbought.length > 1
+  const pickStore = otherStores.length > 1
   const moveLabel =
     otherStores.length === 1 ? `Move to ${otherStores[0]?.name}` : 'Move to another store'
+  const hasWork = inCart > 0 || unbought.some((e) => choiceOf(e.id) !== 'keep')
 
-  // Focus the dialog when it opens and give focus back to whatever opened it when it closes.
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
-    box.current?.focus()
-    return () => opener?.focus()
-  }, [])
-
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      onClose()
-      return
-    }
-    if (e.key !== 'Tab' || !box.current) return
-    const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)]
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (!first || !last) return
-    const active = document.activeElement
-    if (e.shiftKey && (active === first || active === box.current)) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault()
-      first.focus()
-    }
+  function finish() {
+    const moveTargets: Record<string, string> = {}
+    for (const e of unbought) if (choiceOf(e.id) === 'move') moveTargets[e.id] = targetOf(e.id)
+    onFinish(choices, moveTargets)
   }
 
-  const anyMove = unbought.some((e) => choiceOf(e.id) === 'move')
-
   return (
-    <div className="trip-scrim" onClick={onClose}>
-      <div
-        ref={box}
-        className="trip-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        onKeyDown={onKeyDown}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="trip-grab" aria-hidden="true" />
-        <h2 id={titleId}>Finish {storeName} trip?</h2>
-        <p className="trip-sub">
-          {inCart} {inCart === 1 ? 'item' : 'items'} in cart will be cleared from the list.
-        </p>
+    <Sheet labelledBy={titleId} className="trip-sheet" onClose={onClose}>
+      {({ close }) => (
+        <>
+          <h2 id={titleId}>Finish {storeName} trip?</h2>
+          <p className="trip-sub">
+            {inCart} {inCart === 1 ? 'item' : 'items'} in cart will be cleared from the list.
+          </p>
 
-        {unbought.length > 0 && (
-          <div className="trip-left">
-            <p className="trip-sub">
-              {many ? (
-                `${unbought.length} items not bought`
-              ) : (
-                <>
-                  1 item not bought: <strong>{unbought[0]?.displayText}</strong>
-                </>
-              )}
-            </p>
-            {unbought.map((e) => (
-              <fieldset key={e.id} className={many ? 'trip-choice many' : 'trip-choice'}>
-                <legend className={many ? undefined : 'trip-sr'}>{e.displayText}</legend>
-                <Option
-                  name={e.id}
-                  value="keep"
-                  checked={choiceOf(e.id) === 'keep'}
-                  label={many ? 'Keep' : `Keep for next ${storeName} trip`}
-                  onPick={(v) => setChoices({ ...choices, [e.id]: v })}
-                />
-                {canMove && (
+          {unbought.length > 0 && (
+            <div className="trip-left">
+              <p className="trip-sub">
+                {many ? (
+                  `${unbought.length} items not bought`
+                ) : (
+                  <>
+                    1 item not bought: <strong>{unbought[0]?.displayText}</strong>
+                  </>
+                )}
+              </p>
+              {unbought.map((e) => (
+                <fieldset key={e.id} className={many ? 'trip-choice many' : 'trip-choice'}>
+                  <legend className={many ? undefined : 'trip-sr'}>{e.displayText}</legend>
                   <Option
                     name={e.id}
-                    value="move"
-                    checked={choiceOf(e.id) === 'move'}
-                    label={many && otherStores.length > 1 ? 'Move' : moveLabel}
+                    value="keep"
+                    checked={choiceOf(e.id) === 'keep'}
+                    label={many ? 'Keep' : `Keep for next ${storeName} trip`}
                     onPick={(v) => setChoices({ ...choices, [e.id]: v })}
                   />
-                )}
-                <Option
-                  name={e.id}
-                  value="remove"
-                  checked={choiceOf(e.id) === 'remove'}
-                  label={many ? 'Remove' : 'Remove from list'}
-                  onPick={(v) => setChoices({ ...choices, [e.id]: v })}
-                />
-              </fieldset>
-            ))}
-            {anyMove && otherStores.length > 1 && (
-              <label className="field">
-                <span>Move to which store?</span>
-                <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
-                  {otherStores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-        )}
+                  {canMove && (
+                    <Option
+                      name={e.id}
+                      value="move"
+                      checked={choiceOf(e.id) === 'move'}
+                      label={many && pickStore ? 'Move' : moveLabel}
+                      onPick={(v) => setChoices({ ...choices, [e.id]: v })}
+                    />
+                  )}
+                  <Option
+                    name={e.id}
+                    value="remove"
+                    checked={choiceOf(e.id) === 'remove'}
+                    label={many ? 'Remove' : 'Remove from list'}
+                    onPick={(v) => setChoices({ ...choices, [e.id]: v })}
+                  />
+                  {pickStore && (
+                    <div className={choiceOf(e.id) === 'move' ? 'trip-moveto open' : 'trip-moveto'}>
+                      <div inert={choiceOf(e.id) !== 'move'}>
+                        <div
+                          className="trip-chips"
+                          role="radiogroup"
+                          aria-label={`Move ${e.displayText} to`}
+                        >
+                          {otherStores.map((s) => (
+                            <label key={s.id} className="trip-chip">
+                              <input
+                                type="radio"
+                                name={`to-${e.id}`}
+                                value={s.id}
+                                checked={targetOf(e.id) === s.id}
+                                onChange={() => setTargets({ ...targets, [e.id]: s.id })}
+                              />
+                              <span>{`${s.emoji} ${s.name}`.trim()}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </fieldset>
+              ))}
+            </div>
+          )}
 
-        <button
-          type="button"
-          className="primary big"
-          disabled={inCart === 0}
-          onClick={() => onFinish(choices, moveTo || null)}
-        >
-          Finish trip
-        </button>
-        <button type="button" className="link big" onClick={onClose}>
-          Keep shopping
-        </button>
-      </div>
-    </div>
+          <button
+            type="button"
+            className="primary big"
+            onClick={() => {
+              if (hasWork) finish()
+              close()
+            }}
+          >
+            {hasWork ? 'Finish trip' : 'Close'}
+          </button>
+          <button type="button" className="link big" onClick={close}>
+            Keep shopping
+          </button>
+        </>
+      )}
+    </Sheet>
   )
 }
 

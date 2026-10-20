@@ -43,7 +43,15 @@ export default function SettingsScreen({ actor, role, stores, itemCount, onOpenI
   return (
     <main className="list">
       <h2>Settings</h2>
-      <div className="st-tabs" role="tablist" aria-label="Settings" onKeyDown={onKeyDown}>
+      <div
+        className="st-tabs"
+        role="tablist"
+        aria-label="Settings"
+        data-tab={tab}
+        onKeyDown={onKeyDown}
+      >
+        {/* The two tabs are equal columns, so the pill slides by exactly one column. */}
+        <span className="st-pill" aria-hidden="true" />
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -62,7 +70,13 @@ export default function SettingsScreen({ actor, role, stores, itemCount, onOpenI
           </button>
         ))}
       </div>
-      <div className="st-panel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+      <div
+        key={tab}
+        className="st-panel"
+        role="tabpanel"
+        id={`panel-${tab}`}
+        aria-labelledby={`tab-${tab}`}
+      >
         {tab === 'stores' ? (
           <StoresTab
             actor={actor}

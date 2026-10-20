@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { stripCommand } from '../routing'
 
 interface Recognition {
   lang: string
@@ -46,7 +47,7 @@ export function useVoice(onText: (text: string) => void) {
     rec.maxAlternatives = 1
     rec.onresult = (e) => {
       const heard = e.results[0]?.[0]?.transcript.trim()
-      if (heard) latest.current(heard)
+      if (heard) latest.current(stripCommand(heard))
     }
     const done = () => {
       active.current = null

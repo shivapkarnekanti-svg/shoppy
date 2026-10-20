@@ -1,0 +1,20 @@
+/* List chrome: the clear-list sheet. Panel, scrim and slide come from src/ui/Sheet.tsx. */
+.clear-sheet h2 {
+  font-size: 1.25rem;
+}
+.clear-sheet p {
+  color: var(--muted);
+}
+.clear-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.clear-actions button {
+  min-height: 52px;
+  border-radius: 14px;
+}
+.clear-actions .danger {
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+  font-weight: 600;
+}

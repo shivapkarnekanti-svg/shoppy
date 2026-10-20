@@ -21,31 +21,47 @@ import {
   seedStarterStores,
   setChecked,
   setDeleted,
+  setQuantity,
 } from '../data/actions'
 import type { Actor } from '../data/actions'
-import { findDuplicates } from '../data/duplicates'
+import { findDuplicates, findOpenSame } from '../data/duplicates'
 import { groupEntries, inStoreOrder, summarize, type WithId } from '../data/group'
+import { addQuantities, formatQty } from '../data/quantity'
 import { suggestItems, type Suggestion } from '../data/suggest'
 import { useFamilyData } from '../data/useFamilyData'
 import { LIMITS, type Entry, type Item, type Role } from '../data/types'
 import { InstallPrompt } from '../pwa/InstallPrompt'
-import { canon, learn, match, normalize, parseAdd, route, splitQuantity } from '../routing'
+import {
+  canon,
+  learn,
+  match,
+  normalize,
+  parseAdd,
+  route,
+  splitQuantity,
+  stripCommand,
+} from '../routing'
+import { Icon } from '../ui/icons'
+import { reducedMotion, withTransition } from '../ui/motion'
+import { UndoToast, type ToastMsg } from '../ui/UndoToast'
 import { useFocusLater } from '../useFocusLater'
 import { AccountMenu } from './AccountMenu'
 import { ClearListDialog } from './ClearListDialog'
 import { Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
-import { EntryRow } from './EntryRow'
+import { GroupSection } from './EntryRow'
 import type { EntryFields } from './ItemSheet'
-import { PromptPanel, type AskPrompt, type Draft, type Prompt } from './Prompts'
+import { PromptPanel, type Draft, type Prompt, type RowRoute } from './Prompts'
+import './list.css'
 
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
 const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
 const ItemSheet = lazy(() => import('./ItemSheet'))
 
-const UNDO_MS = 5000
+const UNDO_MS = 8000
+const FLASH_MS = 1000
 
 interface Props {
   uid: string
@@ -61,6 +77,15 @@ const LIST: View = { kind: 'list' }
 /** The view saved in the browser history entry, so reload and the back button land in the right place. */
 const savedView = (state: unknown): View => (state as { view?: View } | null)?.view ?? LIST
 
+type Routing = ReadonlyMap<string, RowRoute>
+const withRoute = (m: Routing, id: string, r: RowRoute): Routing => new Map(m).set(id, r)
+const withoutRoute = (m: Routing, id: string): Routing => {
+  if (!m.has(id)) return m
+  const next = new Map(m)
+  next.delete(id)
+  return next
+}
+
 export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const { stores, entries, items, loaded, error, fromCache, pending } = useFamilyData(familyId)
   const offline = useOffline(fromCache)
@@ -73,15 +98,25 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const [pick, setPick] = useState<string | null | undefined>(undefined)
   const [picking, setPicking] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  /** The "Added to X · Move to …" panel. It never blocks typing. */
   const [prompt, setPrompt] = useState<Prompt | null>(null)
+  /** Entries added without a store that still ask where they go. This device only. */
+  const [routing, setRouting] = useState<Routing>(() => new Map())
   const [view, setView] = useState<View>(() => savedView(history.state))
   /** The entry whose item sheet is open. */
   const [sheetId, setSheetId] = useState<string | null>(null)
+  const [lastSheet, setLastSheet] = useState<WithId<Entry> | undefined>(undefined)
   const [confirmClear, setConfirmClear] = useState(false)
   /** An element to focus once it exists again (a moved row remounts under its new store). */
   const restore = useRef<{ id: string; until: number } | null>(null)
-  const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null)
-  const timer = useRef<number | undefined>(undefined)
+  /** Where focus goes once the item sheet has finished closing (null = back on the row). */
+  const afterClose = useRef<string | null>(null)
+  /** A moved row to scroll into view once it shows up under its new store. */
+  const scrollTo = useRef<{ id: string; key: string; until: number } | null>(null)
+  const [toastMsg, setToastMsg] = useState<ToastMsg | null>(null)
+  const toastId = useRef(0)
+  const [flash, setFlash] = useState<{ id: string; n: number } | null>(null)
+  const flashTimer = useRef<number | undefined>(undefined)
   const merging = useRef(new Set<string>())
   const focusId = useFocusLater(entries)
 
@@ -89,14 +124,24 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   useEffect(() => {
     void navigator.storage?.persist?.()
   }, [])
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => window.clearTimeout(flashTimer.current), [])
   // Fetch the item sheet once the list is up, so it also opens when the phone is offline.
   useEffect(() => {
     if (loaded) void import('./ItemSheet')
   }, [loaded])
-  // Back button: go to the view that was saved with the history entry.
+  // Back button: go to the view that was saved with the history entry. Going into or out of
+  // shopping mode crossfades (View Transition).
+  const viewRef = useRef(view)
   useEffect(() => {
-    const onPop = (e: PopStateEvent) => setView(savedView(e.state))
+    viewRef.current = view
+  })
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const next = savedView(e.state)
+      if (next.kind === 'shop' || viewRef.current.kind === 'shop')
+        withTransition(() => setView(next))
+      else setView(next)
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -124,20 +169,54 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const cards = useMemo(() => inStoreOrder(active), [active])
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
 
-  const go = useCallback((next: View) => {
+  // Row handlers read the latest state from here, so they can keep one identity (memoized rows).
+  const live = useRef({ routing, actor, activeIds })
+  useEffect(() => {
+    live.current = { routing, actor, activeIds }
+  })
+
+  const go = useCallback((next: View, from?: HTMLElement | null) => {
     history.pushState({ view: next }, '')
-    setView(next)
+    if (next.kind === 'shop') {
+      // The tapped card and the shopping header share a name, so the browser glides between them.
+      from?.style.setProperty('view-transition-name', 'shop-store')
+      window.setTimeout(() => from?.style.removeProperty('view-transition-name'), 600)
+      withTransition(() => setView(next))
+    } else setView(next)
   }, [])
   const goBack = useCallback(() => {
     if ((history.state as { view?: View } | null)?.view) history.back()
-    else setView(LIST)
+    else withTransition(() => setView(LIST))
   }, [])
 
-  const showUndo = useCallback((message: string, run: () => void) => {
-    setUndo({ text: message, run })
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setUndo(null), UNDO_MS)
+  const showToast = useCallback((message: string, action?: ToastMsg['action']) => {
+    toastId.current += 1
+    setToastMsg({ id: toastId.current, text: message, action })
   }, [])
+  const dismissToast = useCallback(() => setToastMsg(null), [])
+
+  /** Flash a row (a merged quantity). */
+  const flashRow = (id: string) => {
+    setFlash((f) => ({ id, n: (f?.n ?? 0) + 1 }))
+    window.clearTimeout(flashTimer.current)
+    flashTimer.current = window.setTimeout(() => setFlash(null), FLASH_MS)
+  }
+  const scrollBehavior = () => (reducedMotion() ? 'auto' : 'smooth')
+
+  // A moved row is a new element under its new store: scroll to it once it is there.
+  useEffect(() => {
+    const s = scrollTo.current
+    if (!s) return
+    if (Date.now() > s.until) {
+      scrollTo.current = null
+      return
+    }
+    const el = document.getElementById(`row-${s.id}`)
+    if (el?.closest('section.group')?.getAttribute('aria-labelledby') === `g-${s.key}`) {
+      scrollTo.current = null
+      el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    }
+  }, [groups])
 
   // What the typed text will become: "2 atta @indian" is quantity "2", item "atta", Indian store.
   const parsed = useMemo(() => parseAdd(text, active), [text, active])
@@ -156,7 +235,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     [parts.rest, items, entries],
   )
   const voice = useVoice((heard) => {
-    const clean = heard.replace(/[.!?]+$/, '')
+    const clean = stripCommand(heard).replace(/[.!?]+$/, '')
     setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
     inputRef.current?.focus()
   })
@@ -187,11 +266,31 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     inputRef.current?.focus()
   }
 
+  /** The same item is already open on the list: add to its quantity instead of a second row. */
+  function mergeInto(existing: WithId<Entry>, quantity: string) {
+    const previous = existing.quantity
+    const next = addQuantities(previous, quantity)
+    if (next === null) {
+      showToast('Already on the list')
+      return
+    }
+    setQuantity(actor, existing.id, next)
+    flashRow(existing.id)
+    document
+      .getElementById(`row-${existing.id}`)
+      ?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
+    showToast(`Already on the list · now ${formatQty(next) || next}`, {
+      label: 'Undo',
+      run: () => setQuantity(actor, existing.id, previous),
+    })
+  }
+
+  /** Never waits and never locks the input: an item with no store lands in "No store" and asks there. */
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (!typed || prompt) return
+    if (!typed) return
     const { rest, quantity } = parts
-    const draft = {
+    const draft: Draft = {
       text: (rest || typed).slice(0, LIMITS.displayText),
       name: canon(rest || typed),
       quantity: quantity.slice(0, LIMITS.quantity),
@@ -200,37 +299,43 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     setText('')
     setPick(undefined)
     setPicking(false)
+    setPrompt(null)
+    inputRef.current?.focus()
+
+    const same = findOpenSame(entries, draft.text)
+    if (same) {
+      mergeInto(same, draft.quantity)
+      return
+    }
     if (chosenStore === null) {
       // "Any store" was picked on the preview.
-      choose(
-        { ...draft, kind: 'ask', item: found?.kind === 'exact' ? found.item : null, alias: false },
-        null,
-      )
-    } else if (found?.kind === 'exact') fileKnown({ ...draft, item: found.item, alias: false })
-    else if (found?.kind === 'suggestion')
-      setPrompt({ kind: 'suggest', ...draft, item: found.item })
-    else if (chosenStore) choose({ ...draft, kind: 'ask', item: null, alias: false }, chosenStore)
-    else setPrompt({ kind: 'ask', ...draft, item: null, alias: false })
-    inputRef.current?.focus()
+      fileAt(draft, found?.kind === 'exact' ? found.item : null, null)
+    } else if (found?.kind === 'exact') fileKnown(draft, found.item)
+    else if (found?.kind === 'suggestion') {
+      const id = addEntry(actor, draft.text, chosenStore ?? null, { quantity: draft.quantity })
+      setRouting((m) => withRoute(m, id, { kind: 'suggest', draft, item: found.item }))
+    } else if (chosenStore) fileAt(draft, null, chosenStore)
+    else {
+      const id = addEntry(actor, draft.text, null, { quantity: draft.quantity })
+      setRouting((m) => withRoute(m, id, { kind: 'ask', draft }))
+    }
   }
 
-  /** A known item: file it at its store at once, or ask when it has none. */
-  function fileKnown(d: Draft & { item: WithId<Item>; alias: boolean }) {
+  /** A known item: file it at its store at once, or add it to "No store" and ask there. */
+  function fileKnown(d: Draft, item: WithId<Item>) {
     const where =
       d.storeId && activeIds.has(d.storeId)
         ? { kind: 'store' as const, storeId: d.storeId, others: [] as string[] }
-        : route(d.item, activeIds)
+        : route(item, activeIds)
     if (where.kind === 'ask') {
-      setPrompt({ ...d, kind: 'ask' })
+      const id = addEntry(actor, d.text, null, { itemId: item.id, quantity: d.quantity })
+      setRouting((m) => withRoute(m, id, { kind: 'ask', draft: d, item }))
       return
     }
     const entryId = addEntry(actor, d.text, where.storeId, {
-      itemId: d.item.id,
+      itemId: item.id,
       quantity: d.quantity,
     })
-    if (d.alias)
-      rememberItem(actor, d.item.id, learn(d.item, d.name, where.storeId, { alias: true }))
-    setPrompt(null)
     if (where.others.length > 0)
       setPrompt({
         kind: 'switch',
@@ -241,18 +346,69 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       })
   }
 
-  /** One tap on a store chip: file the entry, remember the store (unless "Any store"). */
-  function choose(p: AskPrompt, storeId: string | null) {
-    let itemId = p.item?.id ?? null
-    if (storeId)
-      itemId = rememberItem(actor, itemId, learn(p.item, p.name, storeId, { alias: p.alias }))
-    addEntry(actor, p.text, storeId, { itemId, quantity: p.quantity })
-    setPrompt(null)
+  /** File the entry at a store (or "Any store") and remember the store, unless "Any store". */
+  function fileAt(d: Draft, item: WithId<Item> | null, storeId: string | null) {
+    let itemId = item?.id ?? null
+    if (storeId) itemId = rememberItem(actor, itemId, learn(item, d.name, storeId))
+    addEntry(actor, d.text, storeId, { itemId, quantity: d.quantity })
   }
 
-  function matchExact(typed: string): WithId<Item> | null {
-    const found = match(normalize(typed).name, items)
-    return found.kind === 'exact' ? found.item : null
+  // Routing handlers: one tap on a chip under a row. They never wait on a write.
+  const onRoute = useCallback((id: string, storeId: string | null) => {
+    const { routing: now, actor: a } = live.current
+    const r = now.get(id)
+    if (r?.kind !== 'ask') return
+    moveEntry(a, id, storeId)
+    if (storeId)
+      rememberItem(
+        a,
+        r.item?.id ?? null,
+        learn(r.item ?? null, r.draft.name, storeId, { primary: Boolean(r.item) }),
+      )
+    setRouting((m) => withoutRoute(m, id))
+  }, [])
+  const onAccept = useCallback((id: string) => {
+    const { routing: now, actor: a, activeIds: ids } = live.current
+    const r = now.get(id)
+    if (r?.kind !== 'suggest') return
+    const { draft, item } = r
+    let storeId: string | null = null
+    if (typeof draft.storeId === 'string' && ids.has(draft.storeId)) storeId = draft.storeId
+    else {
+      const where = route(item, ids)
+      if (where.kind === 'store') storeId = where.storeId
+    }
+    // The list shows the corrected name, not the typo.
+    editEntry(a, id, {
+      displayText: item.canonicalName,
+      quantity: draft.quantity,
+      note: '',
+      storeId,
+    })
+    if (storeId) {
+      rememberItem(a, item.id, learn(item, draft.name, storeId, { alias: true }))
+      setRouting((m) => withoutRoute(m, id))
+    } else {
+      const fixed = { ...draft, text: item.canonicalName, name: canon(item.canonicalName) }
+      setRouting((m) => withRoute(m, id, { kind: 'ask', draft: fixed, item }))
+    }
+  }, [])
+  const onReject = useCallback((id: string) => {
+    const { routing: now, actor: a } = live.current
+    const r = now.get(id)
+    if (r?.kind !== 'suggest') return
+    const { draft } = r
+    if (typeof draft.storeId === 'string') {
+      // It already sits at the store that was typed: learn it as a new item.
+      rememberItem(a, null, learn(null, draft.name, draft.storeId))
+      setRouting((m) => withoutRoute(m, id))
+    } else setRouting((m) => withRoute(m, id, { kind: 'ask', draft }))
+  }, [])
+  const onDismiss = useCallback((id: string) => setRouting((m) => withoutRoute(m, id)), [])
+
+  function matchExact(name: string): WithId<Item> | null {
+    const hit = match(normalize(name).name, items)
+    return hit.kind === 'exact' ? hit.item : null
   }
 
   // Row handlers keep a fixed identity so memoized rows only re-render for their own data.
@@ -273,9 +429,16 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     const now = document.activeElement
     if (el && el !== now && (!now || now === document.body || !now.isConnected)) el.focus()
   }, [sheetId, entries])
+  // The sheet stays up while it slides out after a delete, so it keeps showing the last entry.
   const sheetEntry = sheetId ? entries.find((e) => e.id === sheetId) : undefined
-  /** Moving a row teaches the item its new store, without asking. */
+  if (sheetEntry && sheetEntry !== lastSheet) setLastSheet(sheetEntry)
+  const shownEntry = sheetId
+    ? (sheetEntry ?? (lastSheet?.id === sheetId ? lastSheet : undefined))
+    : undefined
+
+  /** Moving a row teaches the item its new store, without asking. The sheet closes itself. */
   const moveTo = (entry: WithId<Entry>, storeId: string | null) => {
+    const previous = entry.storeId
     moveEntry(actor, entry.id, storeId)
     if (storeId) {
       const guess =
@@ -290,21 +453,26 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           }),
         )
     }
-    closeSheet(`row-${entry.id}`)
+    scrollTo.current = { id: entry.id, key: storeId ?? 'none', until: Date.now() + 3000 }
+    showToast(`Moved to ${(storeId && storeById.get(storeId)?.name) || 'Any store'}`, {
+      label: 'Undo',
+      run: () => moveEntry(actor, entry.id, previous),
+    })
   }
   const remove = (entry: WithId<Entry>) => {
     setDeleted(actor, entry.id, true)
-    closeSheet(null)
-    showUndo(`Deleted “${entry.displayText}”`, () => {
-      setDeleted(actor, entry.id, false)
-      focusId(`chk-${entry.id}`)
+    afterClose.current = 'add-item'
+    showToast(`Deleted “${entry.displayText}”`, {
+      label: 'Undo',
+      run: () => {
+        setDeleted(actor, entry.id, false)
+        focusId(`chk-${entry.id}`)
+      },
     })
-    focusId('add-item')
   }
-  /** Soft-deletes every entry on the list, for the whole family. */
+  /** Soft-deletes every entry on the list, for the whole family. The dialog closes itself. */
   const clearList = () => {
     const ids = entries.map((e) => e.id)
-    setConfirmClear(false)
     if (ids.length === 0) return
     clearEntries(actor, ids)
   }
@@ -313,6 +481,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     [actor],
   )
   const openSheet = useCallback((id: string) => setSheetId(id), [])
+  const rowActions = { onCheck: check, onOpen: openSheet, onRoute, onAccept, onReject, onDismiss }
 
   /** The store the item usually goes to, when that store is active. */
   const usualStoreId = (entry: WithId<Entry>) => {
@@ -323,20 +492,13 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       : null
   }
   const shopStore = view.kind === 'shop' ? storeById.get(view.storeId) : undefined
-  const toast = undo && (
-    <div className={`toast${view.kind === 'list' ? ' above-bar' : ''}`} role="status">
-      <span>{undo.text}</span>
-      <button
-        type="button"
-        onClick={() => {
-          window.clearTimeout(timer.current)
-          undo.run()
-          setUndo(null)
-        }}
-      >
-        Undo
-      </button>
-    </div>
+  const toast = (
+    <UndoToast
+      toast={toastMsg}
+      onDone={dismissToast}
+      ms={UNDO_MS}
+      className={view.kind === 'list' ? 'above-bar' : undefined}
+    />
   )
   const syncing = pending && !offline
 
@@ -351,6 +513,11 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             entries={entries}
             stores={active}
             onBack={goBack}
+            onFinished={(done) =>
+              showToast(
+                `${done.storeName} trip done · ${done.cleared} cleared${done.moved > 0 ? ` · ${done.moved} moved` : ''}`,
+              )
+            }
             syncing={syncing}
             offline={offline}
           />
@@ -363,13 +530,13 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   return (
     <>
       <header className="top">
-        <h1>Shoppy</h1>
-        <SyncState pending={syncing} offline={offline} />
         {view.kind !== 'list' && (
-          <button type="button" className="link" onClick={goBack}>
-            Back
+          <button type="button" className="icon-btn" aria-label="Back" onClick={goBack}>
+            <Icon name="back" />
           </button>
         )}
+        <h1>Shoppy</h1>
+        <SyncState pending={syncing} offline={offline} />
         <AccountMenu
           name={displayName}
           onSettings={() => view.kind !== 'settings' && go({ kind: 'settings' })}
@@ -444,7 +611,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                       key={store.id}
                       type="button"
                       className="storecard"
-                      onClick={() => go({ kind: 'shop', storeId: store.id })}
+                      onClick={(e) => go({ kind: 'shop', storeId: store.id }, e.currentTarget)}
                     >
                       {face}
                     </button>
@@ -458,31 +625,19 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             </>
           )}
           {loaded && entries.length === 0 && stores.length > 0 && (
-            <p className="empty">Nothing on the list. Add your first item below.</p>
+            <p className="empty fade-in">Nothing on the list. Add your first item below.</p>
           )}
 
           {groups.map((g) => (
-            <section key={g.key} className="group" aria-labelledby={`g-${g.key}`}>
-              <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
-                <span className="gicon" aria-hidden="true">
-                  {g.store?.emoji || (g.store ? '' : '•')}
-                  {g.store && !g.store.emoji && <span className="dot" />}
-                </span>
-                {g.store ? g.store.name : 'No store'}
-                <span className="count">{g.open}</span>
-              </h2>
-              <ul>
-                {g.entries.map((entry) => (
-                  <EntryRow
-                    key={entry.id}
-                    entry={entry}
-                    uid={uid}
-                    onCheck={check}
-                    onOpen={openSheet}
-                  />
-                ))}
-              </ul>
-            </section>
+            <GroupSection
+              key={g.key}
+              group={g}
+              uid={uid}
+              routing={routing}
+              stores={cards}
+              flash={flash}
+              {...rowActions}
+            />
           ))}
 
           <div className="addwrap">
@@ -491,50 +646,41 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
               {prompt && (
                 <PromptPanel
                   prompt={prompt}
-                  stores={active}
                   storeById={storeById}
-                  onChoose={choose}
-                  onAccept={(p) => fileKnown({ ...p, alias: true })}
-                  onReject={(p) => {
-                    const ask: AskPrompt = { ...p, kind: 'ask', item: null, alias: false }
-                    if (p.storeId) choose(ask, p.storeId)
-                    else if (p.storeId === null) choose(ask, null)
-                    else setPrompt(ask)
-                  }}
                   onSwitch={(entryId, storeId) => {
                     moveEntry(actor, entryId, storeId)
                     setPrompt(null)
                   }}
-                  onCancel={(back) => {
-                    if (back) setText(back)
-                    setPrompt(null)
-                  }}
+                  onDone={() => setPrompt(null)}
                 />
               )}
-              {!prompt && suggestions.length > 0 && (
-                <Suggestions
-                  suggestions={suggestions}
-                  storeName={storeLabel}
-                  onPick={pickSuggestion}
-                />
-              )}
-              {!prompt && typed && (
-                <Preview
-                  quantity={parts.quantity}
-                  name={parts.rest || typed}
-                  store={previewStore ?? null}
-                  fallback={chosenStore === null ? 'Any store' : 'Ask me'}
-                  stores={active}
-                  picking={picking}
-                  onQuantity={editQuantity}
-                  onName={editName}
-                  onStore={() => setPicking((p) => !p)}
-                  onPickStore={(id) => {
-                    setPick(id)
-                    setPicking(false)
-                    inputRef.current?.focus()
-                  }}
-                />
+              {typed && (
+                <div className="assist-group assist-in">
+                  {suggestions.length > 0 && (
+                    <Suggestions
+                      suggestions={suggestions}
+                      storeName={storeLabel}
+                      onPick={pickSuggestion}
+                    />
+                  )}
+                  <Preview
+                    quantity={parts.quantity}
+                    name={parts.rest || typed}
+                    store={previewStore ?? null}
+                    fallback={chosenStore === null ? 'Any store' : 'Ask me'}
+                    unmatched={parsed.unmatched}
+                    stores={active}
+                    picking={picking}
+                    onQuantity={editQuantity}
+                    onName={editName}
+                    onStore={() => setPicking((p) => !p)}
+                    onPickStore={(id) => {
+                      setPick(id)
+                      setPicking(false)
+                      inputRef.current?.focus()
+                    }}
+                  />
+                </div>
               )}
               <form className="add" onSubmit={submit}>
                 <input
@@ -547,7 +693,6 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   autoComplete="off"
                   autoCapitalize="none"
                   enterKeyHint="done"
-                  disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
                   onChange={(e) => setText(e.target.value)}
                 />
                 {voice.supported && (
@@ -556,53 +701,34 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                     type="button"
                     aria-label="Speak an item"
                     aria-pressed={voice.listening}
-                    disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
                     onClick={voice.toggle}
                   >
-                    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-                      <path
-                        d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      />
-                    </svg>
+                    <Icon name="mic" />
                   </button>
                 )}
-                <button
-                  className="primary round"
-                  type="submit"
-                  aria-label="Add"
-                  disabled={prompt?.kind === 'ask' || prompt?.kind === 'suggest'}
-                >
-                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-                    <path
-                      d="M12 5v14M5 12h14"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                <button className="primary round" type="submit" aria-label="Add">
+                  <Icon name="plus" />
                 </button>
               </form>
             </div>
           </div>
         </main>
       )}
-      {view.kind === 'list' && sheetEntry && (
+      {view.kind === 'list' && shownEntry && (
         <Suspense fallback={null}>
           <ItemSheet
-            entry={sheetEntry}
+            entry={shownEntry}
             stores={cards}
-            usualStoreId={usualStoreId(sheetEntry)}
-            onClose={() => closeSheet(`row-${sheetEntry.id}`)}
-            onMove={(storeId) => moveTo(sheetEntry, storeId)}
-            onSave={(fields: EntryFields) => {
-              editEntry(actor, sheetEntry.id, { ...fields, storeId: sheetEntry.storeId })
-              closeSheet(`row-${sheetEntry.id}`)
+            usualStoreId={usualStoreId(shownEntry)}
+            onClose={() => {
+              closeSheet(afterClose.current ?? `row-${shownEntry.id}`)
+              afterClose.current = null
             }}
-            onDelete={() => remove(sheetEntry)}
+            onMove={(storeId) => moveTo(shownEntry, storeId)}
+            onSave={(fields: EntryFields) =>
+              editEntry(actor, shownEntry.id, { ...fields, storeId: shownEntry.storeId })
+            }
+            onDelete={() => remove(shownEntry)}
           />
         </Suspense>
       )}

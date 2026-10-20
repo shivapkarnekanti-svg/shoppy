@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { editItem, mergeItems, type Actor } from '../data/actions'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { editItem, forgetItem, mergeItems, type Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import { LIMITS, type Entry, type Item, type Store } from '../data/types'
 import { canon } from '../routing'
@@ -14,6 +14,8 @@ interface Props {
 /** What the app remembers: items, their aliases and stores. Lazy-loaded from the main list. */
 export default function ItemsScreen({ actor, items, stores, entries }: Props) {
   const [filter, setFilter] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
+  const listEl = useRef<HTMLUListElement>(null)
   const sorted = useMemo(
     () => [...items].sort((a, b) => a.canonicalName.localeCompare(b.canonicalName)),
     [items],
@@ -25,9 +27,31 @@ export default function ItemsScreen({ actor, items, stores, entries }: Props) {
       : sorted
   }, [sorted, filter])
 
+  /** Deletes a remembered item after a confirm. Entries on the list keep their name. */
+  function forget(item: WithId<Item>) {
+    if (
+      !window.confirm(
+        `Forget "${item.canonicalName}"? Shoppy will ask for its store again next time.`,
+      )
+    )
+      return
+    const at = shown.findIndex((i) => i.id === item.id)
+    const nextId = (shown[at + 1] ?? shown[at - 1])?.id
+    forgetItem(actor, item.id)
+    // Its card goes away, so move focus to the next item, or back to the heading.
+    window.requestAnimationFrame(() => {
+      const next = nextId
+        ? listEl.current?.querySelector<HTMLElement>(`[data-item-id="${nextId}"] summary`)
+        : null
+      ;(next ?? heading.current)?.focus()
+    })
+  }
+
   return (
     <main className="list">
-      <h2>Items the app remembers</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        Items the app remembers
+      </h2>
       <p>
         What the app remembers. Tap an item to change its stores, add names for it, or merge it.
       </p>
@@ -36,7 +60,7 @@ export default function ItemsScreen({ actor, items, stores, entries }: Props) {
         <input value={filter} autoComplete="off" onChange={(e) => setFilter(e.target.value)} />
       </label>
       {items.length === 0 && <p className="empty">Nothing yet. Items appear as you add them.</p>}
-      <ul className="items">
+      <ul className="items" ref={listEl}>
         {shown.map((item) => (
           <ItemCard
             key={item.id}
@@ -45,6 +69,7 @@ export default function ItemsScreen({ actor, items, stores, entries }: Props) {
             others={sorted.filter((i) => i.id !== item.id)}
             stores={stores}
             entryIds={entries.filter((e) => e.itemId === item.id).map((e) => e.id)}
+            onForget={() => forget(item)}
           />
         ))}
       </ul>
@@ -58,9 +83,10 @@ interface CardProps {
   others: WithId<Item>[]
   stores: WithId<Store>[]
   entryIds: string[]
+  onForget: () => void
 }
 
-function ItemCard({ actor, item, others, stores, entryIds }: CardProps) {
+function ItemCard({ actor, item, others, stores, entryIds, onForget }: CardProps) {
   const [alias, setAlias] = useState('')
   const [mergeId, setMergeId] = useState('')
   const name = (id: string) => stores.find((s) => s.id === id)?.name ?? 'Removed store'
@@ -98,7 +124,7 @@ function ItemCard({ actor, item, others, stores, entryIds }: CardProps) {
   }
 
   return (
-    <li>
+    <li data-item-id={item.id}>
       <details className="item">
         <summary>
           <strong>{item.canonicalName}</strong>
@@ -130,7 +156,7 @@ function ItemCard({ actor, item, others, stores, entryIds }: CardProps) {
                     </span>
                   </button>
                 )}
-                <button type="button" className="link" onClick={() => unlink(id)}>
+                <button type="button" className="link danger" onClick={() => unlink(id)}>
                   Remove
                   <span className="sr">
                     {' '}
@@ -163,7 +189,7 @@ function ItemCard({ actor, item, others, stores, entryIds }: CardProps) {
                 <span>{a}</span>
                 <button
                   type="button"
-                  className="link"
+                  className="link danger"
                   onClick={() =>
                     editItem(actor, item.id, { aliases: item.aliases.filter((x) => x !== a) })
                   }
@@ -216,6 +242,16 @@ function ItemCard({ actor, item, others, stores, entryIds }: CardProps) {
             )}
           </section>
         )}
+        <div className="item-forget">
+          <button
+            type="button"
+            className="danger"
+            aria-label={`Forget ${item.canonicalName}`}
+            onClick={onForget}
+          >
+            Forget this item
+          </button>
+        </div>
       </details>
     </li>
   )

@@ -9,6 +9,9 @@ for (const type of ['pointerdown', 'keydown', 'focusin'] as const) {
   window.addEventListener(type, startAppCheck, { once: true, capture: true })
 }
 
+// A touch listener makes :active (the press effect) fire on iOS Safari.
+document.addEventListener('touchstart', () => {}, { passive: true })
+
 const root = document.getElementById('root')
 if (root) {
   createRoot(root).render(

@@ -61,3 +61,17 @@ export function normalize(text: string): Normalized {
   const { rest, quantity } = splitQuantity(text)
   return { name: canon(rest), quantity }
 }
+
+const LEADING = /^(?:add|buy|get|please|i need|we need|put)\s+/i
+const TRAILING = /\s+to (?:the|my) list$/i
+
+/** Drops spoken command words: "add pasta" gives "pasta", "Buy 2 pounds of rice" gives "2 pounds of rice". */
+export function stripCommand(spoken: string): string {
+  let t = spoken.trim()
+  for (let prev = ''; prev !== t;) {
+    prev = t
+    const next = t.replace(LEADING, '').replace(TRAILING, '').trim()
+    if (next) t = next
+  }
+  return t
+}

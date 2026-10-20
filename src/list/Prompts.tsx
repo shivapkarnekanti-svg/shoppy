@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { WithId } from '../data/group'
 import type { Item, Store } from '../data/types'
 
@@ -10,13 +11,15 @@ export interface Draft {
   /** A store chosen up front ("@costco" or the preview chip): the item is filed there without asking. */
   storeId?: string | null
 }
-export type AskPrompt = Draft & {
-  kind: 'ask'
-  item: WithId<Item> | null
-  /** Remember the typed text as an alias of `item` (a typo suggestion was accepted). */
-  alias: boolean
-}
-export type SuggestPrompt = Draft & { kind: 'suggest'; item: WithId<Item> }
+
+/**
+ * Where an entry that was added without a store should go. Kept on this device only, per entry id;
+ * the row stays in "No store" until a store is picked.
+ */
+export type RowRoute =
+  | { kind: 'ask'; draft: Draft; item?: WithId<Item> | null }
+  | { kind: 'suggest'; draft: Draft; item: WithId<Item> }
+
 export type SwitchPrompt = {
   kind: 'switch'
   entryId: string
@@ -24,97 +27,104 @@ export type SwitchPrompt = {
   storeId: string
   others: string[]
 }
-export type Prompt = AskPrompt | SuggestPrompt | SwitchPrompt
+export type Prompt = SwitchPrompt
 
 interface ChipsProps {
-  label: string
+  /** Names the group for assistive tech. Leave it out when a parent group already has a name. */
+  label?: string
   stores: WithId<Store>[]
   onPick: (storeId: string | null) => void
-  autoFocus?: boolean
-  big?: boolean
 }
 
+/** The chip's position, used to stagger its entrance (`animation-delay` in list.css). */
+const at = (i: number) => ({ '--i': i }) as CSSProperties
+
 /** One row of store chips plus "Any store". */
-export function StoreChips({ label, stores, onPick, autoFocus, big }: ChipsProps) {
+export function StoreChips({ label, stores, onPick }: ChipsProps) {
   return (
-    <div className={`chips${big ? ' big' : ''}`} role="group" aria-label={label}>
+    <div className="chips" role={label ? 'group' : undefined} aria-label={label}>
       {stores.map((s, i) => (
         <button
           key={s.id}
           type="button"
           className={`chip c-${s.color}`}
-          autoFocus={autoFocus && i === 0}
+          style={at(i)}
           onClick={() => onPick(s.id)}
         >
           {`${s.emoji} ${s.name}`.trim()}
         </button>
       ))}
-      <button type="button" className="chip" onClick={() => onPick(null)}>
+      <button type="button" className="chip" style={at(stores.length)} onClick={() => onPick(null)}>
         Any store
       </button>
     </div>
   )
 }
 
-interface PanelProps {
-  prompt: Prompt
+interface RouterProps {
+  entryId: string
+  route: RowRoute
+  /** Active stores in the order set in Settings. */
   stores: WithId<Store>[]
-  storeById: Map<string, WithId<Store>>
-  onChoose: (p: AskPrompt, storeId: string | null) => void
-  onAccept: (p: SuggestPrompt) => void
-  onReject: (p: SuggestPrompt) => void
-  onSwitch: (entryId: string, storeId: string) => void
-  onCancel: (restoreText?: string) => void
+  onRoute: (entryId: string, storeId: string | null) => void
+  onAccept: (entryId: string) => void
+  onReject: (entryId: string) => void
+  onDismiss: (entryId: string) => void
 }
 
-export function PromptPanel({
-  prompt,
+/**
+ * Sits under a row that was added without a store. It never takes focus, so the add box stays
+ * ready for the next item.
+ */
+export function RowRouter({
+  entryId,
+  route,
   stores,
-  storeById,
-  onChoose,
+  onRoute,
   onAccept,
   onReject,
-  onSwitch,
-  onCancel,
-}: PanelProps) {
-  if (prompt.kind === 'ask') {
+  onDismiss,
+}: RouterProps) {
+  const headId = `route-${entryId}`
+  if (route.kind === 'ask') {
     return (
-      <section className="prompt" aria-labelledby="prompt-h">
-        <h2 id="prompt-h">Where do you buy {prompt.text}?</h2>
-        <StoreChips
-          big
-          autoFocus
-          label="Stores"
-          stores={stores}
-          onPick={(id) => onChoose(prompt, id)}
-        />
-        <button type="button" className="link" onClick={() => onCancel(prompt.text)}>
-          Cancel
+      <div className="route" role="group" aria-labelledby={headId}>
+        <p id={headId} className="route-h">
+          Where do you buy {route.draft.text}?
+        </p>
+        <StoreChips stores={stores} onPick={(id) => onRoute(entryId, id)} />
+        <button type="button" className="link" onClick={() => onDismiss(entryId)}>
+          Not now
         </button>
-      </section>
+      </div>
     )
   }
-  if (prompt.kind === 'suggest') {
-    return (
-      <section className="prompt" aria-labelledby="prompt-h">
-        <h2 id="prompt-h">
-          Did you mean {prompt.item.canonicalName}?{' '}
-          <span className="meta">You typed “{prompt.text}”.</span>
-        </h2>
-        <div className="chips big">
-          <button type="button" className="chip" autoFocus onClick={() => onAccept(prompt)}>
-            Yes, {prompt.item.canonicalName}
-          </button>
-          <button type="button" className="chip" onClick={() => onReject(prompt)}>
-            No, it&apos;s something else
-          </button>
-        </div>
-        <button type="button" className="link" onClick={() => onCancel(prompt.text)}>
-          Cancel
+  return (
+    <div className="route" role="group" aria-labelledby={headId}>
+      <p id={headId} className="route-h">
+        Did you mean {route.item.canonicalName}?
+      </p>
+      <div className="chips">
+        <button type="button" className="chip" style={at(0)} onClick={() => onAccept(entryId)}>
+          Yes, {route.item.canonicalName}
         </button>
-      </section>
-    )
-  }
+        <button type="button" className="chip" style={at(1)} onClick={() => onReject(entryId)}>
+          No, something else
+        </button>
+      </div>
+    </div>
+  )
+}
+
+interface PanelProps {
+  prompt: SwitchPrompt
+  storeById: Map<string, WithId<Store>>
+  onSwitch: (entryId: string, storeId: string) => void
+  onDone: () => void
+}
+
+/** "Added X to Costco · Move to …". Never takes focus. */
+export function PromptPanel({ prompt, storeById, onSwitch, onDone }: PanelProps) {
   const where = storeById.get(prompt.storeId)
   return (
     <section className="prompt" role="status" aria-label="Added">
@@ -132,7 +142,7 @@ export function PromptPanel({
             {storeById.get(id)?.name ?? 'Store'}
           </button>
         ))}
-        <button type="button" className="link" onClick={() => onCancel()}>
+        <button type="button" className="link" onClick={onDone}>
           Done
         </button>
       </div>

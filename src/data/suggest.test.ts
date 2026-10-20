@@ -59,3 +59,18 @@ it('matches an alias and reports when it was last bought', () => {
   expect(s?.item.id).toBe('1')
   expect(s?.boughtAt?.toMillis()).toBe(ago(6).toMillis())
 })
+
+it('offers one spelling fix when nothing starts with the text', () => {
+  const items = [item('1', 'test apples'), item('2', 'milk')]
+  const [s] = suggestItems('test appels', items, [])
+  expect(s?.item.canonicalName).toBe('test apples')
+  expect(s?.typo).toBe(true)
+  expect(suggestItems('zz', items, [])).toEqual([])
+})
+
+it('lets a prefix hit win over a typo', () => {
+  const items = [item('1', 'apples'), item('2', 'applies')]
+  const found = suggestItems('appl', items, [])
+  expect(found.length).toBeGreaterThan(0)
+  expect(found.every((s) => !s.typo)).toBe(true)
+})

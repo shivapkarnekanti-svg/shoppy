@@ -18,6 +18,24 @@ export function combineQuantities(quantities: string[]): string {
 
 const created = (e: Entry) => e.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER
 
+/** The oldest open (unchecked, not deleted) entry named like `name`, in any store. */
+export function findOpenSame(entries: WithId<Entry>[], name: string): WithId<Entry> | null {
+  const key = canon(name)
+  if (!key) return null
+  let found: WithId<Entry> | null = null
+  for (const e of entries) {
+    if (e.checked || e.deletedAt || canon(e.displayText) !== key) continue
+    if (
+      !found ||
+      created(e) < created(found) ||
+      (created(e) === created(found) && e.id < found.id)
+    ) {
+      found = e
+    }
+  }
+  return found
+}
+
 /**
  * Finds open entries that two different people added for the same item and store (what happens
  * when both add "milk" while one of them is offline). Pure: the caller decides when to write.
