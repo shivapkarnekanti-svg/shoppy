@@ -150,10 +150,10 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
   await add('bread')
   await expect(costco.getByRole('checkbox', { name: 'bread' })).toHaveCount(2)
 
-  // Items & stores.
+  // Items the app remembers.
   await openSettings(page)
-  await page.getByRole('button', { name: 'Items & stores' }).click()
-  await expect(page.getByRole('heading', { name: 'Items & stores' })).toBeVisible()
+  await page.getByRole('button', { name: /Items the app remembers/ }).click()
+  await expect(page.getByRole('heading', { name: 'Items the app remembers' })).toBeVisible()
   await page.locator('summary', { hasText: 'okra' }).click()
   await expect(page.getByText('okara', { exact: true })).toBeVisible()
   await page.getByLabel('Add a name for okra').fill('lady finger fry')

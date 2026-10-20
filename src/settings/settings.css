@@ -1,0 +1,298 @@
+/* Settings screen (R6). Colors come from the tokens in styles.css, so both themes work. */
+
+.st-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.st-tabs button {
+  border: 0;
+  background: none;
+  border-radius: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.st-tabs button[aria-selected='true'] {
+  background: var(--line);
+  color: var(--fg);
+}
+.st-panel {
+  display: grid;
+  gap: 12px;
+}
+.st-hint {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* Sections and rows */
+.st-section {
+  display: grid;
+  gap: 8px;
+}
+.st-section > h3 {
+  font-size: 0.9375rem;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0 4px;
+}
+.st-card-list {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 1rem;
+  text-align: left;
+}
+.st-card-list .st-row {
+  border: 0;
+  border-radius: 0;
+}
+.st-card-list .st-row + .st-row {
+  border-top: 1px solid var(--line);
+}
+.st-row-end {
+  display: inline-flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.st-signout {
+  min-height: 56px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--danger);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Store cards */
+.st-list {
+  gap: 8px;
+}
+.st-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.st-card.open {
+  border-color: var(--accent);
+}
+.st-card.archived .st-name {
+  color: var(--muted);
+}
+.st-card.drag {
+  z-index: 2;
+  border-color: var(--accent);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.st-dragging .st-body {
+  display: none;
+}
+.st-head {
+  display: flex;
+  align-items: center;
+}
+.st-grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 56px;
+  color: var(--muted);
+  font-size: 1.25rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.st-card.drag .st-grip {
+  cursor: grabbing;
+}
+.st-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px 8px 0;
+  border: 0;
+  background: none;
+  font-size: 1.0625rem;
+  text-align: left;
+}
+.st-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.st-chev {
+  color: var(--muted);
+}
+.st-tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.st-tag.warn {
+  justify-self: start;
+  border-color: var(--c-orange);
+  color: var(--fg);
+}
+.st-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px 44px;
+}
+.st-grow {
+  flex: 1;
+}
+.st-grow .field,
+.st-emoji {
+  flex: none;
+}
+.st-emoji {
+  width: 5.5rem;
+}
+.st-emoji input,
+.st-grow input {
+  width: 100%;
+}
+.st-label {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.st-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.st-swatch {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: currentColor;
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 0 transparent;
+}
+.st-swatch[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--fg);
+}
+.st-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st-hide {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font-weight: 600;
+}
+.st-restore {
+  margin-left: auto;
+}
+.st-add {
+  min-height: 56px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--accent);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.st-new,
+.st-invite,
+.st-preview {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.st-new .st-swatch {
+  border-color: var(--surface);
+}
+.st-invite h4 {
+  font-size: 1rem;
+}
+
+/* Family */
+.st-people {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  gap: 0;
+}
+.st-people li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.st-people li + li {
+  border-top: 1px solid var(--line);
+}
+.st-pavatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--line);
+  font-weight: 700;
+}
+.st-pwho {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.st-pname {
+  font-size: 1.0625rem;
+}
+.st-psub {
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.st-pnote {
+  max-width: 8rem;
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.st-share {
+  min-height: 56px;
+  border-radius: var(--radius);
+  font-size: 1.0625rem;
+}
+.st-mail {
+  justify-self: center;
+  padding: 12px;
+  color: var(--fg);
+  font-weight: 600;
+}
