@@ -88,7 +88,6 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   await expect(page.getByText(/Offline\. Changes will sync/)).toBeVisible()
 
   // 1. Offline: add, check and edit. The screen updates at once (nothing waits for the server).
-  await page.getByRole('button', { name: 'Back to list' }).click()
   await addItem(page, 'eggs')
   await expect(row(page, 'eggs')).toBeVisible({ timeout: 1000 })
   await row(page, 'milk').click()
