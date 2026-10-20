@@ -2,7 +2,18 @@
 
 ## Current milestone and step
 
-**M6 is live and nearly finished. Now: the real-phone checklist (PHONE-TEST-CHECKLIST.md).** The site is at https://shoppy-winr.web.app (Firebase project shoppy-winr, Spark plan). Everything Claude can check is done and recorded in SECURITY-REVIEW.md. Left for M6: the user runs the phone checklist (iPhone + Android, including restart and the next-day "no login screen" check), the non-family account test, a live export click, then approves; only then tag m6-done. M7 (review App Check metrics, then enforce) is about 2026-10-26.
+**M6 is live; the phone checks are partly done. Not tagged yet.** The site is at https://shoppy-winr.web.app (Firebase project shoppy-winr, Spark plan). Everything Claude can check is done and recorded in SECURITY-REVIEW.md. M7 (review App Check metrics, then enforce) is about 2026-10-26.
+
+Phone checklist (PHONE-TEST-CHECKLIST.md), as reported by the user on 2026-10-19:
+
+- Android (done, passed): install, log in, use the list, restart the phone and open with no login screen. The user said "everything works" on Android.
+- iPhone: NOT tested.
+- Non-family account sees nothing: NOT done.
+- Live export (Settings, Backup, Export list data): NOT done.
+- Next-day open on each phone with no login screen: NOT done yet (needs 2026-10-20 or later).
+- Two phones syncing within about 2 seconds on real phones, airplane-mode check on both: only Android was covered; not confirmed on two devices.
+
+M6 acceptance also needs iPhone, so do not tag m6-done until the iPhone and next-day checks pass and the user approves.
 
 Session note: this session reports model claude-sonnet-5-5 although the user asked for Opus for M6 part 2; the switch never took effect. Three commits carry a wrong "Claude Opus 5.5" trailer. Harmless, not rewritten.
 
@@ -16,7 +27,7 @@ Older evidence (M5, emulator): sync between two contexts 132-160 ms; offline reo
 
 ## Next 3 steps (M6 part 2, use Opus)
 
-1. User runs PHONE-TEST-CHECKLIST.md on a real iPhone and Android phone and reports. Includes: install to home screen, log in, close app, restart phone, open the next day with no login screen. Also the non-family account test and one live export click (admin, Settings, Backup).
+1. Finish PHONE-TEST-CHECKLIST.md: (a) non-family account test and live export, both doable on a laptop; (b) iPhone install, login, restart, and the next-day check; (c) next-day open on Android. Report to Claude, which records each result here.
 2. If all passes and the user approves: update SECURITY-REVIEW.md and this file, commit, tag m6-done. Do not git push (asks first; no remote yet).
 3. M7 about 2026-10-26: App Check console, Apps / APIs tabs, look at verified vs unverified requests for Firestore and Authentication, then Enforce Firestore (and Authentication if offered). The runbook for undoing it is in the README. Also add John (README runbook "Add a family member") if not done.
 
