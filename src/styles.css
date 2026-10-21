@@ -14,6 +14,7 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --undo-ms: 8000ms;
   --accent: #1b7f4b;
   --on-accent: #ffffff;
@@ -179,12 +180,13 @@ textarea {
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
   transform-origin: top right;
-  animation: menu-in var(--dur-fast) var(--ease-enter);
+  animation: menu-in var(--dur-base) var(--ease-spring);
 }
 .menu button {
   border: 0;
   background: none;
   text-align: left;
+  border-radius: 8px;
 }
 .shophead .sync {
   margin-left: auto;
@@ -253,20 +255,42 @@ button {
   border: 1px solid var(--line);
   background: var(--surface);
   cursor: pointer;
+  /* The ripple (src/ui/ripple.ts) is clipped to the control. */
+  position: relative;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  /* Letting go springs back with a small overshoot, like a Material press. */
   transition:
-    transform var(--dur-press) var(--ease-standard),
+    transform 320ms var(--ease-spring),
     background-color var(--dur-press) var(--ease-standard);
 }
-.pressable {
-  transition: transform var(--dur-press) var(--ease-standard);
+.pressable,
+.ripple {
+  position: relative;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 320ms var(--ease-spring);
 }
 button:active:not(:disabled),
 .pressable:active {
-  transform: scale(0.97);
-  background-image: linear-gradient(
-    color-mix(in srgb, currentColor 8%, transparent),
-    color-mix(in srgb, currentColor 8%, transparent)
-  );
+  transform: scale(0.95);
+  transition-duration: 70ms, var(--dur-press);
+  transition-timing-function: var(--ease-standard);
+}
+.ripple-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ripple-wave {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.16;
+  transform: scale(0.1);
+  pointer-events: none;
 }
 .icon-btn {
   width: 44px;
@@ -1176,7 +1200,7 @@ li.row-wrap.leaving {
 @keyframes menu-in {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.8);
   }
 }
 @keyframes sheet-in {

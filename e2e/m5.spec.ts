@@ -51,11 +51,11 @@ test('a change on one phone shows on the other within 2 seconds', async ({ page,
   )
   // Edit on Ada's phone, see it on Bo's.
   await page.getByRole('button', { name: /^milk/ }).click()
-  await page.getByRole('button', { name: 'Edit name / qty' }).click()
-  await page.getByLabel('Quantity').fill('3')
+  await page.getByRole('button', { name: 'Edit name / note' }).click()
+  await page.getByLabel('Note').fill('note 3')
   await measure(
     () => page.getByRole('button', { name: 'Save' }).click(),
-    () => expect(bo.locator('.qty', { hasText: /^×3$/ })).toBeVisible({ timeout: 2000 }),
+    () => expect(bo.locator('.note', { hasText: /^note 3$/ })).toBeVisible({ timeout: 2000 }),
   )
   // Delete on Bo's phone, gone from Ada's.
   await measure(
@@ -92,10 +92,10 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   await row(page, 'milk').click()
   await expect(row(page, 'milk')).toBeChecked({ timeout: 1000 })
   await page.getByRole('button', { name: /^eggs/ }).click()
-  await page.getByRole('button', { name: 'Edit name / qty' }).click()
-  await page.getByLabel('Quantity').fill('2')
+  await page.getByRole('button', { name: 'Edit name / note' }).click()
+  await page.getByLabel('Note').fill('note 2')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.qty', { hasText: /^×2$/ })).toBeVisible({ timeout: 1000 })
+  await expect(page.locator('.note', { hasText: /^note 2$/ })).toBeVisible({ timeout: 1000 })
   // The checked item must not drop out of the list while offline (the 30-day filter).
   await expect(row(page, 'milk')).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-offline`)
@@ -111,7 +111,7 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   await again.goto('/')
   await expect(row(again, 'eggs')).toBeVisible({ timeout: 10_000 })
   note('reopen-offline-ms', String(Date.now() - started))
-  await expect(again.locator('.qty', { hasText: /^×2$/ })).toBeVisible()
+  await expect(again.locator('.note', { hasText: /^note 2$/ })).toBeVisible()
   await expect(row(again, 'milk')).toBeChecked()
   await expect(again.getByText(/Offline\. Changes will sync/)).toBeVisible()
   await expect(again.getByRole('heading', { name: 'Sign in' })).toHaveCount(0)
@@ -119,7 +119,7 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   // 3. Back online: both phones agree.
   await context.setOffline(false)
   await expect(row(bo, 'eggs')).toBeVisible({ timeout: 30_000 })
-  await expect(bo.locator('.qty', { hasText: /^×2$/ })).toBeVisible()
+  await expect(bo.locator('.note', { hasText: /^note 2$/ })).toBeVisible()
   await expect(row(bo, 'milk')).toBeChecked()
   await expect(row(again, 'cheese')).toBeVisible({ timeout: 30_000 })
   await expect(again.getByText(/Offline\. Changes will sync/)).toHaveCount(0)
@@ -374,8 +374,8 @@ test('speed: checking one item re-renders only that row; typical session read an
 
   // Typical session: 5 adds, 1 check so far; add a few more actions, then reload (a warm start).
   await page.getByRole('button', { name: /^eggs/ }).click()
-  await page.getByRole('button', { name: 'Edit name / qty' }).click()
-  await page.getByLabel('Quantity').fill('12')
+  await page.getByRole('button', { name: 'Edit name / note' }).click()
+  await page.getByLabel('Note').fill('note 12')
   await page.getByRole('button', { name: 'Save' }).click()
   await settled(page)
   const session = await readCounters(page)

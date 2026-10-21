@@ -8,7 +8,19 @@
   display: block;
   margin: 0 auto;
 }
+/* Title on the left, the edit pencil on the right. */
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheet-head .icon-btn {
+  margin: -2px -6px 0 0;
+}
 .sheet-title {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

@@ -52,3 +52,17 @@ test('a thumb swipe left deletes, from the right or from the text side', async (
   await touchSwipe(page, /^milk/, short, 300)
   await expect(page.getByRole('checkbox', { name: 'milk' })).toHaveCount(0)
 })
+
+test('pressing a button ripples from the touch point and cleans up', async ({ page }) => {
+  await seedFamily()
+  const email = uniqueEmail('ripple')
+  await createAccount(page, email)
+  await confirmEmail(page, email)
+  await joinWithCode(page, SEED_CODE)
+  await page.getByRole('button', { name: 'Set up starter stores' }).click()
+  const menu = page.getByRole('button', { name: 'Account menu' })
+  await menu.dispatchEvent('pointerdown', { isPrimary: true, button: 0, clientX: 10, clientY: 10 })
+  await expect(menu.locator('.ripple-host')).toHaveCount(1)
+  await menu.dispatchEvent('pointerup', { isPrimary: true, button: 0 })
+  await expect(menu.locator('.ripple-host')).toHaveCount(0, { timeout: 2000 })
+})

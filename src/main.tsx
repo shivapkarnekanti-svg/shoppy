@@ -4,8 +4,10 @@ import { App } from './App'
 import { startAppCheck } from './firebase'
 import './styles.css'
 import { applyTheme, getTheme } from './theme'
+import { startRipples } from './ui/ripple'
 
 applyTheme(getTheme())
+startRipples()
 
 // The first touch means the visitor is about to use the form, so App Check can start loading.
 for (const type of ['pointerdown', 'keydown', 'focusin'] as const) {

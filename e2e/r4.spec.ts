@@ -33,12 +33,12 @@ test('item sheet: move teaches the store, edit, keyboard, delete with Undo', asy
     page.getByRole('dialog', { name: 'palak in Indian store' }).getByText('Usually bought here'),
   ).toBeVisible()
 
-  // Edit name and quantity inside the sheet.
-  await page.getByRole('button', { name: 'Edit name / qty' }).click()
-  await page.getByLabel('Quantity').fill('4')
+  // Edit name and note inside the sheet.
+  await page.getByRole('button', { name: 'Edit name / note' }).click()
+  await page.getByLabel('Note').fill('note 4')
   await checkBothThemes(page, 'r4-sheet-edit')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.qty', { hasText: /^×4$/ })).toBeVisible()
+  await expect(page.locator('.note', { hasText: /^note 4$/ })).toBeVisible()
 
   // Escape closes and returns focus to the row.
   await rowButton.click()

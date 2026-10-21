@@ -64,10 +64,10 @@ test('a family member adds 5, checks 2, undoes a delete, and stays signed in', a
 
   // Edit, then delete with Undo.
   await page.getByRole('button', { name: /^bread/ }).click()
-  await page.getByRole('button', { name: 'Edit name / qty' }).click()
-  await page.getByLabel('Quantity').fill('2')
+  await page.getByRole('button', { name: 'Edit name / note' }).click()
+  await page.getByLabel('Note').fill('note 2')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.qty', { hasText: /^×2$/ })).toBeVisible()
+  await expect(page.locator('.note', { hasText: /^note 2$/ })).toBeVisible()
 
   await swipeDelete(page, /^okra/)
   await expect(page.getByRole('checkbox', { name: 'okra' })).toHaveCount(0)

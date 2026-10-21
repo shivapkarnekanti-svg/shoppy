@@ -28,10 +28,13 @@
   align-items: center;
 }
 .trip-head h1 {
-  text-align: center;
-  font-size: 1.5rem;
-  font-weight: 700;
+  text-align: left;
+  font-size: 1.75rem;
+  font-weight: 500;
   letter-spacing: -0.01em;
+}
+.trip-head .icon-btn {
+  background: none;
 }
 .trip-screen {
   display: inline-flex;
@@ -159,25 +162,26 @@
   flex: 1;
 }
 
-/* Big card rows */
+/* Rows in the style of Google Messages' conversation list: flat, roomy, round check as the avatar,
+   quantity on the right like a timestamp, a ripple on press. No cards, borders or dividers. */
 .trip-list {
   display: flex;
   flex-direction: column;
   list-style: none;
-  margin: 0;
+  margin: 0 -8px;
   padding: 0;
 }
-/* The gap between cards lives inside .row-inner, so a row that leaves takes its gap with it. */
+/* The spacing lives inside .row-inner, so a row that leaves takes it with it. */
 .shop.trip .row-inner > .shoprow {
-  margin: 0 0 10px;
+  margin: 0 0 2px;
 }
 .shop.trip .shoprow {
   gap: 8px;
-  min-height: 68px;
-  padding: 0 4px 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  min-height: 72px;
+  padding: 0 12px 0 12px;
+  border-radius: 28px;
+  background: none;
+  transition: background-color var(--dur-base) var(--ease-standard);
 }
 .shop.trip .shopname {
   display: flex;
@@ -185,11 +189,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 64px;
+  min-height: 72px;
+  cursor: pointer;
 }
 .shop.trip .shoprow .name {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.1875rem;
+  font-weight: 500;
 }
 .shop.trip .shoptext {
   display: grid;
@@ -201,28 +206,39 @@
 }
 .shop.trip .shoprow .qty {
   flex: none;
-  padding-right: 8px;
   white-space: nowrap;
-  font-size: 1.125rem;
+  font-size: 0.875rem;
 }
-/* Ticked rows stay where they are: dimmed and struck through instead of moving away. */
-.shop.trip .shoprow {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
-}
+/* Ticked rows stay where they are: quieter, with the name struck through. */
 .shop.trip .shoprow.done {
-  --row-done: color-mix(in srgb, var(--accent) 8%, var(--bg));
-  background: var(--row-done);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
-  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 .shop.trip .shoprow.done .name,
 .shop.trip .shoprow.done .meta {
   color: var(--muted);
 }
 .shop.trip .shoprow.done .name {
-  font-weight: 500;
+  font-weight: 400;
+}
+/* The check pops when it fills, like a Messages selection. */
+.shop.trip .check:checked {
+  animation: check-pop 260ms var(--ease-spring);
+}
+@keyframes check-pop {
+  from {
+    transform: scale(0.82);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop.trip .check:checked {
+    animation: none;
+  }
 }
 /* Sticky "Done shopping" */
+.trip-done button {
+  border-radius: 999px;
+  min-height: 56px;
+}
 .trip-done {
   position: sticky;
   bottom: 0;

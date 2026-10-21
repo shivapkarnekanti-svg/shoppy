@@ -332,7 +332,7 @@ const ShopRow = memo(function ShopRow({ entry, phase, storeVar, onToggle }: RowP
     <li className={leaving ? 'row-wrap leaving' : 'row-wrap'} inert={leaving}>
       <div className="row-inner">
         <div
-          className={`shoprow${entry.checked ? ' done' : ''}${flash}`}
+          className={`shoprow ripple${entry.checked ? ' done' : ''}${flash}`}
           style={{ '--store': storeVar } as CSSProperties}
         >
           <Check

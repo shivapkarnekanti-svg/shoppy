@@ -26,7 +26,8 @@ interface Props {
 }
 
 /**
- * Bottom sheet for one list row: move it to another store, edit its name and quantity, or delete it.
+ * Bottom sheet for one list row: change its quantity, move it to another store, or edit its name
+ * and note.
  * Each action runs first, then the sheet slides away and calls `onClose`.
  */
 export default function ItemSheet({
@@ -79,10 +80,22 @@ function SheetBody({ entry, stores, usualStoreId, close, onMove, onSave, onQuant
 
   return (
     <div ref={body} className="sheet-body">
-      <h2 id="sheet-title" className="sheet-title">
-        <span className="sheet-item">{entry.displayText}</span>
-        <span className="sheet-in"> in {storeName}</span>
-      </h2>
+      <div className="sheet-head">
+        <h2 id="sheet-title" className="sheet-title">
+          <span className="sheet-item">{entry.displayText}</span>
+          <span className="sheet-in"> in {storeName}</span>
+        </h2>
+        {!editing && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Edit name / note"
+            onClick={() => setEditing(true)}
+          >
+            <Icon name="edit" />
+          </button>
+        )}
+      </div>
       {editing ? (
         <EditForm
           entry={entry}
@@ -129,11 +142,6 @@ function SheetBody({ entry, stores, usualStoreId, close, onMove, onSave, onQuant
               </button>
             </li>
           </ul>
-          <div className="sheet-actions">
-            <button type="button" onClick={() => setEditing(true)}>
-              Edit name / qty
-            </button>
-          </div>
         </>
       )}
     </div>
@@ -185,6 +193,9 @@ function EditForm({ entry, onSave, onCancel }: EditProps) {
   const [name, setName] = useState(entry.displayText)
   const [quantity, setQuantity] = useState(entry.quantity)
   const [note, setNote] = useState(entry.note)
+  // Quantity is changed with the − and + buttons; the text field is only for one they cannot step.
+  const stepless =
+    stepQuantity(entry.quantity, 1) === null && stepQuantity(entry.quantity, -1) === null
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -204,17 +215,19 @@ function EditForm({ entry, onSave, onCancel }: EditProps) {
         />
       </label>
       <label className="field">
-        <span>Quantity</span>
-        <input
-          value={quantity}
-          maxLength={LIMITS.quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-        />
-      </label>
-      <label className="field">
         <span>Note</span>
         <input value={note} maxLength={LIMITS.note} onChange={(e) => setNote(e.target.value)} />
       </label>
+      {stepless && (
+        <label className="field">
+          <span>Quantity</span>
+          <input
+            value={quantity}
+            maxLength={LIMITS.quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+        </label>
+      )}
       <div className="sheet-actions">
         <button className="primary" type="submit">
           Save
