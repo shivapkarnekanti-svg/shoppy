@@ -21,17 +21,22 @@
 /* Header: back button, store name in the middle, "Keep screen on" switch */
 .trip-head {
   display: grid;
-  grid-template-columns: 44px 1fr auto;
-  gap: 12px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
 }
 .trip-head {
   align-items: center;
 }
 .trip-head h1 {
   text-align: left;
-  font-size: 1.75rem;
+  font-size: 1.375rem;
   font-weight: 500;
   letter-spacing: -0.01em;
+  /* One line: the icon stays beside the name even next to the Keep screen on pill. */
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .trip-head .icon-btn {
   background: none;
@@ -41,7 +46,7 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  padding: 4px 14px;
+  padding: 4px 12px 4px 10px;
   border-radius: 999px;
   white-space: nowrap;
   background: var(--surface);
@@ -178,8 +183,10 @@
 .shop.trip .shoprow {
   gap: 8px;
   min-height: 72px;
+  border-bottom: 0;
   padding: 0 12px 0 12px;
   border-radius: 28px;
+  border: 0;
   background: none;
   transition: background-color var(--dur-base) var(--ease-standard);
 }
