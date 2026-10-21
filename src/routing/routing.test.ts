@@ -7,6 +7,7 @@ import {
   normalize,
   parseAdd,
   route,
+  spokenToAt,
   stripCommand,
   type RoutableItem,
 } from './index'
@@ -308,6 +309,28 @@ describe('parseAdd (@store)', () => {
     expect(parseAdd('a@costco b', stores)).toMatchObject(none)
     expect(parseAdd('a@b', stores)).toMatchObject(none)
     expect(parseAdd('@costco eggs', stores)).toMatchObject(none)
+  })
+})
+
+describe('spokenToAt', () => {
+  const stores = [
+    { id: 'c', name: 'Costco', sortOrder: 0 },
+    { id: 't', name: "Trader Joe's", sortOrder: 1 },
+  ]
+  it('turns "X at <store>" into an @store suffix that parseAdd understands', () => {
+    const at = spokenToAt('honey at Trader Joe', stores)
+    expect(at).toBe('honey @traderjoe')
+    expect(parseAdd(at, stores)).toEqual({ text: 'honey', storeId: 't', unmatched: null })
+    expect(spokenToAt('2 gallons of milk from the Costco', stores)).toBe(
+      '2 gallons of milk @costco',
+    )
+    expect(spokenToAt('eggs at Trader Joes', stores)).toBe('eggs @traderjoes')
+  })
+  it('leaves everything else alone', () => {
+    expect(spokenToAt('bread at home', stores)).toBe('bread at home')
+    expect(spokenToAt('milk', stores)).toBe('milk')
+    expect(spokenToAt('at costco', stores)).toBe('at costco')
+    expect(spokenToAt('milk at co', stores)).toBe('milk at co')
   })
 })
 

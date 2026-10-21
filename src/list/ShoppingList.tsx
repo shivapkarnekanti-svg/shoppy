@@ -49,6 +49,7 @@ import {
   parseAdd,
   route,
   splitQuantity,
+  spokenToAt,
   stripCommand,
 } from '../routing'
 import { looksLikeList, markOnList, parseList, type ParsedRow } from '../routing/parseList'
@@ -268,8 +269,11 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     }
   }, [groups])
 
-  // What the typed text will become: "2 atta @indian" is quantity "2", item "atta", Indian store.
-  const parsed = useMemo(() => parseAdd(text, active), [text, active])
+  // What the typed text will become (spoken forms like "add honey at costco" work too): "2 atta @indian" is quantity "2", item "atta", Indian store.
+  const parsed = useMemo(
+    () => parseAdd(spokenToAt(stripCommand(text), active), active),
+    [text, active],
+  )
   const typed = parsed.text.trim()
   const listy = useMemo(() => looksLikeList(text), [text])
   const parts = useMemo(() => splitQuantity(typed), [typed])
@@ -285,8 +289,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     () => (parts.rest ? suggestItems(parts.rest, items, entries) : []),
     [parts.rest, items, entries],
   )
-  const voice = useVoice((heard) => {
-    const clean = stripCommand(heard).replace(/[.!?]+$/, '')
+  const voice = useVoice(showToast, (heard) => {
+    const clean = spokenToAt(stripCommand(heard).replace(/[.!?]+$/, ''), active)
     setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
     inputRef.current?.focus()
   })

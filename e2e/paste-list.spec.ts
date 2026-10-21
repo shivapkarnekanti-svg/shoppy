@@ -24,6 +24,8 @@ async function paste(page: Page, text: string) {
 async function withStores(page: Page) {
   await joinFamily(page, 'Ada')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
+  // Headers like "Costco:" only parse once the stores have loaded.
+  await expect(page.locator('.storecard', { hasText: 'Indian store' })).toBeVisible()
 }
 
 test('pasting a list with store headers adds every item after the preview', async ({

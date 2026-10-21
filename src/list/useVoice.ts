@@ -7,7 +7,7 @@ interface Recognition {
   maxAlternatives: number
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
   onend: (() => void) | null
-  onerror: (() => void) | null
+  onerror: ((e: { error?: string }) => void) | null
   start(): void
   stop(): void
 }
@@ -18,14 +18,27 @@ const ctor = (): RecognitionCtor | undefined => {
     SpeechRecognition?: RecognitionCtor
     webkitSpeechRecognition?: RecognitionCtor
   }
+  // An iPhone app added to the Home Screen has the API but never gets the microphone or the speech
+  // service, so the button would only fail. Safari in a tab works.
+  const iosHomeScreen = (navigator as unknown as { standalone?: boolean }).standalone === true
+  if (iosHomeScreen) return undefined
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
+
+const problem = (code: string | undefined) =>
+  code === 'not-allowed' || code === 'service-not-allowed'
+    ? 'Microphone is blocked. Allow it in the browser settings, or use the mic on your keyboard.'
+    : code === 'no-speech'
+      ? 'Did not hear anything. Tap the mic and try again.'
+      : code === 'aborted'
+        ? ''
+        : 'Voice did not work. Use the mic on your keyboard instead.'
 
 /**
  * Dictation with the browser's own speech recognition (no library). `supported` is false where the
  * browser has none, and the mic button is then not shown. One phrase per tap.
  */
-export function useVoice(onText: (text: string) => void) {
+export function useVoice(onProblem: (message: string) => void, onText: (text: string) => void) {
   const [listening, setListening] = useState(false)
   const active = useRef<Recognition | null>(null)
   const latest = useRef(onText)
@@ -54,7 +67,11 @@ export function useVoice(onText: (text: string) => void) {
       setListening(false)
     }
     rec.onend = done
-    rec.onerror = done
+    rec.onerror = (e) => {
+      const message = problem(e.error)
+      if (message) onProblem(message)
+      done()
+    }
     active.current = rec
     setListening(true)
     try {

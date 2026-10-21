@@ -44,3 +44,15 @@ export function parseAdd(typed: string, stores: NamedStore[]): Parsed {
     ? { text, storeId: store.id, unmatched: null }
     : { text, storeId: null, unmatched: m[1]! }
 }
+
+/**
+ * Turns a spoken "honey at Trader Joe's" into "honey @traderjoes" when the words after the last
+ * "at", "from", "in" or "for" name a store (at least 3 letters, same matching as "@store").
+ * Anything else is returned unchanged, so "bread at home" stays one item.
+ */
+export function spokenToAt(heard: string, stores: NamedStore[]): string {
+  const m = /^(.*\S)\s+(?:at|from|in|for)\s+(?:the\s+)?(\S.*)$/i.exec(heard.trim())
+  const token = m ? letters(m[2]!) : ''
+  if (!m || token.length < 3 || !stores.some((s) => fits(token, s.name))) return heard
+  return `${m[1]} @${token}`
+}
