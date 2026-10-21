@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
@@ -7,7 +7,8 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth'
-import { services } from '../firebase'
+import { services, startAppCheck } from '../firebase'
+import { redirectPending } from './redirectFlag'
 
 const MESSAGES: Record<string, string> = {
   'auth/invalid-credential': 'Wrong email or password.',
@@ -16,10 +17,20 @@ const MESSAGES: Record<string, string> = {
   'auth/weak-password': 'Use at least 8 characters for the password.',
   'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
+  'auth/account-exists-with-different-credential':
+    'That email already has an account with a password. Sign in with your email and password.',
+  'auth/operation-not-allowed': 'Google sign-in is not turned on yet. Use your email instead.',
+  'auth/unauthorized-domain': 'Google sign-in is not allowed on this web address.',
 }
 
-const messageFor = (e: unknown) =>
-  MESSAGES[(e as { code?: string })?.code ?? ''] ?? 'Something went wrong. Please try again.'
+// The person closed the Google window themselves: nothing to report.
+const SILENT = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request'])
+
+export const messageFor = (e: unknown) => {
+  const code = (e as { code?: string })?.code ?? ''
+  return SILENT.has(code) ? '' : (MESSAGES[code] ?? 'Something went wrong. Please try again.')
+}
 
 export function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -67,6 +78,32 @@ export function SignedOutScreen() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  // Back from a Google redirect (the pop-up fallback): finish the sign-in or show why it failed.
+  useEffect(() => {
+    void (async () => {
+      try {
+        if (!redirectPending()) return
+        await (await import('./google')).finishGoogleRedirect(services().auth)
+      } catch (err) {
+        setError(messageFor(err))
+      }
+    })()
+  }, [])
+
+  async function continueWithGoogle() {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    startAppCheck()
+    try {
+      await (await import('./google')).signInWithGoogle(services().auth)
+    } catch (err) {
+      setError(messageFor(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const go = (next: Mode) => {
     setMode(next)
     setError('')
@@ -105,6 +142,19 @@ export function SignedOutScreen() {
   const title = { login: 'Sign in', create: 'Create account', forgot: 'Reset password' }[mode]
   return (
     <Shell title={title}>
+      {mode !== 'forgot' && (
+        <>
+          <button
+            className="secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => void continueWithGoogle()}
+          >
+            Continue with Google
+          </button>
+          <p className="divider">or use email</p>
+        </>
+      )}
       <form onSubmit={(e) => void submit(e)}>
         {mode === 'create' && (
           <Field label="Your name" value={name} onChange={setName} autoComplete="name" />

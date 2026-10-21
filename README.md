@@ -30,9 +30,16 @@ You do these once. Steps 2 to 8 are done in the Firebase console
    **Spark** plan.
 3. **Register a web app** (the `</>` icon). Copy the config values into `.env.local`
    (use `.env.example` as the template). These values are public by design, not secrets.
-4. **Authentication.** Build, Authentication, Sign-in method: enable **Email/Password** only.
-   Under Settings, User actions, check that **Email enumeration protection** is on (it is by
-   default; leave it on).
+4. **Authentication.** Build, Authentication, Sign-in method: enable **Email/Password** and
+   **Google**. For Google, set the **Project support email** (your own address) and Save. Under
+   Settings, Authorized domains, check that `shoppy-winr.web.app` and
+   `shoppy-winr.firebaseapp.com` are listed (they are by default). Under Settings, User account
+   linking, keep **Link accounts that use the same email** (one account per email), so a Google
+   sign-in and a password account with the same address are one person. Under Settings, User
+   actions, check that **Email enumeration protection** is on (it is by default; leave it on).
+   Google sign-in needs no extra key or secret and costs nothing. A Google account's email is
+   already verified, so those people skip the "Check your email" screen; they still need an
+   invite code or must create a family, like everyone else.
 5. **Firestore.** Build, Firestore Database, Create database: **Standard edition**, **production
    mode**, location **us-west1** (it cannot be changed later).
 6. **App Check.** First create the key: Google Cloud console, Security, reCAPTCHA Enterprise,
