@@ -48,7 +48,7 @@
 
 /* Empty-store placeholder, only rendered while an item is dragged. */
 .drop-placeholder {
-  border: 2px dashed var(--field-line);
+  border: 1px solid var(--field-line);
   border-radius: 12px;
   padding: 16px;
   min-height: 44px;
@@ -123,4 +123,27 @@
   .drag-clone {
     animation: none;
   }
+}
+
+/* Swipe left to delete: the red area sits behind the row, shown only while swiping. */
+li.row-wrap {
+  position: relative;
+}
+.swipe-bg {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 20px;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+li.row-wrap[data-swiping] .swipe-bg {
+  display: flex;
+}
+li.row-wrap[data-swiping] .row-inner {
+  background: var(--bg);
+  transition: none;
 }

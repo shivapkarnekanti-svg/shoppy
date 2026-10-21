@@ -2,6 +2,7 @@ import { Timestamp } from 'firebase/firestore'
 import { expect, it } from 'vitest'
 import {
   groupEntries,
+  movedEntryKey,
   orderedActiveStores,
   summarize,
   withDropPlaceholders,
@@ -97,4 +98,14 @@ it('summarizes open items and the real stores that have some', () => {
     [store('a', 0), store('b', 1)],
   )
   expect(summarize(groups)).toEqual({ items: 3, stores: 1 })
+})
+
+it('movedEntryKey puts a row between its new neighbours and honours sortKey', () => {
+  const rows = [entry('a', 's', false, 10), entry('b', 's', false, 20), entry('c', 's', false, 30)]
+  expect(movedEntryKey(rows, 'a', 2)).toBe(31)
+  expect(movedEntryKey(rows, 'c', 0)).toBe(9)
+  expect(movedEntryKey(rows, 'c', 1)).toBe(15)
+  expect(movedEntryKey(rows, 'b', 1)).toBeNull()
+  const moved = [{ ...rows[0]!, sortKey: 40 }, rows[1]!, rows[2]!]
+  expect(groupEntries(moved, [store('s', 0)])[0]!.entries.map((e) => e.id)).toEqual(['b', 'c', 'a'])
 })

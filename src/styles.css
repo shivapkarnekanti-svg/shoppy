@@ -335,12 +335,9 @@ button:disabled {
   font-size: 1.125rem;
   padding: 4px 0;
 }
-/* Home rows: no gap, a 1 px divider (inset shadow, so it adds no height). */
+/* Home rows: no gap and no divider line between them. */
 .group ul {
   gap: 0;
-}
-.group .row-inner {
-  box-shadow: inset 0 -1px 0 var(--line);
 }
 .gicon {
   display: inline-flex;
@@ -616,7 +613,6 @@ ul {
 }
 .storecard.empty {
   background: none;
-  border-style: dashed;
 }
 .tile {
   width: 40px;
@@ -1260,4 +1256,30 @@ li.row-wrap.leaving {
   .pressable:active {
     transform: none;
   }
+}
+
+/* "Deleted X · Undo": takes the deleted row's place for a few seconds. */
+.undo-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.undo-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: 600;
 }

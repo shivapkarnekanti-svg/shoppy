@@ -1,4 +1,4 @@
-import { memo, type CSSProperties } from 'react'
+import { memo, useRef, type CSSProperties, type PointerEvent } from 'react'
 import { countRender } from '../dev/counters'
 import { formatQty } from '../data/quantity'
 import type { Group, WithId } from '../data/group'
@@ -21,6 +21,8 @@ export interface RowActions {
   onAccept: (entryId: string) => void
   onReject: (entryId: string) => void
   onDismiss: (entryId: string) => void
+  /** Swipe left (or press Delete on the row) to delete; the list shows an Undo strip. */
+  onDelete: (id: string) => void
 }
 
 interface Props extends RowActions {
@@ -37,6 +39,10 @@ interface Props extends RowActions {
   stores: WithId<Store>[]
   /** Long press to move the item (see useLongPressDrag). */
   press?: PressBind
+  /** While an item is dragged, this row is a place to drop it (reorder, or move to its store). */
+  dropTarget?: boolean
+  /** The dragged item is over this row. */
+  over?: boolean
 }
 
 const HOUR_MS = 3_600_000
@@ -52,11 +58,32 @@ export const EntryRow = memo(function EntryRow(p: Props) {
   const leaving = p.phase === 'exit'
   const newcomer = entry.addedBy !== p.uid && within(entry.createdAt, HOUR_MS)
   const style = { '--store': p.color } as CSSProperties
+  const swipe = useSwipeDelete(p.onDelete, entry.id)
+  const press = p.press && !leaving ? p.press(entry.id) : undefined
   return (
     <li
       className={`row-wrap${leaving ? ' leaving' : ''}`}
-      {...(p.press && !leaving ? p.press(entry.id) : undefined)}
+      data-drop-target={p.dropTarget && !leaving ? `e:${entry.id}` : undefined}
+      data-over={p.over ? '' : undefined}
+      style={p.dropTarget ? ({ '--drop-color': p.color } as CSSProperties) : undefined}
+      {...press}
+      onPointerDown={(e) => {
+        if (!leaving) swipe.down(e)
+        press?.onPointerDown(e)
+      }}
+      onPointerMove={swipe.move}
+      onPointerUp={swipe.up}
+      onPointerCancel={swipe.cancel}
+      onClickCapture={(e) => {
+        if (swipe.swallow()) {
+          e.stopPropagation()
+          e.preventDefault()
+        } else press?.onClickCapture(e)
+      }}
     >
+      <span className="swipe-bg" aria-hidden="true">
+        Delete
+      </span>
       <div
         className={`row-inner row${entry.checked ? ' done' : ''}${p.phase === 'enter' ? ' row-enter' : ''}`}
         style={style}
@@ -75,6 +102,9 @@ export const EntryRow = memo(function EntryRow(p: Props) {
           className="body"
           aria-haspopup="dialog"
           onClick={() => p.onOpen(entry.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'Delete') p.onDelete(entry.id)
+          }}
         >
           <span className="name row-name">{entry.displayText}</span>
           {newcomer && (
@@ -104,6 +134,90 @@ export const EntryRow = memo(function EntryRow(p: Props) {
   )
 })
 
+/** Fraction of the row's width a swipe must cover to delete. */
+const SWIPE_FRACTION = 0.35
+/** Movement (px) before a gesture is called a swipe or a scroll. */
+const SWIPE_LOCK = 10
+
+/**
+ * Swipe left to delete, on the `li` (pointer events, so touch and mouse behave the same). The row
+ * follows the finger over a red "Delete" area; letting go past ~35% of the width deletes, earlier
+ * springs back. A mostly vertical move is a scroll and is ignored, and so is a row being dragged.
+ */
+function useSwipeDelete(onDelete: (id: string) => void, id: string) {
+  const st = useRef<{
+    x: number
+    y: number
+    id: number
+    locked: boolean
+    li: HTMLElement
+  } | null>(null)
+  const swiped = useRef(false)
+  const reset = () => {
+    const li = st.current?.li
+    const el = li?.querySelector<HTMLElement>('.row-inner')
+    if (el) el.style.transform = ''
+    li?.removeAttribute('data-swiping')
+    st.current = null
+  }
+  return {
+    down: (e: PointerEvent<HTMLElement>) => {
+      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+      st.current = {
+        x: e.clientX,
+        y: e.clientY,
+        id: e.pointerId,
+        locked: false,
+        li: e.currentTarget,
+      }
+    },
+    move: (e: PointerEvent<HTMLElement>) => {
+      const s = st.current
+      if (!s || e.pointerId !== s.id || e.currentTarget.hasAttribute('data-drag-source')) return
+      const dx = e.clientX - s.x
+      const dy = e.clientY - s.y
+      if (!s.locked) {
+        if (Math.abs(dy) > SWIPE_LOCK && Math.abs(dy) > Math.abs(dx)) st.current = null
+        else if (dx < -SWIPE_LOCK && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          s.locked = true
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId)
+          } catch {
+            /* the pointer may be gone already */
+          }
+          e.currentTarget.setAttribute('data-swiping', '')
+        } else return
+      }
+      const el = s.li.querySelector<HTMLElement>('.row-inner')
+      if (s.locked && el) el.style.transform = `translateX(${Math.min(0, dx)}px)`
+    },
+    up: (e: PointerEvent<HTMLElement>) => {
+      const s = st.current
+      if (!s || e.pointerId !== s.id) return
+      const width = s.li.querySelector<HTMLElement>('.row-inner')?.offsetWidth ?? 0
+      const far = s.locked && s.x - e.clientX > width * SWIPE_FRACTION
+      if (s.locked) {
+        swiped.current = true
+        setTimeout(() => (swiped.current = false), 80)
+      }
+      reset()
+      if (far) onDelete(id)
+    },
+    cancel: reset,
+    /** True for the click that follows a swipe, so it does not also open the item. */
+    swallow: () => swiped.current,
+  }
+}
+
+/** A just-deleted row, shown in its place as "Deleted X · Undo" for a few seconds. */
+export interface DeletedStrip {
+  id: string
+  text: string
+  groupKey: string
+  /** The row it followed in its store (null = it was first). */
+  afterId: string | null
+}
+
 interface GroupProps extends RowActions {
   group: Group
   uid: string
@@ -115,6 +229,10 @@ interface GroupProps extends RowActions {
   droppable?: boolean
   /** The dragged item is over this section. */
   over?: boolean
+  /** Id of the drop target under the pointer (a store key or `e:<entryId>`). */
+  overId?: string | null
+  strips?: DeletedStrip[]
+  onUndo: (id: string) => void
 }
 
 /** One store's heading and rows. Rows that appear or leave animate (see `usePresence`). */
@@ -127,6 +245,9 @@ export function GroupSection({
   press,
   droppable,
   over,
+  overId,
+  strips = [],
+  onUndo,
   ...actions
 }: GroupProps) {
   const rows = usePresence(g.entries, (e) => e.id)
@@ -149,7 +270,8 @@ export function GroupSection({
       </h2>
       {g.entries.length === 0 && droppable && <p className="drop-placeholder">Drop here</p>}
       <ul>
-        {rows.map((r) => (
+        {strips.filter((st) => st.afterId === null).map((st) => strip(st, onUndo))}
+        {rows.flatMap((r) => [
           <EntryRow
             key={r.key}
             entry={r.item}
@@ -160,10 +282,27 @@ export function GroupSection({
             route={routing.get(r.key)}
             stores={stores}
             press={press}
+            dropTarget={droppable}
+            over={overId === `e:${r.key}`}
             {...actions}
-          />
-        ))}
+          />,
+          ...strips.filter((st) => st.afterId === r.key).map((st) => strip(st, onUndo)),
+        ])}
+        {strips
+          .filter((st) => st.afterId !== null && !rows.some((r) => r.key === st.afterId))
+          .map((st) => strip(st, onUndo))}
       </ul>
     </section>
+  )
+}
+
+function strip(st: DeletedStrip, onUndo: (id: string) => void) {
+  return (
+    <li key={`undo-${st.id}`} className="undo-strip" role="status">
+      <span className="undo-text">Deleted “{st.text}”</span>
+      <button type="button" className="undo-btn" onClick={() => onUndo(st.id)}>
+        Undo
+      </button>
+    </li>
   )
 }

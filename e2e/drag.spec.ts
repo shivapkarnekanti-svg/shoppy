@@ -144,3 +144,24 @@ test('long press a store card and drop it on another place; sections follow; Und
   await expect.poll(names).toEqual(before)
   await expect.poll(sectionNames).toEqual(before)
 })
+
+test('long press an item and drop it on another row of the same store to reorder', async ({
+  page,
+}) => {
+  await joinFamily(page, 'Ada')
+  await page.getByRole('button', { name: 'Set up starter stores' }).click()
+  await addItem(page, 'milk @costco')
+  await addItem(page, 'eggs @costco')
+  await addItem(page, 'bread @costco')
+  const names = () => sectionOf(page, 'Costco').locator('li.row-wrap .row-name').allTextContents()
+  await expect.poll(names).toEqual(['milk', 'eggs', 'bread'])
+
+  const at = await lift(page, rowOf(page, 'bread'))
+  const to = await center(rowOf(page, 'milk'))
+  await page.mouse.move(at.x, (at.y + to.y) / 2, { steps: 4 })
+  await page.mouse.move(to.x, to.y, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(names).toEqual(['bread', 'milk', 'eggs'])
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(names).toEqual(['milk', 'eggs', 'bread'])
+})

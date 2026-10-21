@@ -67,7 +67,7 @@ export function Preview(p: PreviewProps) {
       <h2 className="label">Will add as · tap to change</h2>
       <div className="chips">
         <button type="button" className="pchip" onClick={p.onQuantity}>
-          <span className="meta">Qty</span> <b>{p.quantity || '–'}</b>
+          <span className="meta">Qty</span> <b>{p.quantity || '1'}</b>
         </button>
         <button type="button" className="pchip" onClick={p.onName}>
           <span className="meta">Item</span> <b>{p.name}</b>

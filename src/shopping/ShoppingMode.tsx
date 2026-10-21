@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { setChecked, writeTrip, type Actor } from '../data/actions'
-import { inStoreOrder, type WithId } from '../data/group'
+import { entryOrder, inStoreOrder, type WithId } from '../data/group'
 import { formatQty } from '../data/quantity'
 import type { Entry, Store } from '../data/types'
 import { countRender } from '../dev/counters'
@@ -79,7 +79,7 @@ export default function ShoppingMode({
   const { rows, toBuy, inCart } = useMemo(() => {
     const mine = entries
       .filter((e) => e.storeId === store.id)
-      .sort((a, b) => created(a) - created(b))
+      .sort((a, b) => entryOrder(a) - entryOrder(b))
     return {
       rows: mine,
       toBuy: mine.filter((e) => !e.checked),

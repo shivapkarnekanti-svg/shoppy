@@ -65,6 +65,8 @@ export interface Entry {
   checkedBy: string | null
   checkedAt: ServerTime
   deletedAt: ServerTime
+  /** Set when someone drags the row within its store; missing means "ordered by createdAt". */
+  sortKey?: number
 }
 
 /** Limits shared by the UI and mirrored in firestore.rules. */

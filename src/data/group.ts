@@ -41,6 +41,30 @@ export function withDropPlaceholders(groups: Group[], stores: WithId<Store>[]): 
 
 const created = (e: Entry) => e.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER
 
+/** Position of a row in its store: the dragged-to key if there is one, else when it was added. */
+export const entryOrder = (e: Entry): number => e.sortKey ?? created(e)
+
+/**
+ * The `sortKey` that puts entry `id` at `toIndex` in `ordered` (one store's entries in display
+ * order). It lands between its new neighbours, so only the moved entry is written.
+ */
+export function movedEntryKey(
+  ordered: WithId<Entry>[],
+  id: string,
+  toIndex: number,
+): number | null {
+  const from = ordered.findIndex((e) => e.id === id)
+  if (from < 0) return null
+  const rest = ordered.filter((e) => e.id !== id)
+  const to = Math.max(0, Math.min(rest.length, toIndex))
+  if (to === from) return null
+  const before = rest[to - 1]
+  const after = rest[to]
+  if (before && after) return (entryOrder(before) + entryOrder(after)) / 2
+  if (before) return entryOrder(before) + 1
+  return after ? entryOrder(after) - 1 : null
+}
+
 /**
  * One group per store that has entries, in store order, then "No store" last. Within a group
  * entries stay oldest first, checked or not, so ticking one never moves it.
@@ -60,7 +84,7 @@ export function groupEntries(entries: WithId<Entry>[], stores: WithId<Store>[]):
     .map(({ key, store }) => {
       const mine = entries
         .filter((e) => (store ? e.storeId === store.id : !e.storeId || !known.has(e.storeId)))
-        .sort((a, b) => created(a) - created(b))
+        .sort((a, b) => entryOrder(a) - entryOrder(b))
       return { key, store, entries: mine, open: mine.filter((e) => !e.checked).length }
     })
     .filter((g) => g.entries.length > 0)

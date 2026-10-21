@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addQuantities, formatQty } from './quantity'
+import { addQuantities, formatQty, stepQuantity } from './quantity'
 
 describe('formatQty', () => {
   it('adds a × to bare numbers only', () => {
@@ -22,5 +22,22 @@ describe('addQuantities', () => {
   })
   it('returns null when too long', () => {
     expect(addQuantities('2 pounds of rice', '3 pounds of rice')).toBeNull()
+  })
+})
+
+describe('stepQuantity', () => {
+  it('steps whole numbers and keeps units', () => {
+    expect(stepQuantity('', 1)).toBe('2')
+    expect(stepQuantity('2', 1)).toBe('3')
+    expect(stepQuantity('2', -1)).toBe('')
+    expect(stepQuantity('3', -1)).toBe('2')
+    expect(stepQuantity('2 lb', 1)).toBe('3 lb')
+    expect(stepQuantity('2 lb', -1)).toBe('1 lb')
+  })
+  it('stops at 1 and refuses text it cannot step', () => {
+    expect(stepQuantity('', -1)).toBeNull()
+    expect(stepQuantity('1', -1)).toBeNull()
+    expect(stepQuantity('a dozen', 1)).toBeNull()
+    expect(stepQuantity('9'.repeat(20), 1)).toBeNull()
   })
 })

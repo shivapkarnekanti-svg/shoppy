@@ -89,3 +89,28 @@
   display: grid;
   gap: 12px;
 }
+
+/* − qty + : each tap saves at once. */
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 4px 0 12px;
+}
+.stepper button {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+.stepper button:disabled {
+  opacity: 0.4;
+}
+.stepper output {
+  min-width: 4ch;
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 600;
+}

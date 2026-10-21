@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { WithId } from '../data/group'
+import { formatQty, stepQuantity } from '../data/quantity'
 import { LIMITS, type Entry, type Store } from '../data/types'
 import { Icon } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
@@ -20,7 +21,8 @@ interface Props {
   onClose: () => void
   onMove: (storeId: string | null) => void
   onSave: (fields: EntryFields) => void
-  onDelete: () => void
+  /** Saves a new quantity at once, without closing the sheet (the − and + buttons). */
+  onQuantity: (quantity: string) => void
 }
 
 /**
@@ -34,7 +36,7 @@ export default function ItemSheet({
   onClose,
   onMove,
   onSave,
-  onDelete,
+  onQuantity,
 }: Props) {
   return (
     <Sheet labelledBy="sheet-title" className="sheet" initialFocus=".move" onClose={onClose}>
@@ -46,7 +48,7 @@ export default function ItemSheet({
           close={close}
           onMove={onMove}
           onSave={onSave}
-          onDelete={onDelete}
+          onQuantity={onQuantity}
         />
       )}
     </Sheet>
@@ -57,10 +59,10 @@ interface BodyProps extends Pick<Props, 'entry' | 'stores' | 'usualStoreId'> {
   close: () => void
   onMove: Props['onMove']
   onSave: Props['onSave']
-  onDelete: Props['onDelete']
+  onQuantity: Props['onQuantity']
 }
 
-function SheetBody({ entry, stores, usualStoreId, close, onMove, onSave, onDelete }: BodyProps) {
+function SheetBody({ entry, stores, usualStoreId, close, onMove, onSave, onQuantity }: BodyProps) {
   const [editing, setEditing] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const storeName = stores.find((s) => s.id === entry.storeId)?.name ?? 'any store'
@@ -92,6 +94,7 @@ function SheetBody({ entry, stores, usualStoreId, close, onMove, onSave, onDelet
         />
       ) : (
         <>
+          <Stepper quantity={entry.quantity} name={entry.displayText} onChange={onQuantity} />
           <h3 className="sheet-label" id="move-to">
             Move to
           </h3>
@@ -130,12 +133,44 @@ function SheetBody({ entry, stores, usualStoreId, close, onMove, onSave, onDelet
             <button type="button" onClick={() => setEditing(true)}>
               Edit name / qty
             </button>
-            <button type="button" className="danger" onClick={act(onDelete)}>
-              Delete
-            </button>
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+function Stepper({
+  quantity,
+  name,
+  onChange,
+}: {
+  quantity: string
+  name: string
+  onChange: (q: string) => void
+}) {
+  const less = stepQuantity(quantity, -1)
+  const more = stepQuantity(quantity, 1)
+  if (less === null && more === null) return null
+  return (
+    <div className="stepper" role="group" aria-label={`Quantity of ${name}`}>
+      <button
+        type="button"
+        aria-label="Less"
+        disabled={less === null}
+        onClick={() => less !== null && onChange(less)}
+      >
+        −
+      </button>
+      <output aria-live="polite">{formatQty(quantity) || '×1'}</output>
+      <button
+        type="button"
+        aria-label="More"
+        disabled={more === null}
+        onClick={() => more !== null && onChange(more)}
+      >
+        +
+      </button>
     </div>
   )
 }

@@ -24,13 +24,16 @@ import {
   seedStarterStores,
   setChecked,
   setDeleted,
+  setEntryOrder,
   setQuantity,
   setStoreOrders,
 } from '../data/actions'
 import type { Actor } from '../data/actions'
 import { findDuplicates, findOpenSame } from '../data/duplicates'
 import {
+  entryOrder,
   groupEntries,
+  movedEntryKey,
   orderedActiveStores,
   summarize,
   withDropPlaceholders,
@@ -65,7 +68,7 @@ import { Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { DragLayer } from './DragLayer'
-import { GroupSection } from './EntryRow'
+import { GroupSection, type DeletedStrip } from './EntryRow'
 import type { EntryFields } from './ItemSheet'
 import { PromptPanel, type Draft, type Prompt, type RowRoute } from './Prompts'
 import { movedStoreOrders, useLongPressDrag, type DragKind } from './useLongPressDrag'
@@ -163,6 +166,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const afterClose = useRef<string | null>(null)
   /** A moved row to scroll into view once it shows up under its new store. */
   const scrollTo = useRef<{ id: string; key: string; until: number } | null>(null)
+  const [strips, setStrips] = useState<DeletedStrip[]>([])
   const [toastMsg, setToastMsg] = useState<ToastMsg | null>(null)
   const toastId = useRef(0)
   const [flash, setFlash] = useState<{ id: string; n: number } | null>(null)
@@ -553,17 +557,34 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       run: () => moveEntry(actor, entry.id, previous),
     })
   }
+  const dropStrip = useCallback(
+    (id: string) => setStrips((all) => all.filter((x) => x.id !== id)),
+    [],
+  )
   const remove = (entry: WithId<Entry>) => {
+    const g = groups.find((x) => x.entries.some((e) => e.id === entry.id))
+    const at = g ? g.entries.findIndex((e) => e.id === entry.id) : -1
     setDeleted(actor, entry.id, true)
     afterClose.current = 'add-item'
-    showToast(`Deleted “${entry.displayText}”`, {
-      label: 'Undo',
-      run: () => {
-        setDeleted(actor, entry.id, false)
-        focusId(`chk-${entry.id}`)
-      },
-    })
+    if (g) {
+      const strip: DeletedStrip = {
+        id: entry.id,
+        text: entry.displayText,
+        groupKey: g.key,
+        afterId: g.entries[at - 1]?.id ?? null,
+      }
+      setStrips((all) => [...all, strip])
+      setTimeout(() => dropStrip(entry.id), UNDO_MS)
+    }
   }
+  const undoDelete = useCallback(
+    (id: string) => {
+      setDeleted(actor, id, false)
+      dropStrip(id)
+      focusId(`chk-${id}`)
+    },
+    [actor, dropStrip, focusId],
+  )
   /** Soft-deletes every entry on the list, for the whole family. The dialog closes itself. */
   const clearList = () => {
     const ids = entries.map((e) => e.id)
@@ -575,7 +596,23 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     [actor],
   )
   const openSheet = useCallback((id: string) => setSheetId(id), [])
-  const rowActions = { onCheck: check, onOpen: openSheet, onRoute, onAccept, onReject, onDismiss }
+  const removeRef = useRef<(id: string) => void>(() => {})
+  useEffect(() => {
+    removeRef.current = (id) => {
+      const e = entries.find((x) => x.id === id)
+      if (e) remove(e)
+    }
+  })
+  const deleteRow = useCallback((id: string) => removeRef.current(id), [])
+  const rowActions = {
+    onCheck: check,
+    onOpen: openSheet,
+    onRoute,
+    onAccept,
+    onReject,
+    onDismiss,
+    onDelete: deleteRow,
+  }
 
   /** The store the item usually goes to, when that store is active. */
   const usualStoreId = (entry: WithId<Entry>) => {
@@ -586,6 +623,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       : null
   }
   // Long press to move an item to another store, or a store card to another place.
+  // The hint names one of the family's own stores, so it never shows a store they do not have.
+  const hintStore = cards[0]?.name.match(/[p{L}p{N}]+/u)?.[0]?.toLowerCase()
+  const addPlaceholder = hintStore ? `Add item, e.g. 2 milk @${hintStore}` : 'Add item, e.g. 2 milk'
   const itemsOpen = view.kind === 'list' && !sheetId && !confirmClear && !preview
   const entryById = new Map(entries.map((e) => [e.id, e]))
   const itemDrag = useLongPressDrag({
@@ -596,7 +636,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     axis: 'y',
     isValidTarget: (sourceId, targetId) => {
       const e = entryById.get(sourceId)
-      if (!e || targetId === (e.storeId ?? 'none')) return false
+      if (!e) return false
+      if (targetId.startsWith('e:')) return targetId.slice(2) !== sourceId
+      if (targetId === (e.storeId ?? 'none')) return false
       return targetId === 'none' || activeIds.has(targetId)
     },
     onStart: () => {
@@ -607,6 +649,32 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       setBusy(null)
       const e = entryById.get(sourceId)
       if (!e) return
+      if (targetId.startsWith('e:')) {
+        const t = entryById.get(targetId.slice(2))
+        if (!t) return
+        if ((t.storeId ?? null) !== (e.storeId ?? null)) {
+          moveTo(e, t.storeId ?? null)
+          setDragNote(
+            `Moved ${e.displayText} to ${(t.storeId && storeById.get(t.storeId)?.name) || 'No store'}.`,
+          )
+          return
+        }
+        const group = groups.find((g) => g.entries.some((x) => x.id === e.id))?.entries ?? []
+        const key = movedEntryKey(
+          group,
+          e.id,
+          group.findIndex((x) => x.id === t.id),
+        )
+        if (key === null) return
+        const old = entryOrder(e)
+        setEntryOrder(actor, e.id, key)
+        setDragNote(`Moved ${e.displayText} to ${t.displayText}'s place.`)
+        showToast(`Moved ${e.displayText}`, {
+          label: 'Undo',
+          run: () => setEntryOrder(actor, e.id, old),
+        })
+        return
+      }
       const to = targetId === 'none' ? null : targetId
       moveTo(e, to)
       setDragNote(`Moved ${e.displayText} to ${(to && storeById.get(to)?.name) || 'No store'}.`)
@@ -649,7 +717,14 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const dragAnnouncement = (() => {
     if (itemState) {
       const name = entryById.get(itemState.sourceId)?.displayText ?? 'item'
-      const over = itemState.overId ? (storeById.get(itemState.overId)?.name ?? 'No store') : null
+      const overEntry = itemState.overId?.startsWith('e:')
+        ? entryById.get(itemState.overId.slice(2))
+        : undefined
+      const over = overEntry
+        ? overEntry.displayText
+        : itemState.overId
+          ? (storeById.get(itemState.overId)?.name ?? 'No store')
+          : null
       return over ? `Picked up ${name}. Over ${over}.` : `Picked up ${name}. Drag to a store.`
     }
     if (storeState) {
@@ -661,6 +736,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     return dragNote
   })()
   const dragLabel = (() => {
+    if (itemState?.overId?.startsWith('e:')) {
+      const t = entryById.get(itemState.overId.slice(2))
+      return t ? `Place at ${t.displayText}` : null
+    }
     if (itemState?.overId) return `Move to ${storeById.get(itemState.overId)?.name ?? 'No store'}`
     if (storeState && overIndex >= 0) return `Move to position ${overIndex + 1}`
     return null
@@ -675,7 +754,13 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     if (from > overIndex && i >= overIndex && i < from) return `translateX(${w}px)`
     return undefined
   }
-  const shownGroups = itemState ? withDropPlaceholders(groups, stores) : groups
+  const baseGroups = itemState ? withDropPlaceholders(groups, stores) : groups
+  // A deleted row's strip keeps its place, even when its store has no other rows left.
+  const shownGroups = strips.reduce((all, st) => {
+    if (all.some((g) => g.key === st.groupKey)) return all
+    const store = storeById.get(st.groupKey) ?? null
+    return [...all, { key: st.groupKey, store, entries: [], open: 0 }]
+  }, baseGroups)
 
   const shopStore = view.kind === 'shop' ? storeById.get(view.storeId) : undefined
   const toast = (
@@ -758,7 +843,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           {loaded && stores.length === 0 && (
             <section className="setup" aria-labelledby="setup-h">
               <h2 id="setup-h">Stores</h2>
-              <p>No stores yet. Start with Costco, Trader Joe&apos;s and the Indian store.</p>
+              <p>
+                No stores yet. Set up starter stores, then rename them or add your own in Settings.
+              </p>
               <button type="button" className="secondary" onClick={() => seedStarterStores(actor)}>
                 Set up starter stores
               </button>
@@ -863,6 +950,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                 press={itemDrag.bind}
                 droppable={Boolean(itemState) && (g.key === 'none' || activeIds.has(g.key))}
                 over={itemState?.overId === g.key}
+                overId={itemState?.overId}
+                strips={strips.filter((x) => x.groupKey === g.key)}
+                onUndo={undoDelete}
                 {...rowActions}
               />
             ))}
@@ -915,7 +1005,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   id="add-item"
                   ref={inputRef}
                   aria-label="Add an item"
-                  placeholder="Add item, e.g. 2 atta @indian"
+                  placeholder={addPlaceholder}
                   value={text}
                   maxLength={LIMITS.displayText}
                   autoComplete="off"
@@ -971,10 +1061,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
               afterClose.current = null
             }}
             onMove={(storeId) => moveTo(shownEntry, storeId)}
+            onQuantity={(q) => setQuantity(actor, shownEntry.id, q)}
             onSave={(fields: EntryFields) =>
               editEntry(actor, shownEntry.id, { ...fields, storeId: shownEntry.storeId })
             }
-            onDelete={() => remove(shownEntry)}
           />
         </Suspense>
       )}

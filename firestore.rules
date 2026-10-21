@@ -261,10 +261,11 @@ service cloud.firestore {
       function entryShape(d) {
         return d.keys().hasOnly(['itemId', 'displayText', 'storeId', 'quantity', 'note', 'addedBy',
                                  'addedByName', 'createdAt', 'updatedAt', 'updatedBy', 'checked',
-                                 'checkedBy', 'checkedAt', 'deletedAt'])
+                                 'checkedBy', 'checkedAt', 'deletedAt', 'sortKey'])
           && d.keys().hasAll(['itemId', 'displayText', 'storeId', 'quantity', 'note', 'addedBy',
                               'addedByName', 'createdAt', 'updatedAt', 'updatedBy', 'checked',
                               'checkedBy', 'checkedAt', 'deletedAt'])
+          && (!('sortKey' in d) || d.sortKey is number)
           && isStrOrNull(d.itemId, 40)
           && isStr(d.displayText, 1, 80)
           && isStrOrNull(d.storeId, 40)

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resetEmulators } from './emulator'
-import { addItem, checkBothThemes, joinFamily, readCounters } from './helpers'
+import { addItem, checkBothThemes, joinFamily, readCounters, swipeDelete } from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -58,9 +58,8 @@ test('a change on one phone shows on the other within 2 seconds', async ({ page,
     () => expect(bo.locator('.qty', { hasText: /^×3$/ })).toBeVisible({ timeout: 2000 }),
   )
   // Delete on Bo's phone, gone from Ada's.
-  await bo.getByRole('button', { name: /^milk/ }).click()
   await measure(
-    () => bo.getByRole('button', { name: 'Delete' }).click(),
+    () => swipeDelete(bo, /^milk/),
     () => expect(row(page, 'milk')).toHaveCount(0, { timeout: 2000 }),
   )
 
@@ -265,13 +264,9 @@ test('keyboard only: add, check, delete and undo, with focus always somewhere se
   await expect(sheet).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^milk/ })).toBeFocused()
 
-  // Open again, Tab to Delete, Enter: focus returns to the add box.
-  await page.keyboard.press('Enter')
-  await expect(sheet).toBeVisible()
-  await page.getByRole('button', { name: 'Delete' }).focus()
-  await page.keyboard.press('Enter')
+  // Press Delete on the focused row: it goes, with an Undo strip in its place.
+  await page.keyboard.press('Delete')
   await expect(row(page, 'milk')).toHaveCount(0)
-  await expect(input).toBeFocused()
 
   // Undo with the keyboard: the restored row's checkbox gets focus.
   await page.getByRole('button', { name: 'Undo' }).focus()

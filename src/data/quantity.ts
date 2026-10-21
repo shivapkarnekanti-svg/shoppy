@@ -19,3 +19,19 @@ export function addQuantities(a: string, b: string): string | null {
   const result = sum ?? combineQuantities([a, b])
   return result.length > LIMITS.quantity ? null : result
 }
+
+/**
+ * One step up or down: "" is 1, "2" gives "3", "2 lb" gives "3 lb". Never goes below 1, and 1 with
+ * nothing after it is written as "" (the row shows no quantity). Null when the text has no leading
+ * whole number to step ("a dozen") or the result would not fit.
+ */
+export function stepQuantity(q: string, delta: 1 | -1): string | null {
+  const t = q.trim()
+  const m = /^(\d+)(.*)$/s.exec(t)
+  if (t && !m) return null
+  const n = (m ? Number(m[1]) : 1) + delta
+  const rest = m ? m[2]! : ''
+  if (n < 1) return null
+  const out = n === 1 && !rest.trim() ? '' : `${n}${rest}`
+  return out.length > LIMITS.quantity ? null : out
+}

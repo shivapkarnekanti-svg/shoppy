@@ -127,3 +127,15 @@ export async function openSettings(page: Page) {
 
 /** An invite code as the app shows it: groups of four ("ABCD EFGH JKLM"). */
 export const spaced = (code: string) => code.replace(/(.{4})(?=.)/g, '$1 ')
+
+/** Swipes a list row left, far enough to delete it (works with the mouse in every project). */
+export async function swipeDelete(page: Page, name: string | RegExp): Promise<void> {
+  const row = page.getByRole('button', { name }).locator('xpath=ancestor::li[1]').first()
+  const box = (await row.boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + box.width * 0.85, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.5, y, { steps: 5 })
+  await page.mouse.move(box.x + box.width * 0.1, y, { steps: 5 })
+  await page.mouse.up()
+}

@@ -241,6 +241,12 @@ export function moveEntry(a: Actor, id: string, storeId: string | null): void {
   void updateDoc(entryRef(a, id), { storeId, ...stamp(a) })
 }
 
+/** Puts a row at a new place in its store's list. Never awaited. */
+export function setEntryOrder(a: Actor, id: string, sortKey: number): void {
+  countWrites(1)
+  void updateDoc(entryRef(a, id), { sortKey, ...stamp(a) })
+}
+
 const itemRef = (a: Actor, id: string) => doc(a.db, `families/${a.familyId}/items/${id}`)
 
 /**

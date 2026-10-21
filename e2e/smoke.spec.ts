@@ -6,6 +6,7 @@ import {
   expectNoViolations,
   joinWithCode,
   openSettings,
+  swipeDelete,
 } from './helpers'
 
 test.beforeEach(resetEmulators)
@@ -68,8 +69,7 @@ test('a family member adds 5, checks 2, undoes a delete, and stays signed in', a
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('.qty', { hasText: /^×2$/ })).toBeVisible()
 
-  await page.getByRole('button', { name: /^okra/ }).click()
-  await page.getByRole('button', { name: 'Delete' }).click()
+  await swipeDelete(page, /^okra/)
   await expect(page.getByRole('checkbox', { name: 'okra' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('checkbox', { name: 'okra' })).toBeVisible()

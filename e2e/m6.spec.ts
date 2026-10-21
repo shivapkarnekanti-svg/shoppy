@@ -18,6 +18,7 @@ import {
   joinFamily,
   joinWithCode,
   openSettings,
+  swipeDelete,
 } from './helpers'
 
 const FAMILY = 'Boss family'
@@ -106,8 +107,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
 
   // Lose one entry from the list (soft delete) and wipe another from the database.
   await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await page.getByRole('button', { name: /^milk/ }).click()
-  await page.getByRole('button', { name: 'Delete' }).click()
+  await swipeDelete(page, /^milk/)
   await expect(page.getByRole('checkbox', { name: 'milk' })).toHaveCount(0)
   const eggs = backup.entries.find((e) => e.displayText === 'eggs')!
   await deleteDocument(`families/${(await familyByName(FAMILY)).id}/entries/${eggs.id}`)

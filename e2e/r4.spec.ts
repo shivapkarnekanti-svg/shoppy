@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { resetEmulators } from './emulator'
-import { checkBothThemes, joinFamily } from './helpers'
+import { checkBothThemes, joinFamily, swipeDelete } from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -50,9 +50,8 @@ test('item sheet: move teaches the store, edit, keyboard, delete with Undo', asy
   await rowButton.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Any store' }).click()
   await expect(page.getByRole('heading', { name: /No store/ })).toBeVisible()
-  await rowButton.click()
-  await page.getByRole('button', { name: 'Delete' }).click()
+  await swipeDelete(page, /^palak/)
   await expect(page.getByRole('checkbox', { name: 'palak' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.locator('.undo-btn').click()
   await expect(page.getByRole('checkbox', { name: 'palak' })).toBeVisible()
 })
