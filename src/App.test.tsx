@@ -27,12 +27,12 @@ it('shows only the check-your-email screen to an unverified user', () => {
 
 it('offers create or join, and nothing of the list, to a user with no family', async () => {
   state.session = { status: 'onboarding', uid: 'u', email: 'a@x.com', displayName: 'A' } as never
+  // The onboarding screen is a lazy chunk; load it first so a cold import on a busy machine
+  // does not eat the wait for the heading.
+  await import('./onboarding/OnboardingScreen')
   render(<App />)
-  // The onboarding screen is a lazy chunk; a cold import can take over 1 s on a slow machine.
-  expect(
-    await screen.findByRole('heading', { name: 'Set up your family' }, { timeout: 4000 }),
-  ).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Set up your family' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Create a family' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Join with code' })).toBeTruthy()
   expect(screen.queryByLabelText('Add an item')).toBeNull()
-})
+}, 30_000)

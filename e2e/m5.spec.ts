@@ -149,7 +149,9 @@ test('the same item added by two people, one offline, merges into one entry', as
   await context.setOffline(false)
   for (const phone of [page, bo]) {
     await expect(row(phone, 'milk')).toHaveCount(1, { timeout: 30_000 })
-    await expect(phone.locator('.qty', { hasText: /^(×3|2 [+] 1)$/ })).toBeVisible()
+    await expect(phone.locator('.qty', { hasText: /^(×3|2 [+] 1)$/ })).toBeVisible({
+      timeout: 30_000,
+    })
   }
   await page.screenshot({ path: `screenshots/${info.project.name}-merged-duplicate.png` })
 

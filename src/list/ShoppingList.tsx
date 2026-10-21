@@ -50,6 +50,7 @@ import {
   route,
   splitQuantity,
   spokenToAt,
+  spokenToList,
   stripCommand,
 } from '../routing'
 import { looksLikeList, markOnList, parseList, type ParsedRow } from '../routing/parseList'
@@ -290,7 +291,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     [parts.rest, items, entries],
   )
   const voice = useVoice(showToast, (heard) => {
-    const clean = spokenToAt(stripCommand(heard).replace(/[.!?]+$/, ''), active)
+    const clean = spokenToList(stripCommand(heard).replace(/[.!?]+$/, ''), active)
     setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
     inputRef.current?.focus()
   })

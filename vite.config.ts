@@ -2,9 +2,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { fileURLToPath } from 'node:url'
 import { visualizer } from 'rollup-plugin-visualizer'
 
 export default defineConfig({
+  resolve: {
+    alias: { re2js: fileURLToPath(new URL('./src/stubs/re2js.ts', import.meta.url)) },
+  },
   plugins: [
     react(),
     VitePWA({
