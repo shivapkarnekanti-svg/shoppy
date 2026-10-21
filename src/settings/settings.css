@@ -427,3 +427,29 @@
   color: var(--muted);
   font-size: 0.9375rem;
 }
+
+.st-theme {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.st-theme-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.st-theme-opt + .st-theme-opt {
+  border-top: 1px solid var(--line);
+}
+.st-theme-opt input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}

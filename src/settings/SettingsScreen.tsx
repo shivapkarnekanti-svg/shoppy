@@ -7,6 +7,7 @@ import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
 import { readySession } from './sessionOf'
 import { StoresTab } from './StoresTab'
+import { ThemePicker } from './ThemePicker'
 import { UseWithAi } from './UseWithAi'
 import './settings.css'
 
@@ -93,6 +94,7 @@ export default function SettingsScreen({ actor, role, stores, itemCount, onOpenI
               </Suspense>
             )}
             <UseWithAi stores={stores} />
+            <ThemePicker />
             {role !== 'admin' && <LeaveSection actor={actor} role={role} />}
             <section aria-labelledby="account-h" className="st-section">
               <h3 id="account-h">Account</h3>
