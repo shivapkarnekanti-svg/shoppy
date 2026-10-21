@@ -399,3 +399,10 @@
     animation-duration: 100ms;
   }
 }
+
+.st-qr {
+  justify-self: center;
+  width: min(100%, 15rem);
+  height: auto;
+  border-radius: 12px;
+}

@@ -1,10 +1,14 @@
-import { formatInviteCode } from '../data/inviteCode'
+import { lazy, Suspense, useState } from 'react'
+import { formatInviteCode, inviteUrl } from '../data/inviteCode'
+
+const InviteQr = lazy(() => import('./InviteQr'))
 
 const TITLE = 'Join our family on Shoppy'
 
-/** The message that goes out with an invite: where to go and what to type. */
+/** The message that goes out with an invite: the link, and the code for typing it by hand. */
 export function inviteText(code: string, origin: string): string {
-  return `Join our family on Shoppy. Open ${origin}, sign up, then choose "Join with code" and enter ${formatInviteCode(code)}.`
+  return `Join our family on Shoppy: ${inviteUrl(code, origin)}
+Or open ${origin}, sign up, choose "Join with code" and enter ${formatInviteCode(code)}.`
 }
 
 /** A `mailto:` link with the invite as the body and no recipient. */
@@ -31,6 +35,7 @@ async function copyText(text: string): Promise<boolean> {
 
 /** The invite code in groups of four, with Share, Copy, email and Regenerate. */
 export function InviteBlock({ code, busy, onRegenerate, onMessage, onError }: Props) {
+  const [qr, setQr] = useState(false)
   async function copy() {
     onMessage('')
     onError('')
@@ -67,6 +72,9 @@ export function InviteBlock({ code, busy, onRegenerate, onMessage, onError }: Pr
         Share invite
       </button>
       <div className="st-actions">
+        <button type="button" disabled={!code} aria-expanded={qr} onClick={() => setQr(!qr)}>
+          {qr ? 'Hide QR code' : 'Show QR code'}
+        </button>
         <button type="button" disabled={!code} onClick={() => void copy()}>
           Copy <span className="sr">invite code</span>
         </button>
@@ -74,12 +82,19 @@ export function InviteBlock({ code, busy, onRegenerate, onMessage, onError }: Pr
           Regenerate
         </button>
       </div>
+      {qr && code && (
+        <Suspense fallback={<p className="meta">Loading…</p>}>
+          <InviteQr text={inviteUrl(code, location.origin)} />
+        </Suspense>
+      )}
       {code && (
         <a className="st-mail" href={inviteMailto(code, location.origin)}>
           Invite by email instead
         </a>
       )}
-      <p className="meta">Share this code. Anyone who has it can join your family.</p>
+      <p className="meta">
+        Anyone with this code or link can join your family. Regenerate it once everyone has joined.
+      </p>
     </div>
   )
 }

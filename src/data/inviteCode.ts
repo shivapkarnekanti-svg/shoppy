@@ -25,3 +25,17 @@ export const formatInviteCode = (code: string): string => code.replace(/(.{4})(?
 /** What a person typed, as the code it stands for: upper case, without spaces or dashes. */
 export const normalizeInviteCode = (typed: string): string =>
   typed.toUpperCase().replace(/[\s-]/g, '')
+
+/** The link that opens Shoppy with a code ready to use: `https://host/?join=ABCDEFGHJKLM`. */
+export const inviteUrl = (code: string, origin: string): string =>
+  `${origin}/?join=${encodeURIComponent(code)}`
+
+/** The code in a `?join=` query string, or null when it is missing or cannot be a code (the rules accept 10 to 20 characters). */
+export function readInviteFromQuery(search: string): string | null {
+  const typed = new URLSearchParams(search).get('join')
+  if (!typed) return null
+  const code = normalizeInviteCode(typed)
+  const valid =
+    code.length >= 10 && code.length <= 20 && [...code].every((c) => INVITE_ALPHABET.includes(c))
+  return valid ? code : null
+}

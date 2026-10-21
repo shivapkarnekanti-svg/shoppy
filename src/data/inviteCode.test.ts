@@ -4,7 +4,9 @@ import {
   generateInviteCode,
   INVITE_ALPHABET,
   INVITE_LENGTH,
+  inviteUrl,
   normalizeInviteCode,
+  readInviteFromQuery,
 } from './inviteCode'
 
 // Copied from validCode() in firestore.rules. Every generated code must pass it.
@@ -27,5 +29,17 @@ describe('invite codes', () => {
   it('formats in groups of four and still normalizes back', () => {
     expect(formatInviteCode('ABCDEFGHJKLM')).toBe('ABCD EFGH JKLM')
     expect(normalizeInviteCode('abcd efgh-jklm')).toBe('ABCDEFGHJKLM')
+  })
+  it('builds an invite link and reads the code back from it', () => {
+    const url = inviteUrl('ACDEFGHJKLMN', 'https://shoppy.example')
+    expect(url).toBe('https://shoppy.example/?join=ACDEFGHJKLMN')
+    expect(readInviteFromQuery(new URL(url).search)).toBe('ACDEFGHJKLMN')
+  })
+  it('accepts spaced or lower-case codes and refuses anything else', () => {
+    expect(readInviteFromQuery('?join=acde%20fghj%20klmn')).toBe('ACDEFGHJKLMN')
+    expect(readInviteFromQuery('')).toBeNull()
+    expect(readInviteFromQuery('?join=SHORT')).toBeNull()
+    expect(readInviteFromQuery('?join=<script>alert(1)</script>')).toBeNull()
+    expect(readInviteFromQuery('?join=BBBBBBBBBBBB')).toBeNull()
   })
 })

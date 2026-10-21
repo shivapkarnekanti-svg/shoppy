@@ -4,8 +4,10 @@ import { App } from './App'
 import { startAppCheck } from './firebase'
 import './styles.css'
 import { applyTheme, getTheme } from './theme'
+import { captureInvite } from './data/pendingInvite'
 import { startRipples } from './ui/ripple'
 
+captureInvite()
 applyTheme(getTheme())
 startRipples()
 

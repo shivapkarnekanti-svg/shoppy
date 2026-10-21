@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { createFamily, InvalidInviteError, joinFamily } from '../data/familyActions'
 import { Field, Shell, SignOutLink } from '../auth/AuthScreens'
+import { clearPendingInvite, pendingInvite } from '../data/pendingInvite'
 import { LIMITS } from '../data/types'
 
 interface Props {
@@ -15,8 +16,10 @@ type Mode = 'choose' | 'create' | 'join'
 
 /** First sign-in (or after leaving or being removed): create a family or join one. Never both. */
 export default function OnboardingScreen({ uid, email, displayName, done }: Props) {
-  const [mode, setMode] = useState<Mode>('choose')
-  const [value, setValue] = useState('')
+  /** A code from an invite link opens the join form with the code filled in. */
+  const [invited] = useState(() => pendingInvite() !== '')
+  const [mode, setMode] = useState<Mode>(invited ? 'join' : 'choose')
+  const [value, setValue] = useState(pendingInvite)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -34,6 +37,7 @@ export default function OnboardingScreen({ uid, email, displayName, done }: Prop
     try {
       if (mode === 'create') await createFamily(who, value)
       else await joinFamily(who, value)
+      clearPendingInvite()
       await done()
     } catch (err) {
       setError(
@@ -63,6 +67,7 @@ export default function OnboardingScreen({ uid, email, displayName, done }: Prop
   const creating = mode === 'create'
   return (
     <Shell title={creating ? 'Create a family' : 'Join with code'}>
+      {invited && !creating && <p>You have been invited. Check the code, then join.</p>}
       <form onSubmit={(e) => void submit(e)}>
         <Field
           label={creating ? 'Family name' : 'Invite code'}
