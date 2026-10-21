@@ -8,6 +8,8 @@ import {
   parseAdd,
   route,
   spokenToAt,
+  spokenToList,
+  splitQuantity,
   stripCommand,
   type RoutableItem,
 } from './index'
@@ -331,6 +333,45 @@ describe('spokenToAt', () => {
     expect(spokenToAt('milk', stores)).toBe('milk')
     expect(spokenToAt('at costco', stores)).toBe('at costco')
     expect(spokenToAt('milk at co', stores)).toBe('milk at co')
+  })
+})
+
+describe('spoken forms', () => {
+  const stores = [
+    { id: 'c', name: 'Costco', sortOrder: 0 },
+    { id: 't', name: "Trader Joe's", sortOrder: 1 },
+  ]
+  it('finds a store despite a speech-to-text slip', () => {
+    expect(spokenToAt('honey at Trader Joes', stores)).toBe('honey @traderjoes')
+    expect(spokenToAt('honey at Trader Jo', stores)).toBe('honey @traderjo')
+    expect(spokenToAt('milk at Costko', stores)).toBe('milk @costco')
+    expect(spokenToAt('naan at Trader Joos', stores)).toBe('naan @traderjoes')
+    expect(spokenToAt('kale at Joes', stores)).toBe('kale @joes')
+    expect(spokenToAt('milk at Cosco', stores)).toBe('milk @costco')
+    expect(spokenToAt('milk at Walmart', stores)).toBe('milk at Walmart')
+    expect(spokenToAt('milk at home', stores)).toBe('milk at home')
+  })
+  it('reads number words and common spoken amounts as quantities', () => {
+    expect(splitQuantity('three apples')).toEqual({ rest: 'apples', quantity: '3' })
+    expect(splitQuantity('Two dozen eggs')).toEqual({ rest: 'eggs', quantity: '2 dozen' })
+    expect(splitQuantity('a couple of onions')).toEqual({ rest: 'onions', quantity: '2' })
+    expect(splitQuantity('couple onions')).toEqual({ rest: 'onions', quantity: '2' })
+    expect(splitQuantity('half a kilo rice')).toEqual({ rest: 'rice', quantity: '1/2 kilo' })
+    expect(splitQuantity('2 lb chicken')).toEqual({ rest: 'chicken', quantity: '2 lb' })
+    expect(splitQuantity('500 g paneer')).toEqual({ rest: 'paneer', quantity: '500 g' })
+    expect(splitQuantity('half a dozen eggs')).toEqual({ rest: 'eggs', quantity: 'half a dozen' })
+    expect(splitQuantity('one')).toEqual({ rest: 'one', quantity: '' })
+    expect(splitQuantity('milk')).toEqual({ rest: 'milk', quantity: '' })
+  })
+  it('splits several spoken items and gives each the named store', () => {
+    expect(spokenToList('milk, eggs and bread from Costco', stores)).toBe(
+      'milk @costco, eggs @costco, bread @costco',
+    )
+    expect(spokenToList('milk and eggs', stores)).toBe('milk, eggs')
+    expect(spokenToList('milk, eggs, and bread', stores)).toBe('milk, eggs, bread')
+    expect(spokenToList('honey at Trader Joe', stores)).toBe('honey @traderjoe')
+    expect(spokenToList('2 milk', stores)).toBe('2 milk')
+    expect(spokenToList('1,5 kg rice', stores)).toBe('1,5 kg rice')
   })
 })
 

@@ -261,3 +261,9 @@ Work is split into tracks with **disjoint files** so sessions can run side by si
 - Wave 1, three sessions: "Read PROGRESS.md, do F1." / "Read PROGRESS.md, do F2." / "Read PROGRESS.md, do F4a."
 - Then: "Read PROGRESS.md, do F3." Then: "Read PROGRESS.md, do F5." Then F6 when you are ready.
 - Each session ticks its own box and leaves a 1-2 line status here. They do not edit each other's boxes, to avoid clashes; if a status line is needed, append it under the box.
+
+## Bundle size and spoken parsing (2026-10-20)
+
+- `re2js` (Firestore 13 pipeline regex engine, unused by Shoppy) is aliased to `src/stubs/re2js.ts` in `vite.config.ts`: JS total 299.8 -> 255.7 KB gz of 300. If a Firebase upgrade misbehaves, remove the alias first. Not deployed yet.
+- Spoken parsing (`src/routing`): `spokenToAt` tolerates store typos ("Costko", "Trader Joos"), `splitQuantity` reads number words, "a couple of", "half a kilo" and kilo/gram units, `spokenToList` splits "milk, eggs and bread from Costco" into a list for the paste preview.
+- verify: 206 unit, 61 rules, 103 of 104 e2e. `m5.spec.ts` "same item added by two people, one offline, merges" is flaky (also fails on the code before these changes, about 1 in 6); the other 103 pass.

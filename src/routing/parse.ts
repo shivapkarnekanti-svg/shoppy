@@ -45,6 +45,41 @@ export function parseAdd(typed: string, stores: NamedStore[]): Parsed {
     : { text, storeId: null, unmatched: m[1]! }
 }
 
+/** Edit distance, capped: the number of single-letter changes between two short words. */
+function distance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(
+        prev[j]! + 1,
+        cur[j - 1]! + 1,
+        prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+      )
+    }
+    prev = cur
+  }
+  return prev[b.length]!
+}
+
+/** The store whose name (or one of its words) is within a typo or two of what was heard. */
+function closeStore(token: string, stores: NamedStore[]): NamedStore | undefined {
+  if (token.length < 4) return undefined
+  const allowed = token.length >= 7 ? 2 : 1
+  return stores.find((s) =>
+    [
+      letters(s.name),
+      ...s.name
+        .toLowerCase()
+        .split(/\s+/)
+        .map(letters)
+        .filter((w) => w.length >= 4),
+    ].some(
+      (w) => distance(token, w.slice(0, token.length)) <= allowed || distance(token, w) <= allowed,
+    ),
+  )
+}
+
 /**
  * Turns a spoken "honey at Trader Joe's" into "honey @traderjoes" when the words after the last
  * "at", "from", "in" or "for" name a store (at least 3 letters, same matching as "@store").
@@ -53,6 +88,25 @@ export function parseAdd(typed: string, stores: NamedStore[]): Parsed {
 export function spokenToAt(heard: string, stores: NamedStore[]): string {
   const m = /^(.*\S)\s+(?:at|from|in|for)\s+(?:the\s+)?(\S.*)$/i.exec(heard.trim())
   const token = m ? letters(m[2]!) : ''
-  if (!m || token.length < 3 || !stores.some((s) => fits(token, s.name))) return heard
-  return `${m[1]} @${token}`
+  if (!m || token.length < 3) return heard
+  if (stores.some((s) => fits(token, s.name))) return `${m[1]} @${token}`
+  const near = closeStore(token, stores)
+  return near ? `${m[1]} @${letters(near.name)}` : heard
+}
+
+/**
+ * Splits a spoken sentence with several items ("milk, eggs and bread from Costco") into a
+ * comma list and gives each piece the store that was named at the end. One item is returned as
+ * `spokenToAt` would. The preview sheet lets the user fix a wrong split ("mac and cheese").
+ */
+export function spokenToList(heard: string, stores: NamedStore[]): string {
+  const withStore = spokenToAt(heard, stores)
+  const m = /^(.*?)(?:\s+(@\S+))?$/.exec(withStore)
+  const pieces = (m?.[1] ?? '')
+    .split(/,\s+(?:and\s+)?|\s+and\s+/i)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (pieces.length < 2) return withStore
+  const store = m?.[2]
+  return pieces.map((p) => (store && !/\s@\S+$/.test(p) ? `${p} ${store}` : p)).join(', ')
 }
