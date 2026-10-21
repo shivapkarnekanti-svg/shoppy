@@ -268,14 +268,14 @@
   gap: 8px;
 }
 .st-hide {
-  margin-left: auto;
-  border: 0;
+  flex-basis: 100%;
+  border: 1px solid var(--line);
   background: none;
-  color: var(--fg);
+  color: var(--c-red, #d33);
   font-weight: 600;
 }
 .st-restore {
-  margin-left: auto;
+  flex-basis: 100%;
 }
 
 /* People */
