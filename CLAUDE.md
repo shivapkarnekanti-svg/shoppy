@@ -8,9 +8,8 @@ Read `PROGRESS.md` first, then `SPEC.md` only as needed. Don't read node_modules
 - `npm run emulators`: Firebase Auth and Firestore emulators (needs Java 21+)
 - `npm test`: Vitest unit tests
 - `npm run test:rules`: rules tests on the emulator
-- `npm run test:e2e`: Playwright against the emulators only
-- `npm run build`: production build plus bundle-size check
-- `npm run verify`: lint, typecheck, unit, rules, e2e, build, size, audit. **Must pass before every commit.**
+- `npm run test:e2e`: Playwright against the emulators only (`test:e2e:quick`: one phone size, half the time)
+- `npm run verify`: lint, typecheck, unit, rules, e2e, build, size, audit. **Must pass before a `mN-done` tag, a deploy, or a merge.**
 
 ## Stack
 
@@ -37,4 +36,4 @@ Creating the Firebase project or ID, Firestore location, any deploy, deleting da
 
 ## Conventions
 
-Conventional Commits. Tag `mN-done` per milestone. Commit only when verify passes. Keep this file under 40 lines.
+Conventional Commits. Tag `mN-done` per milestone. Before each commit: lint, typecheck, unit tests and the touched e2e specs pass. Keep this file under 40 lines.
