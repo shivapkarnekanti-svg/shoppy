@@ -16,6 +16,7 @@ it('shows the sign-in form when signed out', () => {
   expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
   expect(screen.getByLabelText('Email')).toBeTruthy()
   expect(screen.getByLabelText('Password')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy()
 })
 
 it('shows only the check-your-email screen to an unverified user', () => {
