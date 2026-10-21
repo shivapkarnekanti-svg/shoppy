@@ -1,6 +1,12 @@
 import { Timestamp } from 'firebase/firestore'
 import { expect, it } from 'vitest'
-import { groupEntries, summarize, type WithId } from './group'
+import {
+  groupEntries,
+  orderedActiveStores,
+  summarize,
+  withDropPlaceholders,
+  type WithId,
+} from './group'
 import type { Entry, Store } from './types'
 
 const store = (id: string, sortOrder: number): WithId<Store> => ({
@@ -59,6 +65,30 @@ it('keeps a row in place when it is checked', () => {
       [store('a', 0)],
     )[0]?.entries.map((e) => e.id)
   expect(rows(true)).toEqual(rows(false))
+})
+
+it('uses one order for the card row and the sections, archived stores hidden from the row', () => {
+  const stores = [store('c', 2), { ...store('x', 0), archived: true }, store('a', 1), store('b', 1)]
+  expect(orderedActiveStores(stores).map((s) => s.id)).toEqual(['a', 'b', 'c'])
+  const groups = groupEntries(
+    [entry('1', 'c'), entry('2', 'a'), entry('3', 'x'), entry('4', null)],
+    stores,
+  )
+  expect(groups.map((g) => g.key)).toEqual(['a', 'c', 'x', 'none'])
+  const cards = orderedActiveStores(stores).map((s) => s.id)
+  const sections = groups.filter((g) => g.store && !g.store.archived).map((g) => g.key)
+  expect(cards.filter((id) => sections.includes(id))).toEqual(sections)
+})
+
+it('adds empty drop placeholders in store order, keeping no-store last', () => {
+  const stores = [store('a', 0), store('b', 1), store('c', 2)]
+  const groups = withDropPlaceholders(
+    groupEntries([entry('1', 'b'), entry('2', null)], stores),
+    stores,
+  )
+  expect(groups.map((g) => g.key)).toEqual(['a', 'b', 'c', 'none'])
+  expect(groups[0]?.entries).toEqual([])
+  expect(groups[1]?.entries).toHaveLength(1)
 })
 
 it('summarizes open items and the real stores that have some', () => {

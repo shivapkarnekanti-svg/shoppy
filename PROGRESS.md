@@ -17,6 +17,15 @@ M6 acceptance also needs iPhone, so do not tag m6-done until the iPhone and next
 
 Session note: this session reports model claude-sonnet-5-5 although the user asked for Opus for M6 part 2; the switch never took effect. Three commits carry a wrong "Claude Opus 5.5" trailer. Harmless, not rewritten.
 
+## Requirements 001-006: built, phone checks pending (2026-10-20)
+
+Plan: requirements/BUILD-PLAN.md. T1-T7 done and committed (feat(ui): paste a list, long-press drag, shorter rows, Use with AI). Status in requirements/README.md is "Built, phone checks pending". Not pushed, not deployed.
+
+- T7 results: lint, typecheck, 201 unit, 61 rules clean. E2E (2 viewports) green spec by spec; a full run on this slow PC hit 30 s timeouts in unrelated specs (m6, r4, r9, smoke) that all pass when re-run with --workers=1 (load flake, not code). Build: JS 299.6 KB gz of 300, so only 0.4 KB headroom: the next feature must cut something first.
+- Fixes in T7: row-height CSS was also shrinking shop-mode check targets (now scoped to the .group selector); ListPreview chunk is preloaded with ItemSheet so paste works offline; e2e selectors (emoji in store names, two Copy buttons, strict toast text, Not now prompt, wait for stores before @costco).
+- Row heights (e2e in Chromium, 390 and 412 px): plain row 40 px (was 56 by CSS), check target 44 x 40. The built-in browser pane measurement was not done (needs emulators plus sign-in); the e2e numbers stand in.
+- Open for the user on phones: Android and iPhone long-press feel, tap accuracy on shorter rows, a real answer from Claude, Gemini and ChatGPT pasted into the add box, 200% text size. Untested: rows with note or added-by wrapping at 200%.
+
 ## UX fixes (U1): done 2026-10-20 (waves 1-3)
 
 Spec: docs/05-ux-fixes-technical-design.md. Run prompt: docs/06-ux-fixes-run-prompt.md. Not deployed, not pushed.

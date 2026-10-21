@@ -40,7 +40,7 @@ test('a new user creates a family and becomes its admin', async ({ page }) => {
   // The admin sees the invite code and its controls.
   await openFamilyTab(page)
   await expect(page.getByText(spaced(code))).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Copy/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy invite code' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Regenerate' })).toBeVisible()
   // An admin cannot leave: a family always has one.
   await expect(page.getByRole('button', { name: 'Leave family' })).toHaveCount(0)

@@ -7,6 +7,7 @@ import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
 import { readySession } from './sessionOf'
 import { StoresTab } from './StoresTab'
+import { UseWithAi } from './UseWithAi'
 import './settings.css'
 
 // Admin tools (family list, invites, backup) are only downloaded when an admin opens the tab.
@@ -91,6 +92,7 @@ export default function SettingsScreen({ actor, role, stores, itemCount, onOpenI
                 <AdminSection actor={actor} stores={stores} />
               </Suspense>
             )}
+            <UseWithAi stores={stores} />
             {role !== 'admin' && <LeaveSection actor={actor} role={role} />}
             <section aria-labelledby="account-h" className="st-section">
               <h3 id="account-h">Account</h3>

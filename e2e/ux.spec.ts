@@ -125,6 +125,36 @@ test('shopping mode: no delete, Done shopping always on, per-item move chips, tr
   await expect(page.getByRole('checkbox', { name: 'milk' })).toHaveCount(0)
 })
 
+test('shopping mode: ticking the last item moves no row, the progress line says so (#003)', async ({
+  page,
+}) => {
+  await start(page)
+  for (const name of ['milk', 'eggs', 'bread @costco']) await addItem(page, name)
+  await expect(region(page, /Costco/).getByRole('checkbox')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Shop at Costco' }).click()
+  const rows = page.locator('.shoprow')
+  await expect(rows).toHaveCount(3)
+  const progress = page.getByTestId('trip-progress-text')
+  await expect(progress).toHaveText('0 of 3 in cart')
+
+  const top = async (i: number) => (await rows.nth(i).boundingBox())?.y
+  const firstBefore = await top(0)
+  const lastBefore = await top(2)
+
+  const boxes = page.locator('.shoprow').getByRole('checkbox')
+  for (let i = 0; i < 3; i++) await boxes.nth(i).click()
+
+  await expect(progress).toHaveText('Everything is in the cart')
+  await expect(page.locator('p.empty', { hasText: 'Everything is in the cart' })).toHaveCount(0)
+  expect(await top(0)).toBe(firstBefore)
+  expect(await top(2)).toBe(lastBefore)
+
+  await boxes.nth(0).click()
+  await expect(progress).toHaveText('2 of 3 in cart')
+  expect(await top(0)).toBe(firstBefore)
+  expect(await top(2)).toBe(lastBefore)
+})
+
 test('Forget this item removes it from the remembered items (#11)', async ({ page }) => {
   await start(page)
   await addItem(page, 'okra')

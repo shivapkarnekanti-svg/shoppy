@@ -399,3 +399,31 @@
     animation-duration: 100ms;
   }
 }
+
+/* Use with AI */
+.st-prompt {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.st-copy {
+  width: 100%;
+  min-height: 48px;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.st-steps {
+  margin: 0;
+  padding-left: 1.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}

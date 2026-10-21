@@ -57,6 +57,42 @@ export function addEntry(
   return ref.id
 }
 
+/**
+ * Adds several entries from a pasted list in ONE batch (max 30 rows, far under the 500 limit).
+ * Same fields as `addEntry`; never awaited, so it works offline and the listeners show the rows at
+ * once. Returns the new entry ids in row order. Rows are `{ text, quantity, storeId }`.
+ */
+export function addEntries(
+  a: Actor,
+  rows: { text: string; quantity: string; storeId: string | null }[],
+): string[] {
+  if (rows.length === 0) return []
+  const batch = writeBatch(a.db)
+  const ids = rows.map((r) => {
+    const ref = doc(col(a, 'entries'))
+    batch.set(ref, {
+      itemId: null,
+      displayText: r.text,
+      storeId: r.storeId,
+      quantity: r.quantity,
+      note: '',
+      addedBy: a.uid,
+      addedByName: a.name,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      updatedBy: a.uid,
+      checked: false,
+      checkedBy: null,
+      checkedAt: null,
+      deletedAt: null,
+    })
+    return ref.id
+  })
+  countWrites(rows.length)
+  void batch.commit()
+  return ids
+}
+
 export function editEntry(
   a: Actor,
   id: string,
@@ -299,5 +335,18 @@ export function reorderStores(a: Actor, ordered: { id: string; sortOrder: number
   })
   if (n === 0) return
   countWrites(n)
+  void batch.commit()
+}
+
+/**
+ * Writes explicit `sortOrder` values to the given stores in ONE batch, never awaited. Unlike
+ * `reorderStores` it touches only the listed stores (so archived stores are left alone). Pass the
+ * `changes` from `movedStoreOrders`, or its `undo` list to put the old values back.
+ */
+export function setStoreOrders(a: Actor, values: { id: string; sortOrder: number }[]): void {
+  if (values.length === 0) return
+  const batch = writeBatch(a.db)
+  for (const v of values) batch.update(storeRef(a, v.id), { sortOrder: v.sortOrder, ...stamp(a) })
+  countWrites(values.length)
   void batch.commit()
 }

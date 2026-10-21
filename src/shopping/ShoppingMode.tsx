@@ -156,8 +156,8 @@ export default function ShoppingMode({
         </header>
 
         <div className="trip-progress">
-          <p>
-            {inCart.length} of {total} in cart
+          <p aria-live="polite" data-testid="trip-progress-text">
+            {full ? 'Everything is in the cart' : `${inCart.length} of ${total} in cart`}
           </p>
           <TripStatus pending={syncing} offline={offline} />
           <div
@@ -183,7 +183,6 @@ export default function ShoppingMode({
           <p className="empty">{`Nothing to buy at ${store.name} right now.`}</p>
         ) : (
           <>
-            {toBuy.length === 0 && <p className="empty">Everything is in the cart.</p>}
             <ul aria-labelledby="shop-heading" className="trip-list">
               {present.map((p) => (
                 <ShopRow

@@ -14,6 +14,31 @@ export interface Group {
 export const inStoreOrder = (stores: WithId<Store>[]): WithId<Store>[] =>
   [...stores].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
 
+/**
+ * The one shared list for the store card row AND the list sections: archived stores hidden, then
+ * `inStoreOrder`. Both must be built from this so they always read in the same order.
+ */
+export const orderedActiveStores = (stores: WithId<Store>[]): WithId<Store>[] =>
+  inStoreOrder(stores.filter((s) => !s.archived))
+
+/**
+ * Groups for a drag: the real groups plus an empty placeholder group for every active store that
+ * has no items, in store order, "No store" still last (also as an empty placeholder, so items can
+ * be dropped there). Placeholders have `entries: []`.
+ */
+export function withDropPlaceholders(groups: Group[], stores: WithId<Store>[]): Group[] {
+  const byKey = new Map(groups.map((g) => [g.key, g]))
+  const slots: Group[] = orderedActiveStores(stores).map(
+    (store) => byKey.get(store.id) ?? { key: store.id, store, entries: [], open: 0 },
+  )
+  // Groups of archived stores (they still show their items) keep their place after the active ones.
+  const known = new Set(slots.map((g) => g.key))
+  const rest = groups.filter((g) => g.store && !known.has(g.key))
+  const none = groups.filter((g) => !g.store)
+  if (none.length === 0) none.push({ key: 'none', store: null, entries: [], open: 0 })
+  return [...slots, ...rest, ...none]
+}
+
 const created = (e: Entry) => e.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER
 
 /**
@@ -21,7 +46,11 @@ const created = (e: Entry) => e.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER
  * entries stay oldest first, checked or not, so ticking one never moves it.
  */
 export function groupEntries(entries: WithId<Entry>[], stores: WithId<Store>[]): Group[] {
-  const ordered = inStoreOrder(stores)
+  // Active stores in card order, then archived ones (their items stay visible), then "No store".
+  const ordered = [
+    ...orderedActiveStores(stores),
+    ...inStoreOrder(stores.filter((s) => s.archived)),
+  ]
   const known = new Set(ordered.map((s) => s.id))
   const slots: { key: string; store: WithId<Store> | null }[] = [
     ...ordered.map((store) => ({ key: store.id, store })),

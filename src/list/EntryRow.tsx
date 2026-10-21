@@ -7,6 +7,10 @@ import { timeAgo, within } from '../time'
 import { Check } from '../ui/Check'
 import { usePresence, type Presence } from '../ui/motion'
 import { RowRouter, type RowRoute } from './Prompts'
+import type { LongPressDrag } from './useLongPressDrag'
+
+/** `bind` from useLongPressDrag (a stable function), spread on the row's `li`. */
+export type PressBind = LongPressDrag['bind']
 
 /** What a row needs to hand back to the list. Every function keeps its identity between renders. */
 export interface RowActions {
@@ -31,6 +35,8 @@ interface Props extends RowActions {
   route?: RowRoute
   /** Active stores in Settings order, for the "Where do you buy" chips. */
   stores: WithId<Store>[]
+  /** Long press to move the item (see useLongPressDrag). */
+  press?: PressBind
 }
 
 const HOUR_MS = 3_600_000
@@ -47,7 +53,10 @@ export const EntryRow = memo(function EntryRow(p: Props) {
   const newcomer = entry.addedBy !== p.uid && within(entry.createdAt, HOUR_MS)
   const style = { '--store': p.color } as CSSProperties
   return (
-    <li className={`row-wrap${leaving ? ' leaving' : ''}`}>
+    <li
+      className={`row-wrap${leaving ? ' leaving' : ''}`}
+      {...(p.press && !leaving ? p.press(entry.id) : undefined)}
+    >
       <div
         className={`row-inner row${entry.checked ? ' done' : ''}${p.phase === 'enter' ? ' row-enter' : ''}`}
         style={style}
@@ -68,8 +77,6 @@ export const EntryRow = memo(function EntryRow(p: Props) {
           onClick={() => p.onOpen(entry.id)}
         >
           <span className="name row-name">{entry.displayText}</span>
-          {entry.quantity && <span className="qty">{formatQty(entry.quantity)}</span>}
-          {entry.note && <span className="meta note">{entry.note}</span>}
           {newcomer && (
             <span className="meta added">
               <span className="avatar-sm" aria-hidden="true">
@@ -78,6 +85,8 @@ export const EntryRow = memo(function EntryRow(p: Props) {
               added {timeAgo(entry.createdAt)}
             </span>
           )}
+          {entry.quantity && <span className="qty">{formatQty(entry.quantity)}</span>}
+          {entry.note && <span className="meta note">{entry.note}</span>}
         </button>
         {p.route && !leaving && (
           <RowRouter
@@ -101,14 +110,35 @@ interface GroupProps extends RowActions {
   routing: ReadonlyMap<string, RowRoute>
   stores: WithId<Store>[]
   flash: { id: string; n: number } | null
+  press?: PressBind
+  /** This section is a drop target while an item is dragged (the id is its group key). */
+  droppable?: boolean
+  /** The dragged item is over this section. */
+  over?: boolean
 }
 
 /** One store's heading and rows. Rows that appear or leave animate (see `usePresence`). */
-export function GroupSection({ group: g, uid, routing, stores, flash, ...actions }: GroupProps) {
+export function GroupSection({
+  group: g,
+  uid,
+  routing,
+  stores,
+  flash,
+  press,
+  droppable,
+  over,
+  ...actions
+}: GroupProps) {
   const rows = usePresence(g.entries, (e) => e.id)
   const color = g.store ? `var(--c-${g.store.color})` : 'var(--accent)'
   return (
-    <section className="group" aria-labelledby={`g-${g.key}`}>
+    <section
+      className="group"
+      aria-labelledby={`g-${g.key}`}
+      data-drop-target={droppable ? g.key : undefined}
+      data-over={over ? '' : undefined}
+      style={droppable ? ({ '--drop-color': color } as CSSProperties) : undefined}
+    >
       <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
         <span className="gicon" aria-hidden="true">
           {g.store?.emoji || (g.store ? '' : '•')}
@@ -117,6 +147,7 @@ export function GroupSection({ group: g, uid, routing, stores, flash, ...actions
         {g.store ? g.store.name : 'No store'}
         <span className="count">{g.open}</span>
       </h2>
+      {g.entries.length === 0 && droppable && <p className="drop-placeholder">Drop here</p>}
       <ul>
         {rows.map((r) => (
           <EntryRow
@@ -128,6 +159,7 @@ export function GroupSection({ group: g, uid, routing, stores, flash, ...actions
             flash={flash?.id === r.key ? flash.n : 0}
             route={routing.get(r.key)}
             stores={stores}
+            press={press}
             {...actions}
           />
         ))}

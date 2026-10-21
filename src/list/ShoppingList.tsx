@@ -6,12 +6,15 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent,
+  type CSSProperties,
   type FormEvent,
 } from 'react'
 import { signOut } from 'firebase/auth'
 import { database } from '../database'
 import { services } from '../firebase'
 import {
+  addEntries,
   addEntry,
   clearEntries,
   editEntry,
@@ -22,10 +25,17 @@ import {
   setChecked,
   setDeleted,
   setQuantity,
+  setStoreOrders,
 } from '../data/actions'
 import type { Actor } from '../data/actions'
 import { findDuplicates, findOpenSame } from '../data/duplicates'
-import { groupEntries, inStoreOrder, summarize, type WithId } from '../data/group'
+import {
+  groupEntries,
+  orderedActiveStores,
+  summarize,
+  withDropPlaceholders,
+  type WithId,
+} from '../data/group'
 import { addQuantities, formatQty } from '../data/quantity'
 import { suggestItems, type Suggestion } from '../data/suggest'
 import { useFamilyData } from '../data/useFamilyData'
@@ -41,6 +51,7 @@ import {
   splitQuantity,
   stripCommand,
 } from '../routing'
+import { looksLikeList, markOnList, parseList, type ParsedRow } from '../routing/parseList'
 import { Icon } from '../ui/icons'
 import { reducedMotion, withTransition } from '../ui/motion'
 import { UndoToast, type ToastMsg } from '../ui/UndoToast'
@@ -50,18 +61,25 @@ import { ClearListDialog } from './ClearListDialog'
 import { Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
+import { DragLayer } from './DragLayer'
 import { GroupSection } from './EntryRow'
 import type { EntryFields } from './ItemSheet'
 import { PromptPanel, type Draft, type Prompt, type RowRoute } from './Prompts'
+import { movedStoreOrders, useLongPressDrag, type DragKind } from './useLongPressDrag'
 import './list.css'
 
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
 const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
 const ItemSheet = lazy(() => import('./ItemSheet'))
+const ListPreview = lazy(() => import('./ListPreview'))
 
 const UNDO_MS = 8000
 const FLASH_MS = 1000
+/** Gap between store cards (px), used for the shift while a card is dragged. */
+const CARD_GAP = 12
+/** Same flex size the CSS gives `.storecard`; the slot around a card carries it instead. */
+const CARD_SLOT = 'max(8.5rem, calc((100% - 24px) / 3))'
 
 interface Props {
   uid: string
@@ -86,6 +104,25 @@ const withoutRoute = (m: Routing, id: string): Routing => {
   return next
 }
 
+/**
+ * The page itself scrolls, not a box. This stands in for a scroll container so the drag hook can
+ * auto-scroll the window; the bottom edge is the top of the add bar, which covers the page there.
+ */
+const PAGE_SCROLL: { current: HTMLElement | null } = {
+  current: {
+    getBoundingClientRect: () => {
+      const bar = document.querySelector('.addwrap')?.getBoundingClientRect().top
+      return new DOMRect(0, 0, window.innerWidth, Math.min(window.innerHeight, bar ?? 1e9))
+    },
+    get scrollTop() {
+      return window.scrollY
+    },
+    set scrollTop(v: number) {
+      window.scrollTo(0, v)
+    },
+  } as unknown as HTMLElement,
+}
+
 export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const { stores, entries, items, loaded, error, fromCache, pending } = useFamilyData(familyId)
   const offline = useOffline(fromCache)
@@ -107,6 +144,16 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const [sheetId, setSheetId] = useState<string | null>(null)
   const [lastSheet, setLastSheet] = useState<WithId<Entry> | undefined>(undefined)
   const [confirmClear, setConfirmClear] = useState(false)
+  /** The pasted-list preview, while it is open. */
+  const [preview, setPreview] = useState<{ rows: ParsedRow[]; overflow: number } | null>(null)
+  /** A pasted list shows flattened in the one-line box; this keeps the real line breaks. */
+  const pasted = useRef<{ flat: string; full: string } | null>(null)
+  const homeRef = useRef<HTMLElement>(null)
+  const cardsRef = useRef<HTMLDivElement>(null)
+  /** Which kind of drag is running, so the other kind stays off. */
+  const [busy, setBusy] = useState<DragKind | null>(null)
+  /** What the screen reader hears after a drag ends. */
+  const [dragNote, setDragNote] = useState('')
   /** An element to focus once it exists again (a moved row remounts under its new store). */
   const restore = useRef<{ id: string; until: number } | null>(null)
   /** Where focus goes once the item sheet has finished closing (null = back on the row). */
@@ -125,9 +172,11 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     void navigator.storage?.persist?.()
   }, [])
   useEffect(() => () => window.clearTimeout(flashTimer.current), [])
-  // Fetch the item sheet once the list is up, so it also opens when the phone is offline.
+  // Fetch the item sheet and the paste preview once the list is up, so it also opens when the phone is offline.
   useEffect(() => {
-    if (loaded) void import('./ItemSheet')
+    if (!loaded) return
+    void import('./ItemSheet')
+    void import('./ListPreview')
   }, [loaded])
   // Back button: go to the view that was saved with the history entry. Going into or out of
   // shopping mode crossfades (View Transition).
@@ -160,13 +209,14 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     }
   }, [entries, loaded, fromCache, pending, actor])
 
-  const active = useMemo(() => stores.filter((s) => !s.archived), [stores])
+  // One ordering for the card row, the sections and every picker: Settings order, active only.
+  const cards = useMemo(() => orderedActiveStores(stores), [stores])
+  const active = cards
   const activeIds = useMemo(() => new Set(active.map((s) => s.id)), [active])
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores])
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const groups = useMemo(() => groupEntries(entries, stores), [entries, stores])
   const totals = useMemo(() => summarize(groups), [groups])
-  const cards = useMemo(() => inStoreOrder(active), [active])
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
 
   // Row handlers read the latest state from here, so they can keep one identity (memoized rows).
@@ -221,6 +271,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   // What the typed text will become: "2 atta @indian" is quantity "2", item "atta", Indian store.
   const parsed = useMemo(() => parseAdd(text, active), [text, active])
   const typed = parsed.text.trim()
+  const listy = useMemo(() => looksLikeList(text), [text])
   const parts = useMemo(() => splitQuantity(typed), [typed])
   const found = useMemo(() => (typed ? match(normalize(typed).name, items) : null), [typed, items])
   const chosenStore = parsed.storeId ?? pick
@@ -266,6 +317,33 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     inputRef.current?.focus()
   }
 
+  /** Parse a list and open the "Add N items?" sheet. Nothing is written until the user confirms. */
+  function openPreview(source: string) {
+    const list = parseList(source, active)
+    if (list.rows.length === 0) return
+    const open = entries.filter((e) => !e.checked)
+    setPreview({ rows: markOnList(list.rows, open), overflow: list.overflow })
+  }
+  function onPaste(e: ClipboardEvent<HTMLInputElement>) {
+    const full = e.clipboardData.getData('text')
+    if (!looksLikeList(full)) return
+    e.preventDefault()
+    const flat = full.trim().replace(/\s*[\r\n]+\s*/g, '; ')
+    pasted.current = { flat, full }
+    setText(flat)
+    setPick(undefined)
+    setPicking(false)
+    openPreview(full)
+  }
+  function addPicked(picked: { text: string; quantity: string; storeId: string | null }[]) {
+    addEntries(actor, picked)
+    pasted.current = null
+    setText('')
+    setPreview(null)
+    showToast(`Added ${picked.length} ${picked.length === 1 ? 'item' : 'items'}`)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
   /** The same item is already open on the list: add to its quantity instead of a second row. */
   function mergeInto(existing: WithId<Entry>, quantity: string) {
     const previous = existing.quantity
@@ -288,6 +366,12 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   /** Never waits and never locks the input: an item with no store lands in "No store" and asks there. */
   function submit(e: FormEvent) {
     e.preventDefault()
+    // More than one item (line breaks, commas): show the preview instead of adding.
+    const source = pasted.current?.flat === text ? pasted.current.full : text
+    if (looksLikeList(source)) {
+      openPreview(source)
+      return
+    }
     if (!typed) return
     const { rest, quantity } = parts
     const draft: Draft = {
@@ -491,6 +575,98 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       ? guess.primaryStoreId
       : null
   }
+  // Long press to move an item to another store, or a store card to another place.
+  const itemsOpen = view.kind === 'list' && !sheetId && !confirmClear && !preview
+  const entryById = new Map(entries.map((e) => [e.id, e]))
+  const itemDrag = useLongPressDrag({
+    kind: 'item',
+    enabled: itemsOpen && busy !== 'store',
+    containerRef: homeRef,
+    scrollRef: PAGE_SCROLL,
+    axis: 'y',
+    isValidTarget: (sourceId, targetId) => {
+      const e = entryById.get(sourceId)
+      if (!e || targetId === (e.storeId ?? 'none')) return false
+      return targetId === 'none' || activeIds.has(targetId)
+    },
+    onStart: () => {
+      setBusy('item')
+      setDragNote('')
+    },
+    onDrop: (sourceId, targetId) => {
+      setBusy(null)
+      const e = entryById.get(sourceId)
+      if (!e) return
+      const to = targetId === 'none' ? null : targetId
+      moveTo(e, to)
+      setDragNote(`Moved ${e.displayText} to ${(to && storeById.get(to)?.name) || 'No store'}.`)
+    },
+    onCancel: (sourceId) => {
+      setBusy(null)
+      setDragNote(`${entryById.get(sourceId)?.displayText ?? 'Item'} not moved.`)
+    },
+  })
+  const storeDrag = useLongPressDrag({
+    kind: 'store',
+    enabled: itemsOpen && busy !== 'item' && cards.length > 1,
+    containerRef: homeRef,
+    scrollRef: cardsRef,
+    axis: 'x',
+    isValidTarget: (sourceId, targetId) => sourceId !== targetId && activeIds.has(targetId),
+    onStart: () => {
+      setBusy('store')
+      setDragNote('')
+    },
+    onDrop: (sourceId, targetId) => {
+      setBusy(null)
+      const to = cards.findIndex((c) => c.id === targetId)
+      const { changes, undo } = movedStoreOrders(cards, sourceId, to)
+      if (changes.length === 0) return
+      setStoreOrders(actor, changes)
+      const name = storeById.get(sourceId)?.name ?? 'Store'
+      setDragNote(`Moved ${name} to position ${to + 1} of ${cards.length}.`)
+      showToast(`Moved ${name}`, { label: 'Undo', run: () => setStoreOrders(actor, undo) })
+    },
+    onCancel: () => {
+      setBusy(null)
+      setDragNote('Store not moved.')
+    },
+  })
+  const itemState = itemDrag.drag
+  const storeState = storeDrag.drag
+  const dragged = itemState ?? storeState
+  const overIndex = storeState?.overId ? cards.findIndex((c) => c.id === storeState.overId) : -1
+  const dragAnnouncement = (() => {
+    if (itemState) {
+      const name = entryById.get(itemState.sourceId)?.displayText ?? 'item'
+      const over = itemState.overId ? (storeById.get(itemState.overId)?.name ?? 'No store') : null
+      return over ? `Picked up ${name}. Over ${over}.` : `Picked up ${name}. Drag to a store.`
+    }
+    if (storeState) {
+      const name = storeById.get(storeState.sourceId)?.name ?? 'store'
+      return overIndex >= 0
+        ? `Picked up ${name}. Position ${overIndex + 1} of ${cards.length}.`
+        : `Picked up ${name}. Drag to a new place.`
+    }
+    return dragNote
+  })()
+  const dragLabel = (() => {
+    if (itemState?.overId) return `Move to ${storeById.get(itemState.overId)?.name ?? 'No store'}`
+    if (storeState && overIndex >= 0) return `Move to position ${overIndex + 1}`
+    return null
+  })()
+  /** While a card is dragged the cards between it and the target slide over to make a gap. */
+  const cardShift = (i: number): string | undefined => {
+    if (!storeState || overIndex < 0) return undefined
+    const from = cards.findIndex((c) => c.id === storeState.sourceId)
+    if (from < 0) return undefined
+    const w = storeState.el.offsetWidth + CARD_GAP
+    if (from < overIndex && i > from && i <= overIndex) return `translateX(${-w}px)`
+    if (from > overIndex && i >= overIndex && i < from) return `translateX(${w}px)`
+    return undefined
+  }
+  const shownGroups = itemState ? withDropPlaceholders(groups, stores) : groups
+
   const shopStore = view.kind === 'shop' ? storeById.get(view.storeId) : undefined
   const toast = (
     <UndoToast
@@ -563,7 +739,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           <ItemsScreen actor={actor} items={items} stores={stores} entries={entries} />
         </Suspense>
       ) : (
-        <main className="list">
+        <main className="list" ref={homeRef}>
           {error && (
             <p className="error" role="alert">
               Could not load the list. Check your connection.
@@ -585,8 +761,16 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   ? 'Nothing to buy'
                   : `${totals.items} ${totals.items === 1 ? 'item' : 'items'} · ${totals.stores} ${totals.stores === 1 ? 'store' : 'stores'}`}
               </p>
-              <div className="storecards" role="group" aria-label="Store cards" tabIndex={0}>
-                {cards.map((store) => {
+              <div
+                className="storecards"
+                role="group"
+                aria-label="Store cards"
+                tabIndex={0}
+                ref={cardsRef}
+                data-drag-area="cards"
+                aria-disabled={itemState ? true : undefined}
+              >
+                {cards.map((store, i) => {
                   const g = groupByKey.get(store.id)
                   const open = g?.open ?? 0
                   const meta = g
@@ -606,18 +790,43 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                       <span className="smeta">{meta}</span>
                     </>
                   )
-                  return g ? (
-                    <button
+                  const cardStyle: CSSProperties = {
+                    flex: '1 1 auto',
+                    transform: cardShift(i),
+                    transition: reducedMotion()
+                      ? undefined
+                      : 'transform var(--dur-fast) var(--ease-standard)',
+                  }
+                  return (
+                    // The slot stays put while the card inside slides, so hit-testing is steady.
+                    <div
                       key={store.id}
-                      type="button"
-                      className="storecard"
-                      onClick={(e) => go({ kind: 'shop', storeId: store.id }, e.currentTarget)}
+                      data-drop-target={store.id}
+                      data-over={storeState?.overId === store.id ? '' : undefined}
+                      style={
+                        {
+                          display: 'flex',
+                          flex: `0 0 ${CARD_SLOT}`,
+                          scrollSnapAlign: 'start',
+                          '--drop-color': `var(--c-${store.color})`,
+                        } as CSSProperties
+                      }
+                      {...storeDrag.bind(store.id)}
                     >
-                      {face}
-                    </button>
-                  ) : (
-                    <div key={store.id} className="storecard empty">
-                      {face}
+                      {g ? (
+                        <button
+                          type="button"
+                          className="storecard"
+                          style={cardStyle}
+                          onClick={(e) => go({ kind: 'shop', storeId: store.id }, e.currentTarget)}
+                        >
+                          {face}
+                        </button>
+                      ) : (
+                        <div className="storecard empty" style={cardStyle}>
+                          {face}
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -628,17 +837,26 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             <p className="empty fade-in">Nothing on the list. Add your first item below.</p>
           )}
 
-          {groups.map((g) => (
-            <GroupSection
-              key={g.key}
-              group={g}
-              uid={uid}
-              routing={routing}
-              stores={cards}
-              flash={flash}
-              {...rowActions}
-            />
-          ))}
+          <div
+            data-drag-area="list"
+            aria-disabled={storeState ? true : undefined}
+            style={{ display: 'grid', gap: 16 }}
+          >
+            {shownGroups.map((g) => (
+              <GroupSection
+                key={g.key}
+                group={g}
+                uid={uid}
+                routing={routing}
+                stores={cards}
+                flash={flash}
+                press={itemDrag.bind}
+                droppable={Boolean(itemState) && (g.key === 'none' || activeIds.has(g.key))}
+                over={itemState?.overId === g.key}
+                {...rowActions}
+              />
+            ))}
+          </div>
 
           <div className="addwrap">
             {toast}
@@ -654,7 +872,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   onDone={() => setPrompt(null)}
                 />
               )}
-              {typed && (
+              {typed && !listy && (
                 <div className="assist-group assist-in">
                   {suggestions.length > 0 && (
                     <Suggestions
@@ -694,6 +912,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   autoCapitalize="none"
                   enterKeyHint="done"
                   onChange={(e) => setText(e.target.value)}
+                  onPaste={onPaste}
                 />
                 {voice.supported && (
                   <button
@@ -712,7 +931,24 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
               </form>
             </div>
           </div>
+          <DragLayer
+            drag={dragged}
+            pointer={itemState ? itemDrag.pointer : storeDrag.pointer}
+            announcement={dragAnnouncement}
+            label={dragLabel}
+          />
         </main>
+      )}
+      {preview && (
+        <Suspense fallback={null}>
+          <ListPreview
+            rows={preview.rows}
+            overflow={preview.overflow}
+            stores={active}
+            onAdd={addPicked}
+            onCancel={() => setPreview(null)}
+          />
+        </Suspense>
       )}
       {view.kind === 'list' && shownEntry && (
         <Suspense fallback={null}>

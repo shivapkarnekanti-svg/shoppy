@@ -97,6 +97,8 @@
   color: var(--accent);
 }
 .trip-progress > p {
+  /* Reserve one line so a longer message never moves the list. */
+  min-height: 1.5em;
   color: var(--fg);
   font-weight: 600;
 }

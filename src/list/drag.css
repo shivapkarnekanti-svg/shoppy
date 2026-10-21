@@ -1,0 +1,126 @@
+/*
+ * Long press drag (requirement 005). The Home container carries data-dragging="item" or "store"
+ * while a drag is active; everything below keys off that so no row re-renders.
+ *
+ * Markup contract for the wiring:
+ *   [data-press]         rows and store cards that can be pressed (set by bind())
+ *   [data-drop-target]   valid-looking drop zones (store sections, "Drop here" placeholders,
+ *                        the store card row items)
+ *   [data-over]          set on the drop target under the pointer (outline + highlight)
+ *   [data-drag-source]   the pressed element (set by the hook)
+ *   [data-drag-area="cards"|"list"]  the two regions that grey out; "cards" is the store card
+ *                        row, "list" is the item list. Greyed when it cannot accept the drag.
+ */
+
+/* Scroll still works before the hold; no selection or callout while pressing. */
+[data-press] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
+}
+[data-drag-area='cards'] [data-press] {
+  touch-action: pan-x;
+}
+
+/* Greyed out = not a valid target. Inert to pointer drops; the live region still speaks. */
+[data-drag-area] {
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+[data-dragging='item'] [data-drag-area='cards'],
+[data-dragging='store'] [data-drag-area='list'] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* The pressed element stays in place as a dimmed gap; the clone is what moves. */
+[data-drag-source] {
+  opacity: 0.35;
+}
+
+/* Valid target under the pointer: outline in the store colour (falls back to the accent). */
+[data-dragging] [data-drop-target][data-over] {
+  outline: 3px solid var(--drop-color, var(--accent));
+  outline-offset: 2px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--drop-color, var(--accent)) 12%, transparent);
+}
+
+/* Empty-store placeholder, only rendered while an item is dragged. */
+.drop-placeholder {
+  border: 2px dashed var(--field-line);
+  border-radius: 12px;
+  padding: 16px;
+  min-height: 44px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Floating copy: lift = slight scale and shadow, transform only. */
+.drag-clone {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+  margin: 0;
+  list-style: none;
+  transform-origin: 0 0;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  opacity: 0.96;
+  scale: 1.03;
+  animation: drag-lift var(--dur-fast) var(--ease-enter);
+}
+.drag-clone[hidden],
+.drag-label[hidden] {
+  display: none;
+}
+.drag-clone > * {
+  pointer-events: none;
+}
+@keyframes drag-lift {
+  from {
+    scale: 1;
+    box-shadow: 0 0 0 rgb(0 0 0 / 0);
+  }
+}
+
+/* "Move to Costco" label next to the pointer. Solid colours so contrast holds in both themes. */
+.drag-label {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 61;
+  pointer-events: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 70vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Visually hidden live region. */
+.drag-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-drag-area] {
+    transition: none;
+  }
+  .drag-clone {
+    animation: none;
+  }
+}
