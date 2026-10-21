@@ -135,14 +135,20 @@ export const EntryRow = memo(function EntryRow(p: Props) {
 })
 
 /** Fraction of the row's width a swipe must cover to delete. */
-const SWIPE_FRACTION = 0.35
+const SWIPE_FRACTION = 0.3
 /** Movement (px) before a gesture is called a swipe or a scroll. */
-const SWIPE_LOCK = 10
+const SWIPE_LOCK = 8
+/** A flick faster than this (px/ms) deletes once it has moved SWIPE_FLICK_MIN px. */
+const SWIPE_FLICK_SPEED = 0.5
+const SWIPE_FLICK_MIN = 40
+/** Slide-out and spring-back duration; matches drag.css. */
+const SWIPE_ANIM_MS = 160
 
 /**
  * Swipe left to delete, on the `li` (pointer events, so touch and mouse behave the same). The row
- * follows the finger over a red "Delete" area; letting go past ~35% of the width deletes, earlier
- * springs back. A mostly vertical move is a scroll and is ignored, and so is a row being dragged.
+ * follows the finger over a red "Delete" area; letting go past ~30% of the width, or with a quick
+ * flick, slides it out and deletes; earlier it springs back. A mostly vertical move is a scroll and
+ * is ignored, and so is a row being dragged.
  */
 function useSwipeDelete(onDelete: (id: string) => void, id: string) {
   const st = useRef<{
@@ -151,14 +157,24 @@ function useSwipeDelete(onDelete: (id: string) => void, id: string) {
     id: number
     locked: boolean
     li: HTMLElement
+    el: HTMLElement | null
+    /** Smoothed horizontal velocity (px/ms, negative = left) and the sample it came from. */
+    v: number
+    lx: number
+    lt: number
   } | null>(null)
   const swiped = useRef(false)
   const reset = () => {
-    const li = st.current?.li
-    const el = li?.querySelector<HTMLElement>('.row-inner')
-    if (el) el.style.transform = ''
-    li?.removeAttribute('data-swiping')
+    const s = st.current
     st.current = null
+    if (!s) return
+    const { li, el } = s
+    if (el) el.style.transform = ''
+    if (s.locked) {
+      // Spring back with the red area still behind the row until it is home.
+      li.setAttribute('data-swiping', 'back')
+      setTimeout(() => li.removeAttribute('data-swiping'), SWIPE_ANIM_MS + 40)
+    } else li.removeAttribute('data-swiping')
   }
   return {
     down: (e: PointerEvent<HTMLElement>) => {
@@ -169,6 +185,10 @@ function useSwipeDelete(onDelete: (id: string) => void, id: string) {
         id: e.pointerId,
         locked: false,
         li: e.currentTarget,
+        el: e.currentTarget.querySelector<HTMLElement>('.row-inner'),
+        v: 0,
+        lx: e.clientX,
+        lt: e.timeStamp,
       }
     },
     move: (e: PointerEvent<HTMLElement>) => {
@@ -177,8 +197,15 @@ function useSwipeDelete(onDelete: (id: string) => void, id: string) {
       const dx = e.clientX - s.x
       const dy = e.clientY - s.y
       if (!s.locked) {
-        if (Math.abs(dy) > SWIPE_LOCK && Math.abs(dy) > Math.abs(dx)) st.current = null
-        else if (dx < -SWIPE_LOCK && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        // Mostly vertical, or rightward: not ours.
+        if (
+          (Math.abs(dy) > SWIPE_LOCK && Math.abs(dy) > Math.abs(dx)) ||
+          (dx > SWIPE_LOCK && dx > Math.abs(dy))
+        ) {
+          st.current = null
+          return
+        }
+        if (dx < -SWIPE_LOCK && -dx >= Math.abs(dy)) {
           s.locked = true
           try {
             e.currentTarget.setPointerCapture(e.pointerId)
@@ -188,20 +215,36 @@ function useSwipeDelete(onDelete: (id: string) => void, id: string) {
           e.currentTarget.setAttribute('data-swiping', '')
         } else return
       }
-      const el = s.li.querySelector<HTMLElement>('.row-inner')
-      if (s.locked && el) el.style.transform = `translateX(${Math.min(0, dx)}px)`
+      const dt = e.timeStamp - s.lt
+      if (dt > 0) {
+        s.v = 0.6 * s.v + 0.4 * ((e.clientX - s.lx) / dt)
+        s.lx = e.clientX
+        s.lt = e.timeStamp
+      }
+      if (s.el) s.el.style.transform = `translateX(${Math.min(0, dx)}px)`
     },
     up: (e: PointerEvent<HTMLElement>) => {
       const s = st.current
       if (!s || e.pointerId !== s.id) return
-      const width = s.li.querySelector<HTMLElement>('.row-inner')?.offsetWidth ?? 0
-      const far = s.locked && s.x - e.clientX > width * SWIPE_FRACTION
-      if (s.locked) {
-        swiped.current = true
-        setTimeout(() => (swiped.current = false), 80)
-      }
-      reset()
-      if (far) onDelete(id)
+      if (!s.locked) return reset()
+      swiped.current = true
+      setTimeout(() => (swiped.current = false), 80)
+      const dist = s.x - e.clientX
+      const width = s.el?.offsetWidth ?? 0
+      const flicked = e.timeStamp - s.lt < 100 && s.v < -SWIPE_FLICK_SPEED && dist > SWIPE_FLICK_MIN
+      if (dist <= width * SWIPE_FRACTION && !flicked) return reset()
+      // Slide the rest of the way out; the list then shows the Undo strip.
+      const { li, el } = s
+      st.current = null
+      li.setAttribute('data-swiping', 'out')
+      if (el) el.style.transform = `translateX(-${width}px)`
+      onDelete(id)
+      // If the row is somehow still here (the delete did not happen), bring it back.
+      setTimeout(() => {
+        if (!li.isConnected || li.classList.contains('leaving')) return
+        if (el) el.style.transform = ''
+        li.removeAttribute('data-swiping')
+      }, 600)
     },
     cancel: reset,
     /** True for the click that follows a swipe, so it does not also open the item. */

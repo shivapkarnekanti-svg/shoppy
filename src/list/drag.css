@@ -128,6 +128,8 @@
 /* Swipe left to delete: the red area sits behind the row, shown only while swiping. */
 li.row-wrap {
   position: relative;
+  /* Horizontal moves belong to the swipe; the browser keeps only vertical scroll. */
+  touch-action: pan-y;
 }
 .swipe-bg {
   display: none;
@@ -146,4 +148,16 @@ li.row-wrap[data-swiping] .swipe-bg {
 li.row-wrap[data-swiping] .row-inner {
   background: var(--bg);
   transition: none;
+  will-change: transform;
+}
+/* Letting go: slide out (delete) or spring back; the red area stays until the row is home. */
+li.row-wrap[data-swiping='out'] .row-inner,
+li.row-wrap[data-swiping='back'] .row-inner {
+  transition: transform 160ms var(--ease-exit);
+}
+@media (prefers-reduced-motion: reduce) {
+  li.row-wrap[data-swiping='out'] .row-inner,
+  li.row-wrap[data-swiping='back'] .row-inner {
+    transition: none;
+  }
 }
