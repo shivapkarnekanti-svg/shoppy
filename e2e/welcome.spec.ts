@@ -9,6 +9,9 @@ test('a new device sees the welcome once, and Settings can show it again', async
 }, info) => {
   await joinFamily(page, 'Ada')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
+  // Reloading too early would lose the starter stores, which are written without waiting.
+  await expect(page.getByRole('button', { name: 'Set up starter stores' })).toHaveCount(0)
+  await expect(page.getByText('Synced')).toBeVisible()
   // Playwright marks the welcome as seen for every spec; this one starts as a fresh device.
   await page.evaluate(() => localStorage.removeItem('shoppy.welcomeSeen'))
   await page.reload()
