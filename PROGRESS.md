@@ -267,3 +267,9 @@ Work is split into tracks with **disjoint files** so sessions can run side by si
 - `re2js` (Firestore 13 pipeline regex engine, unused by Shoppy) is aliased to `src/stubs/re2js.ts` in `vite.config.ts`: JS total 299.8 -> 255.7 KB gz of 300. If a Firebase upgrade misbehaves, remove the alias first. Not deployed yet.
 - Spoken parsing (`src/routing`): `spokenToAt` tolerates store typos ("Costko", "Trader Joos"), `splitQuantity` reads number words, "a couple of", "half a kilo" and kilo/gram units, `spokenToList` splits "milk, eggs and bread from Costco" into a list for the paste preview.
 - verify: 206 unit, 61 rules, 103 of 104 e2e. `m5.spec.ts` "same item added by two people, one offline, merges" is flaky (also fails on the code before these changes, about 1 in 6); the other 103 pass.
+
+## Swipe delete, reorder, stepper (2026-10-21)
+
+Commit a4a3fe4, DEPLOYED 2026-10-21 (user said yes): rules and hosting to shoppy-winr. Live now: long-press drag (earlier commits, they were never deployed before), swipe left or press Delete to delete with an in-place "Deleted X · Undo" strip (8 s; the item sheet has no Delete button any more), drag a row onto another row of the same store to reorder (optional entry `sortKey`, rules allow it as a number), - / + quantity stepper at the top of the item sheet, no divider line between rows, dashed borders gone, add-box hint uses the family's own first store.
+- verify green: 221 unit, 61 rules, 110 e2e (2 viewports), JS 258.0 KB gz of 300, 0 vulnerabilities.
+- Not tried on a real phone or iPhone: swipe feel (iOS Safari), long-press drag and reorder, stepper tap size, Undo strip. Old installed PWAs show the "new version" notice first.
