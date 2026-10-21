@@ -109,3 +109,15 @@ it('movedEntryKey puts a row between its new neighbours and honours sortKey', ()
   const moved = [{ ...rows[0]!, sortKey: 40 }, rows[1]!, rows[2]!]
   expect(groupEntries(moved, [store('s', 0)])[0]!.entries.map((e) => e.id)).toEqual(['b', 'c', 'a'])
 })
+
+it('the list sections follow the store card order, also after a store is moved to the back', () => {
+  const entries = [entry('1', 'a'), entry('2', 'b'), entry('3', 'c')]
+  const order = (stores: WithId<Store>[]) => ({
+    cards: orderedActiveStores(stores).map((s) => s.id),
+    sections: groupEntries(entries, stores).map((g) => g.key),
+  })
+  const before = [store('a', 0), store('b', 1), store('c', 2)]
+  expect(order(before)).toEqual({ cards: ['a', 'b', 'c'], sections: ['a', 'b', 'c'] })
+  const after = [store('a', 2), store('b', 0), store('c', 1)]
+  expect(order(after)).toEqual({ cards: ['b', 'c', 'a'], sections: ['b', 'c', 'a'] })
+})

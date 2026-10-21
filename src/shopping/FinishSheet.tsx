@@ -123,11 +123,13 @@ export function FinishSheet({
             type="button"
             className="primary big"
             onClick={() => {
-              if (hasWork) finish()
+              // Always finish, even with nothing to clear: the store was visited, so it still
+              // goes to the back of the card row.
+              finish()
               close()
             }}
           >
-            {hasWork ? 'Finish trip' : 'Close'}
+            {hasWork ? 'Finish trip' : 'Done'}
           </button>
           <button type="button" className="link big" onClick={close}>
             Keep shopping

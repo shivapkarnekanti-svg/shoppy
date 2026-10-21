@@ -8,6 +8,7 @@ import type { Entry, Store } from '../data/types'
 const actions = vi.hoisted(() => ({
   setChecked: vi.fn(),
   writeTrip: vi.fn(),
+  setStoreOrders: vi.fn(),
 }))
 vi.mock('../data/actions', () => actions)
 
@@ -143,6 +144,17 @@ it('"Finish trip" keeps the unbought items by default, and writes one batch', ()
   expect(onBack).toHaveBeenCalledOnce()
 })
 
+it('"Finish trip" sends the shopped store to the back of the card row', () => {
+  mount(entries, [store, indian, third])
+  fireEvent.click(screen.getByRole('button', { name: 'Done shopping' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Finish trip' }))
+  expect(actions.setStoreOrders).toHaveBeenCalledWith(actor, [
+    { id: 's2', sortOrder: 0 },
+    { id: 's3', sortOrder: 1 },
+    { id: 's1', sortOrder: 2 },
+  ])
+})
+
 it('moves or removes unbought items as chosen, all in the same batch', () => {
   mount()
   fireEvent.click(screen.getByRole('button', { name: 'Done shopping' }))
@@ -266,16 +278,16 @@ it('shows an empty state when this store has nothing', () => {
   expect(screen.getByText(/Nothing to buy at Costco/)).toBeTruthy()
 })
 
-it('keeps "Done shopping" enabled with nothing ticked, and the sheet only closes', () => {
-  mount([entry({ id: 'milk' })])
+it('keeps "Done shopping" enabled with nothing ticked; finishing writes no trip but still reorders', () => {
+  mount([entry({ id: 'milk' })], [store, indian, third])
   const done = screen.getByRole('button', { name: 'Done shopping' }) as HTMLButtonElement
   expect(done.disabled).toBe(false)
   fireEvent.click(done)
   expect(screen.queryByRole('button', { name: 'Finish trip' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   expect(actions.writeTrip).not.toHaveBeenCalled()
-  expect(onBack).not.toHaveBeenCalled()
+  expect(actions.setStoreOrders).toHaveBeenCalledOnce()
+  expect(onBack).toHaveBeenCalledOnce()
 })
 
 it('offers a "Keep screen on" switch that remembers its state', () => {

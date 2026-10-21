@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { setChecked, writeTrip, type Actor } from '../data/actions'
-import { entryOrder, inStoreOrder, type WithId } from '../data/group'
+import { setChecked, setStoreOrders, writeTrip, type Actor } from '../data/actions'
+import { entryOrder, inStoreOrder, orderedActiveStores, type WithId } from '../data/group'
+import { movedStoreOrders } from '../list/useLongPressDrag'
 import { formatQty } from '../data/quantity'
 import type { Entry, Store } from '../data/types'
 import { countRender } from '../dev/counters'
@@ -110,6 +111,9 @@ export default function ShoppingMode({
         removed: plan.deleteIds.length - plan.cleared,
       })
     }
+    // A store that has been shopped goes to the back of the card row, so the next one is first.
+    const active = orderedActiveStores(stores)
+    setStoreOrders(actor, movedStoreOrders(active, store.id, active.length - 1).changes)
     onBack()
   }
 
