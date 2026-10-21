@@ -5,6 +5,7 @@ import type { Group, WithId } from '../data/group'
 import type { Entry, Store } from '../data/types'
 import { timeAgo, within } from '../time'
 import { Check } from '../ui/Check'
+import { Icon } from '../ui/icons'
 import { usePresence, type Presence } from '../ui/motion'
 import { RowRouter, type RowRoute } from './Prompts'
 import type { LongPressDrag } from './useLongPressDrag'
@@ -95,15 +96,10 @@ export const EntryRow = memo(function EntryRow(p: Props) {
           checked={entry.checked}
           onChange={(checked) => p.onCheck(entry.id, checked)}
         />
-        <button
-          type="button"
-          id={leaving ? undefined : `row-${entry.id}`}
-          className="body"
-          aria-haspopup="dialog"
-          onClick={() => p.onOpen(entry.id)}
-          onKeyDown={(e) => {
-            if (e.key === 'Delete') p.onDelete(entry.id)
-          }}
+        {/* Same as shop mode: touching the row ticks it. Details live behind the dots. */}
+        <label
+          htmlFor={leaving ? `gone-chk-${entry.id}` : `chk-${entry.id}`}
+          className="body ripple"
         >
           <span className="name row-name">{entry.displayText}</span>
           {newcomer && (
@@ -116,6 +112,19 @@ export const EntryRow = memo(function EntryRow(p: Props) {
           )}
           {entry.quantity && <span className="qty">{formatQty(entry.quantity)}</span>}
           {entry.note && <span className="meta note">{entry.note}</span>}
+        </label>
+        <button
+          type="button"
+          id={leaving ? undefined : `row-${entry.id}`}
+          className="more icon-btn"
+          aria-label={`${entry.displayText} details`}
+          aria-haspopup="dialog"
+          onClick={() => p.onOpen(entry.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'Delete') p.onDelete(entry.id)
+          }}
+        >
+          <Icon name="more" />
         </button>
         {p.route && !leaving && (
           <RowRouter

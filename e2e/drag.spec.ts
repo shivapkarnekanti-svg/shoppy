@@ -39,7 +39,7 @@ async function setup(page: Page) {
 
 test('long press an item and drop it on another store, then Undo', async ({ page }) => {
   await setup(page)
-  await lift(page, rowOf(page, 'milk').locator('button.body'))
+  await lift(page, rowOf(page, 'milk').locator('label.body'))
 
   // The drag has started: the card row greys out and every store is a target.
   await expect(home(page)).toHaveAttribute('data-dragging', 'item')
@@ -69,7 +69,7 @@ test('long press an item and drop it on another store, then Undo', async ({ page
 test('empty stores show a Drop here target while an item is dragged', async ({ page }) => {
   await setup(page)
   await expect(page.getByText('Drop here')).toHaveCount(0)
-  await lift(page, rowOf(page, 'milk').locator('button.body'))
+  await lift(page, rowOf(page, 'milk').locator('label.body'))
   // "No store" has no items, so it shows a placeholder, which accepts the drop.
   const none = sectionOf(page, 'No store')
   await expect(none.getByText('Drop here')).toBeVisible()
@@ -83,7 +83,7 @@ test('empty stores show a Drop here target while an item is dragged', async ({ p
 
 test('Escape or a drop outside any store cancels and moves nothing', async ({ page }) => {
   await setup(page)
-  await lift(page, rowOf(page, 'milk').locator('button.body'))
+  await lift(page, rowOf(page, 'milk').locator('label.body'))
   await expect(home(page)).toHaveAttribute('data-dragging', 'item')
   await page.keyboard.press('Escape')
   await expect(home(page)).not.toHaveAttribute('data-dragging', /.*/)
@@ -92,9 +92,14 @@ test('Escape or a drop outside any store cancels and moves nothing', async ({ pa
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('a quick tap on a row still opens the item sheet', async ({ page }) => {
+test('a quick tap on a row ticks it, like shop mode; the dots open the item sheet', async ({
+  page,
+}) => {
   await setup(page)
-  await rowOf(page, 'milk').locator('button.body').click()
+  await rowOf(page, 'milk').locator('label.body').click()
+  await expect(page.getByRole('checkbox', { name: 'milk' })).toBeChecked()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'milk details' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 

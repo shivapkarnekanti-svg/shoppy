@@ -152,7 +152,7 @@ test('routing: files known items, asks for unknown ones, learns, suggests, and o
 
   // Move one entry in the item sheet: the item learns the store without asking.
   await add('bread')
-  await page.getByRole('button', { name: 'bread', exact: true }).click()
+  await page.getByRole('button', { name: 'bread details' }).click()
   await page.getByRole('dialog', { name: /bread/ }).getByRole('button', { name: 'Costco' }).click()
   await expect(costco.getByRole('checkbox', { name: 'bread' })).toBeVisible()
   await add('bread')

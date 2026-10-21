@@ -49,7 +49,7 @@ test('home: the strike line is as wide as the word, the quantity stays at the ri
 
   // The quantity is still right-aligned (its right edge is near the row's right edge).
   const qtyBox = await box(milk.locator('.qty'))
-  expect(rowBox.x + rowBox.width - (qtyBox.x + qtyBox.width)).toBeLessThanOrEqual(16)
+  expect(rowBox.x + rowBox.width - (qtyBox.x + qtyBox.width)).toBeLessThanOrEqual(16 + 48) // the details dots sit at the very edge
 
   // A wrapping name: the element is not wider than the row, and wraps to two or more lines.
   const longName = rowOf(page, long).locator('.row-name')
@@ -60,8 +60,8 @@ test('home: the strike line is as wide as the word, the quantity stays at the ri
   expect(longBox.height).toBeGreaterThan(lineHeight * 1.5)
   expect(longBox.width).toBeLessThanOrEqual((await box(rowOf(page, long))).width)
 
-  // The tap target for the row did not shrink: the body button still fills the row.
-  const body = await box(milk.locator('button.body'))
+  // The tap target for the row did not shrink: the name label still fills the row.
+  const body = await box(milk.locator('label.body'))
   expect(body.width).toBeGreaterThan(rowBox.width / 2)
 })
 
@@ -78,8 +78,10 @@ test('home: a plain row is about 40 px tall and the check keeps its target', asy
   const checkBox = await box(check(page, 'milk'))
   expect(checkBox.width).toBeGreaterThanOrEqual(44)
   expect(checkBox.height).toBeGreaterThanOrEqual(40)
-  // The row is still tappable: tapping the name opens the item sheet.
-  await milk.locator('button.body').click()
+  // Tapping the name ticks the row (as in shop mode); the dots open the item sheet.
+  await milk.locator('label.body').click()
+  await expect(check(page, 'milk')).toBeChecked()
+  await milk.getByRole('button', { name: 'milk details' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
