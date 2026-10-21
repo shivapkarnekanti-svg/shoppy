@@ -1,10 +1,11 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import type { Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import type { Role, Store } from '../data/types'
 import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
+import type { Member } from './newMembers'
 import { SettingsGroup, SettingsRow } from './parts'
 import { PeoplePage } from './PeoplePage'
 import { readySession } from './sessionOf'
@@ -37,6 +38,9 @@ interface Props {
   /** The sub-page that is open, or undefined for the list of settings. */
   page?: SettingsPage
   onOpen: (page: SettingsPage) => void
+  /** Members who joined since the admin last looked, and how to say they were seen. */
+  newMembers: Member[]
+  onSeen: (members: Member[]) => void
 }
 
 export default function SettingsScreen({
@@ -47,10 +51,16 @@ export default function SettingsScreen({
   onOpenItems,
   page,
   onOpen,
+  newMembers,
+  onSeen,
 }: Props) {
   const family = useMembers(actor)
   const admin = role === 'admin'
   // Admin pages never open for a plain member, even from a saved history entry.
+  useEffect(() => {
+    if (admin && page === 'people' && family.loaded && !family.error)
+      onSeen(family.members.map((m) => ({ id: m.key, name: m.name })))
+  }, [admin, page, family.loaded, family.error, family.members, onSeen])
   const current = page && (admin || (page !== 'invite' && page !== 'backup')) ? page : undefined
 
   if (current) {
@@ -58,7 +68,9 @@ export default function SettingsScreen({
       <main className="list">
         <h2>{TITLES[current]}</h2>
         <div className="st-panel">
-          {current === 'people' && <PeoplePage actor={actor} role={role} family={family} />}
+          {current === 'people' && (
+            <PeoplePage actor={actor} role={role} family={family} fresh={newMembers} />
+          )}
           {current === 'stores' && <StoresPage actor={actor} stores={stores} />}
           {current === 'ai' && <UseWithAi stores={stores} />}
           <Suspense fallback={<p className="empty">Loading…</p>}>
@@ -90,6 +102,7 @@ export default function SettingsScreen({
           <SettingsRow
             label="People"
             value={family.loaded ? family.members.length : undefined}
+            dot={newMembers.length > 0}
             onClick={() => onOpen('people')}
           />
           {admin && <SettingsRow label="Invite someone" onClick={() => onOpen('invite')} />}

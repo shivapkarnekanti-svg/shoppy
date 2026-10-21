@@ -76,6 +76,7 @@ import './list.css'
 
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
 import type { SettingsPage } from '../settings/SettingsScreen'
+import { useNewMembers } from '../settings/newMembers'
 const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
 const ItemSheet = lazy(() => import('./ItemSheet'))
@@ -140,6 +141,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     () => ({ db: database(), uid, name: displayName, familyId }),
     [uid, familyId, displayName],
   )
+  const { fresh, markSeen } = useNewMembers(actor, role)
   const [text, setText] = useState('')
   /** A store picked on the preview chip: undefined = decide by the item, null = "Any store". */
   const [pick, setPick] = useState<string | null | undefined>(undefined)
@@ -819,6 +821,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             view.kind === 'list' && entries.length > 0 ? () => setConfirmClear(true) : undefined
           }
           onSignOut={() => void signOut(services().auth)}
+          notice={fresh.length > 0}
         />
       </header>
       <OfflineNotice offline={offline} />
@@ -833,6 +836,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             itemCount={items.length}
             page={view.page}
             onOpen={(page) => go({ kind: 'settings', page })}
+            newMembers={fresh}
+            onSeen={markSeen}
           />
         </Suspense>
       ) : view.kind === 'items' ? (

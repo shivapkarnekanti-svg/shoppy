@@ -3,6 +3,7 @@ import type { Actor } from '../data/actions'
 import type { Role } from '../data/types'
 import { removeMember } from '../data/familyActions'
 import { readySession } from './sessionOf'
+import type { Member } from './newMembers'
 import type { Family, Person } from './useMembers'
 
 const joinedText = (d: Date | null) =>
@@ -11,7 +12,19 @@ const joinedText = (d: Date | null) =>
     : ''
 
 /** Everyone in the family. Only the admin sees Remove; the rules enforce that too. */
-export function PeoplePage({ actor, role, family }: { actor: Actor; role: Role; family: Family }) {
+export function PeoplePage({
+  actor,
+  role,
+  family,
+  fresh,
+}: {
+  actor: Actor
+  role: Role
+  family: Family
+  fresh: Member[]
+}) {
+  // The notice stays while this page is open, even after the admin has been marked as having seen it.
+  const [announce] = useState(() => fresh.map((m) => m.name))
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,6 +55,11 @@ export function PeoplePage({ actor, role, family }: { actor: Actor; role: Role; 
 
   return (
     <>
+      {announce.length > 0 && (
+        <p role="status" className="st-new-note">
+          {announce.join(', ')} joined.
+        </p>
+      )}
       {family.error && <p role="alert">Could not load the family. Check your connection.</p>}
       <ul className="st-card st-people">
         {family.members.map((p) => (

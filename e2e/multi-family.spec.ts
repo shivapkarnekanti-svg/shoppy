@@ -154,3 +154,31 @@ test('two families are isolated from each other', async ({ page, browser }) => {
   expect(a.code).not.toBe(b.code)
   await otherContext.close()
 })
+
+test('the admin is told when someone joins, and the notice clears once People is opened', async ({
+  page,
+  browser,
+}) => {
+  await createFamily(page, 'Boss', 'Boss family')
+  const code = await inviteCodeOf('Boss family')
+  await expect(page.locator('.avatar-dot')).toHaveCount(0)
+
+  const guestContext = await browser.newContext({ viewport: page.viewportSize() })
+  await joinFamily(await guestContext.newPage(), 'Guest', code)
+  await guestContext.close()
+
+  // The check runs at most every 6 hours; pretend it has been that long, then bring the app forward.
+  await page.evaluate(() => {
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith('shoppy.membersChecked.')) localStorage.removeItem(k)
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(page.locator('.avatar-dot')).toBeVisible()
+
+  await openSettings(page)
+  await page.getByRole('button', { name: /^People/ }).click()
+  await expect(page.getByText('Guest joined.')).toBeVisible()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.locator('.avatar-dot')).toHaveCount(0)
+})

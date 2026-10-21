@@ -1322,3 +1322,17 @@ li.row-wrap.leaving {
   color: var(--accent);
   font-weight: 600;
 }
+
+.avatar {
+  position: relative;
+}
+.avatar-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+}

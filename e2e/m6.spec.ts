@@ -76,6 +76,7 @@ test('any member manages stores, but sees no admin tools', async ({ page }, info
 test('admin exports, then restores a deleted entry and a missing one from the file', async ({
   page,
 }, info) => {
+  test.setTimeout(60_000) // many steps, plus axe and screenshots in both themes twice
   await joinAsAdmin(page)
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   await add(page, 'milk')
@@ -84,6 +85,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
 
   await openSettings(page)
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-settings-hub`)
   await page.getByRole('button', { name: /^Backup & restore/ }).click()
   await expect(page.getByRole('heading', { name: 'Backup & restore' })).toBeVisible()

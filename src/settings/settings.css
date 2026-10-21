@@ -406,3 +406,10 @@
   height: auto;
   border-radius: 12px;
 }
+
+.st-new-note {
+  padding: 12px 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  font-weight: 600;
+}

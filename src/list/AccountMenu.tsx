@@ -6,10 +6,12 @@ interface Props {
   /** Leave out when there is nothing to clear (or the list is not showing). */
   onClearList?: () => void
   onSignOut: () => void
+  /** Something new in Settings (a member joined). */
+  notice?: boolean
 }
 
 /** Round avatar with the user's initial; opens a small menu with Settings, Clear list and Sign out. */
-export function AccountMenu({ name, onSettings, onClearList, onSignOut }: Props) {
+export function AccountMenu({ name, onSettings, onClearList, onSignOut, notice }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -45,11 +47,13 @@ export function AccountMenu({ name, onSettings, onClearList, onSignOut }: Props)
         onClick={() => setOpen(!open)}
       >
         {name.trim().charAt(0).toUpperCase() || '?'}
+        {notice && <span className="avatar-dot" aria-hidden="true" />}
       </button>
       {open && (
         <div className="menu" role="menu" aria-label={name}>
           <button type="button" role="menuitem" onClick={pick(onSettings)}>
             Settings
+            {notice && <span className="sr"> (a new member joined)</span>}
           </button>
           {onClearList && (
             <button type="button" role="menuitem" className="danger" onClick={pick(onClearList)}>
