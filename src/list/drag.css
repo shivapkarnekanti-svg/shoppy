@@ -137,13 +137,26 @@ li.row-wrap {
   inset: 0;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 20px;
-  background: var(--danger);
+  padding-right: 24px;
+  /* Pale until the swipe is far enough, then the full danger colour (see data-ready). */
+  background: color-mix(in srgb, var(--danger) 55%, var(--bg));
   color: #fff;
-  font-weight: 600;
+  transition: background-color 120ms linear;
 }
 li.row-wrap[data-swiping] .swipe-bg {
   display: flex;
+}
+/* The bin grows and fades in with the swipe, then pops once it is far enough to delete. */
+.swipe-icon {
+  opacity: var(--swipe-p, 0);
+  scale: calc(0.5 + 0.5 * var(--swipe-p, 0));
+  transition: scale 140ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+li.row-wrap[data-ready] .swipe-bg {
+  background: var(--danger);
+}
+li.row-wrap[data-ready] .swipe-icon {
+  scale: 1.25;
 }
 li.row-wrap[data-swiping] .row-inner {
   background: var(--bg);
@@ -155,9 +168,22 @@ li.row-wrap[data-swiping='out'] .row-inner,
 li.row-wrap[data-swiping='back'] .row-inner {
   transition: transform 160ms var(--ease-exit);
 }
+/* Slide out fast, and the rows below close the gap straight away. */
+li.row-wrap[data-swiping='out'] .row-inner {
+  transition: transform 140ms cubic-bezier(0.4, 0, 1, 1);
+}
+li.row-wrap[data-swiping='out'].leaving {
+  transition-delay: 60ms;
+}
 @media (prefers-reduced-motion: reduce) {
   li.row-wrap[data-swiping='out'] .row-inner,
   li.row-wrap[data-swiping='back'] .row-inner {
     transition: none;
   }
+}
+
+/* A horizontal swipe is ours; never let the browser turn it into back/forward navigation. */
+html,
+body {
+  overscroll-behavior-x: none;
 }
