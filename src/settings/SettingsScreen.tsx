@@ -1,18 +1,32 @@
-import { lazy, Suspense, useRef, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import type { Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import type { Role, Store } from '../data/types'
 import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
+import { SettingsGroup, SettingsRow } from './parts'
+import { PeoplePage } from './PeoplePage'
 import { readySession } from './sessionOf'
-import { StoresTab } from './StoresTab'
+import { StoresPage } from './StoresPage'
 import { ThemePicker } from './ThemePicker'
 import { UseWithAi } from './UseWithAi'
+import { useMembers } from './useMembers'
 import './settings.css'
 
-// Admin tools (family list, invites, backup) are only downloaded when an admin opens the tab.
-const AdminSection = lazy(() => import('./AdminSection'))
+// Admin tools (invite, backup) are only downloaded when an admin opens them.
+const InvitePage = lazy(() => import('./AdminPages').then((m) => ({ default: m.InvitePage })))
+const BackupSection = lazy(() => import('./AdminPages').then((m) => ({ default: m.BackupSection })))
+
+export type SettingsPage = 'people' | 'invite' | 'stores' | 'ai' | 'backup'
+
+const TITLES: Record<SettingsPage, string> = {
+  people: 'People',
+  invite: 'Invite someone',
+  stores: 'Stores',
+  ai: 'Use with AI',
+  backup: 'Backup & restore',
+}
 
 interface Props {
   actor: Actor
@@ -20,100 +34,91 @@ interface Props {
   stores: WithId<Store>[]
   itemCount: number
   onOpenItems: () => void
+  /** The sub-page that is open, or undefined for the list of settings. */
+  page?: SettingsPage
+  onOpen: (page: SettingsPage) => void
 }
 
-const TABS = [
-  { id: 'stores', label: 'Stores' },
-  { id: 'family', label: 'Family & account' },
-] as const
-type TabId = (typeof TABS)[number]['id']
+export default function SettingsScreen({
+  actor,
+  role,
+  stores,
+  itemCount,
+  onOpenItems,
+  page,
+  onOpen,
+}: Props) {
+  const family = useMembers(actor)
+  const admin = role === 'admin'
+  // Admin pages never open for a plain member, even from a saved history entry.
+  const current = page && (admin || (page !== 'invite' && page !== 'backup')) ? page : undefined
 
-export default function SettingsScreen({ actor, role, stores, itemCount, onOpenItems }: Props) {
-  const [tab, setTab] = useState<TabId>('stores')
-  const refs = useRef<Record<TabId, HTMLButtonElement | null>>({ stores: null, family: null })
-
-  // Arrow keys move between the two tabs, as in a normal tab list.
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End')
-      return
-    e.preventDefault()
-    const next = e.key === 'ArrowLeft' || e.key === 'Home' ? TABS[0] : TABS[1]
-    setTab(next.id)
-    refs.current[next.id]?.focus()
+  if (current) {
+    return (
+      <main className="list">
+        <h2>{TITLES[current]}</h2>
+        <div className="st-panel">
+          {current === 'people' && <PeoplePage actor={actor} role={role} family={family} />}
+          {current === 'stores' && <StoresPage actor={actor} stores={stores} />}
+          {current === 'ai' && <UseWithAi stores={stores} />}
+          <Suspense fallback={<p className="empty">Loading…</p>}>
+            {current === 'invite' && <InvitePage actor={actor} family={family} />}
+            {current === 'backup' && <BackupSection actor={actor} />}
+          </Suspense>
+        </div>
+      </main>
+    )
   }
 
   return (
     <main className="list">
       <h2>Settings</h2>
-      <div
-        className="st-tabs"
-        role="tablist"
-        aria-label="Settings"
-        data-tab={tab}
-        onKeyDown={onKeyDown}
-      >
-        {/* The two tabs are equal columns, so the pill slides by exactly one column. */}
-        <span className="st-pill" aria-hidden="true" />
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              refs.current[t.id] = el
-            }}
-            type="button"
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div
-        key={tab}
-        className="st-panel"
-        role="tabpanel"
-        id={`panel-${tab}`}
-        aria-labelledby={`tab-${tab}`}
-      >
-        {tab === 'stores' ? (
-          <StoresTab
-            actor={actor}
-            stores={stores}
-            itemCount={itemCount}
-            onOpenItems={onOpenItems}
+      <div className="st-panel">
+        <div className="st-profile">
+          <span className="st-pavatar" aria-hidden="true">
+            {actor.name.charAt(0).toUpperCase()}
+          </span>
+          <span className="st-pwho">
+            <span className="st-pname">{actor.name}</span>
+            <span className="st-psub">
+              {admin ? 'Admin' : 'Member'}
+              {family.name && ` · ${family.name}`}
+            </span>
+          </span>
+        </div>
+        <SettingsGroup id="g-family" title="Family">
+          <SettingsRow
+            label="People"
+            value={family.loaded ? family.members.length : undefined}
+            onClick={() => onOpen('people')}
           />
-        ) : (
-          <>
-            {role === 'admin' && (
-              <Suspense fallback={<p className="empty">Loading…</p>}>
-                <AdminSection actor={actor} stores={stores} />
-              </Suspense>
-            )}
-            <UseWithAi stores={stores} />
-            <ThemePicker />
-            {role !== 'admin' && <LeaveSection actor={actor} role={role} />}
-            <section aria-labelledby="account-h" className="st-section">
-              <h3 id="account-h">Account</h3>
-              <button
-                type="button"
-                className="st-signout"
-                onClick={() => void signOut(services().auth)}
-              >
-                Sign out
-              </button>
-            </section>
-          </>
+          {admin && <SettingsRow label="Invite someone" onClick={() => onOpen('invite')} />}
+        </SettingsGroup>
+        <SettingsGroup id="g-lists" title="Lists">
+          <SettingsRow label="Stores" value={stores.length} onClick={() => onOpen('stores')} />
+          <SettingsRow label="Items the app remembers" value={itemCount} onClick={onOpenItems} />
+        </SettingsGroup>
+        <SettingsGroup id="g-app" title="App">
+          <ThemePicker />
+          <SettingsRow label="Use with AI" onClick={() => onOpen('ai')} />
+        </SettingsGroup>
+        {admin && (
+          <SettingsGroup id="g-data" title="Data">
+            <SettingsRow label="Backup & restore" onClick={() => onOpen('backup')} />
+          </SettingsGroup>
         )}
+        <SettingsGroup id="g-account" title="Account">
+          <button type="button" className="st-row" onClick={() => void signOut(services().auth)}>
+            Sign out
+          </button>
+          {!admin && <LeaveRow actor={actor} role={role} />}
+        </SettingsGroup>
       </div>
     </main>
   )
 }
 
-function LeaveSection({ actor, role }: { actor: Actor; role: Role }) {
+function LeaveRow({ actor, role }: { actor: Actor; role: Role }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -135,12 +140,16 @@ function LeaveSection({ actor, role }: { actor: Actor; role: Role }) {
   }
 
   return (
-    <section aria-labelledby="leave-h" className="st-section">
-      <h3 id="leave-h">Membership</h3>
-      <button type="button" disabled={busy} onClick={() => void leave()}>
+    <>
+      <button
+        type="button"
+        className="st-row st-danger"
+        disabled={busy}
+        onClick={() => void leave()}
+      >
         Leave family
       </button>
       {error && <p role="alert">{error}</p>}
-    </section>
+    </>
   )
 }

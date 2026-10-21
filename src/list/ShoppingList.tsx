@@ -75,6 +75,7 @@ import { movedStoreOrders, useLongPressDrag, type DragKind } from './useLongPres
 import './list.css'
 
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
+import type { SettingsPage } from '../settings/SettingsScreen'
 const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
 const ItemSheet = lazy(() => import('./ItemSheet'))
@@ -95,7 +96,10 @@ interface Props {
 }
 
 type View =
-  { kind: 'list' } | { kind: 'items' } | { kind: 'settings' } | { kind: 'shop'; storeId: string }
+  | { kind: 'list' }
+  | { kind: 'items' }
+  | { kind: 'settings'; page?: SettingsPage }
+  | { kind: 'shop'; storeId: string }
 const LIST: View = { kind: 'list' }
 
 /** The view saved in the browser history entry, so reload and the back button land in the right place. */
@@ -810,7 +814,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
         <SyncState pending={syncing} offline={offline} />
         <AccountMenu
           name={displayName}
-          onSettings={() => view.kind !== 'settings' && go({ kind: 'settings' })}
+          onSettings={() => (view.kind !== 'settings' || view.page) && go({ kind: 'settings' })}
           onClearList={
             view.kind === 'list' && entries.length > 0 ? () => setConfirmClear(true) : undefined
           }
@@ -827,6 +831,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             stores={stores}
             onOpenItems={() => go({ kind: 'items' })}
             itemCount={items.length}
+            page={view.page}
+            onOpen={(page) => go({ kind: 'settings', page })}
           />
         </Suspense>
       ) : view.kind === 'items' ? (

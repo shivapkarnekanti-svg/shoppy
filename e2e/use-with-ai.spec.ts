@@ -8,7 +8,7 @@ test('Settings shows the Use with AI prompt naming the stores', async ({ page },
   await joinFamily(page, 'Ada')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   await openSettings(page)
-  await page.getByRole('tab', { name: 'Family & account' }).click()
+  await page.getByRole('button', { name: 'Use with AI' }).click()
   const section = page.getByRole('region', { name: 'Use with AI' })
   await expect(section).toBeVisible()
   await expect(section.locator('.st-prompt')).toContainText('Use only these stores:')

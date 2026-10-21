@@ -56,7 +56,7 @@ export function InviteBlock({ code, busy, onRegenerate, onMessage, onError }: Pr
 
   return (
     <div className="st-invite">
-      <h4>Invite code</h4>
+      <h3>Invite code</h3>
       <p className="st-code">{formatInviteCode(code)}</p>
       <button
         type="button"

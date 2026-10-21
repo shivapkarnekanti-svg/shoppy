@@ -39,11 +39,10 @@ test('any member manages stores, but sees no admin tools', async ({ page }, info
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   await openSettings(page)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Family & account' }).click()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Backup' })).toHaveCount(0)
-  await expect(page.getByText('Invite code')).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Stores' }).click()
+  await expect(page.getByRole('button', { name: /Backup/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Invite someone' })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Stores/ }).click()
 
   // Add, rename, emoji, recolor, reorder, hide, restore.
   await page.getByRole('button', { name: 'Add store' }).click()
@@ -55,7 +54,7 @@ test('any member manages stores, but sees no admin tools', async ({ page }, info
   await expect(page.getByLabel('Name of Safeway Market')).toBeVisible()
   await page.getByLabel('Emoji for Safeway Market').fill('🛒')
   await page.getByLabel('Emoji for Safeway Market').blur()
-  await expect(page.locator('.st-toggle').nth(3)).toContainText('🛒')
+  await expect(page.locator('.st-storebtn').nth(3)).toContainText('🛒')
   await page
     .getByRole('group', { name: 'Color for Safeway Market' })
     .getByRole('button', { name: 'green' })
@@ -66,7 +65,7 @@ test('any member manages stores, but sees no admin tools', async ({ page }, info
       .getByRole('button', { name: 'green' }),
   ).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /^Move up Safeway Market/ }).click()
-  await expect(page.locator('.st-toggle').nth(2)).toContainText('Safeway Market')
+  await expect(page.locator('.st-storebtn').nth(2)).toContainText('Safeway Market')
   await page.getByRole('button', { name: /^Hide store Safeway Market/ }).click()
   await expect(page.getByText('Hidden. Restore to use it again.')).toBeVisible()
   await page.getByRole('button', { name: /^Restore Safeway Market/ }).click()
@@ -85,9 +84,8 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
 
   await openSettings(page)
-  await page.getByRole('tab', { name: 'Family & account' }).click()
-  await expect(page.getByRole('heading', { name: 'Backup' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Family' })).toBeVisible()
+  await page.getByRole('button', { name: /^Backup & restore/ }).click()
+  await expect(page.getByRole('heading', { name: 'Backup & restore' })).toBeVisible()
   await expect(page.getByText('Last: never')).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-settings-admin`)
 
@@ -107,6 +105,7 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
 
   // Lose one entry from the list (soft delete) and wipe another from the database.
   await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await swipeDelete(page, /^milk/)
   await expect(page.getByRole('checkbox', { name: 'milk' })).toHaveCount(0)
   const eggs = backup.entries.find((e) => e.displayText === 'eggs')!
@@ -114,11 +113,12 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toHaveCount(0)
 
   await openSettings(page)
-  await page.getByRole('tab', { name: 'Family & account' }).click()
+  await page.getByRole('button', { name: /^Backup & restore/ }).click()
   await page.getByLabel('Backup file').setInputFiles(file)
   await expect(page.getByRole('group', { name: 'Confirm import' })).toContainText('3 stores')
   await page.getByRole('button', { name: 'Import now' }).click()
   await expect(page.getByText('Import done.')).toBeVisible()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page.getByRole('checkbox', { name: 'milk' })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
@@ -130,7 +130,7 @@ test('admin refuses a file that is not a backup, and regenerates the invite code
 }) => {
   await joinAsAdmin(page)
   await openSettings(page)
-  await page.getByRole('tab', { name: 'Family & account' }).click()
+  await page.getByRole('button', { name: /^Backup & restore/ }).click()
   await page.getByLabel('Backup file').setInputFiles({
     name: 'nope.json',
     mimeType: 'application/json',
@@ -138,6 +138,8 @@ test('admin refuses a file that is not a backup, and regenerates the invite code
   })
   await expect(page.getByText(/not a Shoppy backup/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Import now' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Invite someone' }).click()
 
   const oldCode = await inviteCodeOf(FAMILY)
   await expect(page.getByText(spaced(oldCode))).toBeVisible()

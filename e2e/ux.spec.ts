@@ -196,13 +196,16 @@ test('settings: the emoji picker and the invite code (#26)', async ({ page }, in
   await createFamily(page, 'Priya', 'Rao family')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   await openSettings(page)
+  await page.getByRole('button', { name: /^Stores/ }).click()
   await page.getByRole('button', { name: 'Costco', exact: true }).click()
   await expect(
     page.getByRole('radiogroup', { name: /Quick emoji choices for Costco/ }),
   ).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-ux-emoji`)
 
-  await page.getByRole('tab', { name: 'Family & account' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Invite someone' }).click()
   const code = page.locator('.st-code')
   await expect(code).toHaveText(/^[A-Z2-9]{4} [A-Z2-9]{4} [A-Z2-9]{4}$/)
   expect((await code.textContent()) ?? '').not.toMatch(/[BS58]/)

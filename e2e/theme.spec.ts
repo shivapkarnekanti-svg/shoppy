@@ -11,7 +11,6 @@ const LIGHT = 'rgb(255, 255, 255)'
 
 async function openAppearance(page: Page) {
   await openSettings(page)
-  await page.getByRole('tab', { name: /Family/ }).click()
   await expect(page.getByRole('radio', { name: 'Dark' })).toBeVisible()
 }
 

@@ -25,7 +25,6 @@ test.beforeEach(resetEmulators)
 
 async function openFamilyTab(page: Page) {
   await openSettings(page)
-  await page.getByRole('tab', { name: 'Family & account' }).click()
 }
 
 test('a new user creates a family and becomes its admin', async ({ page }) => {
@@ -39,11 +38,12 @@ test('a new user creates a family and becomes its admin', async ({ page }) => {
 
   // The admin sees the invite code and its controls.
   await openFamilyTab(page)
+  // An admin cannot leave: a family always has one.
+  await expect(page.getByRole('button', { name: 'Leave family' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Invite someone' }).click()
   await expect(page.getByText(spaced(code))).toBeVisible()
   await expect(page.getByRole('button', { name: 'Copy invite code' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Regenerate' })).toBeVisible()
-  // An admin cannot leave: a family always has one.
-  await expect(page.getByRole('button', { name: 'Leave family' })).toHaveCount(0)
 })
 
 test('a new user joins with an invite code and is a plain member', async ({ page }) => {
@@ -55,7 +55,7 @@ test('a new user joins with an invite code and is a plain member', async ({ page
   await openFamilyTab(page)
   await expect(page.getByRole('button', { name: 'Leave family' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Regenerate' })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Backup' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Backup/ })).toHaveCount(0)
 })
 
 test('a wrong invite code is refused and nothing is created', async ({ page }) => {
@@ -112,6 +112,7 @@ test('an admin removes a member, who may then choose a family again', async ({ p
   const guestUid = await uidOf(email)
 
   await openFamilyTab(page)
+  await page.getByRole('button', { name: /^People/ }).click()
   await expect(page.getByText(email)).toBeVisible()
   await clickAndConfirm(page, page.getByRole('button', { name: /Remove (member )?Guest/ }))
   await expect(page.getByText(email)).toHaveCount(0)

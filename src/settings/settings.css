@@ -1,45 +1,8 @@
-/* Settings screen (R6). Colors come from the tokens in styles.css, so both themes work. */
+/* Settings: a grouped list that opens sub-pages. Colors come from the tokens in styles.css, so both themes work. */
 
-.st-tabs {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.st-tabs button {
-  position: relative;
-  z-index: 1;
-  border: 0;
-  background: none;
-  border-radius: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  transition: color var(--dur-fast) var(--ease-standard);
-}
-.st-tabs button[aria-selected='true'] {
-  color: var(--fg);
-}
-/* One pill under the selected tab; it slides one column (half the width, minus the gap). */
-.st-pill {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc((100% - 12px) / 2);
-  border-radius: 12px;
-  background: var(--line);
-  transition: transform var(--dur-base) var(--ease-standard);
-}
-.st-tabs[data-tab='family'] .st-pill {
-  transform: translateX(calc(100% + 4px));
-}
 .st-panel {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   animation: st-fade var(--dur-fast) var(--ease-standard);
 }
 @keyframes st-fade {
@@ -52,18 +15,29 @@
   font-size: 0.9375rem;
 }
 
-/* Sections and rows */
-.st-section {
+/* Profile, groups and rows */
+.st-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.st-group {
   display: grid;
   gap: 8px;
 }
-.st-section > h3 {
-  font-size: 0.9375rem;
-  color: var(--muted);
-  font-weight: 600;
+.st-caption {
   padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
-.st-card-list {
+.st-card {
   display: grid;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -78,61 +52,91 @@
   width: 100%;
   min-height: 56px;
   padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 0;
+  border-radius: 0;
+  background: none;
   font-size: 1rem;
   text-align: left;
 }
-.st-card-list .st-row {
-  border: 0;
-  border-radius: 0;
-}
-.st-card-list .st-row + .st-row {
+.st-card > * + * {
   border-top: 1px solid var(--line);
+}
+.st-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .st-row-end {
   display: inline-flex;
+  align-items: center;
   gap: 8px;
   color: var(--muted);
   font-size: 0.9375rem;
 }
-.st-signout {
-  min-height: 56px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--fg);
-  font-size: 1rem;
+.st-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.st-danger {
+  color: var(--c-red, #d33);
   font-weight: 600;
 }
+.st-static {
+  cursor: default;
+}
 
-/* Store cards */
-.st-list {
-  gap: 8px;
+/* Theme: three equal segments */
+.st-seg {
+  display: inline-grid;
+  grid-template-columns: repeat(3, auto);
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--line);
 }
-.st-card {
+.st-seg label {
   position: relative;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.st-seg input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.st-seg label:has(input:checked) {
   background: var(--surface);
+  font-weight: 600;
 }
-.st-card.open {
-  border-color: var(--accent);
+.st-seg label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
 }
-.st-card.archived .st-name {
-  color: var(--muted);
+
+/* Stores */
+.st-list {
+  gap: 0;
 }
-.st-card.drag {
-  z-index: 2;
-  border-color: var(--accent);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-}
-.st-dragging .st-collapse {
-  display: none;
-}
-.st-head {
+.st-store {
+  position: relative;
   display: flex;
   align-items: center;
+  background: var(--surface);
+}
+.st-store.archived .st-name {
+  color: var(--muted);
+}
+.st-store.drag {
+  z-index: 2;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
 }
 .st-grip {
   flex: none;
@@ -141,15 +145,14 @@
   width: 44px;
   min-height: 56px;
   color: var(--muted);
-  font-size: 1.25rem;
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
-.st-card.drag .st-grip {
+.st-store.drag .st-grip {
   cursor: grabbing;
 }
-.st-toggle {
+.st-storebtn {
   flex: 1;
   display: flex;
   align-items: center;
@@ -157,39 +160,17 @@
   min-height: 56px;
   padding: 8px 16px 8px 0;
   border: 0;
+  border-radius: 0;
   background: none;
   font-size: 1.0625rem;
   text-align: left;
 }
+.st-storebtn .icon {
+  color: var(--muted);
+}
 .st-name {
   flex: 1;
   overflow-wrap: anywhere;
-}
-.st-chev {
-  display: inline-flex;
-  color: var(--muted);
-  transition: transform var(--dur-base) var(--ease-standard);
-}
-.st-card.open .st-chev {
-  transform: rotate(180deg);
-}
-/* A store opens by height: the grid row grows from 0 to its content. */
-.st-collapse {
-  display: grid;
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  transition:
-    grid-template-rows var(--dur-fast) var(--ease-standard),
-    visibility 0s linear var(--dur-fast);
-}
-.st-card.open .st-collapse {
-  grid-template-rows: 1fr;
-  visibility: visible;
-  transition-delay: 0s;
-}
-.st-clip {
-  min-height: 0;
-  overflow: hidden;
 }
 .st-tag {
   padding: 2px 10px;
@@ -198,53 +179,54 @@
   font-size: 0.8125rem;
   color: var(--muted);
 }
-.st-tag.warn {
-  justify-self: start;
-  border-color: var(--c-orange);
-  color: var(--fg);
+.st-add {
+  min-height: 56px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--accent);
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
-.st-body {
+
+/* Store sheet */
+.st-sheetbody {
   display: grid;
   gap: 12px;
-  padding: 0 16px 16px 44px;
+  padding: 4px 16px 20px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.st-sheet-h {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
 }
 .st-grow {
   flex: 1;
 }
-.st-grow .field,
+.st-grow input,
+.st-emoji input {
+  width: 100%;
+}
 .st-emoji {
   flex: none;
-}
-.st-emoji {
   width: 5.5rem;
-}
-.st-emoji input,
-.st-grow input {
-  width: 100%;
 }
 .st-label {
   font-size: 0.875rem;
   color: var(--muted);
 }
-/* Eight swatches in one row, up to 44 px each; two rows of four on very narrow screens. */
 .st-colors {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 44px));
   justify-content: space-between;
   gap: 6px;
 }
-/* Inside a store card the row also uses the space under the drag handle. */
-.st-body .st-colors {
-  margin-left: -28px;
-}
 @media (max-width: 359px) {
   .st-colors {
     grid-template-columns: repeat(4, minmax(0, 44px));
     justify-content: start;
     gap: 12px;
-  }
-  .st-body .st-colors {
-    margin-left: 0;
   }
 }
 .st-emojis {
@@ -295,37 +277,9 @@
 .st-restore {
   margin-left: auto;
 }
-.st-add {
-  min-height: 56px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  background: none;
-  color: var(--accent);
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-.st-new,
-.st-invite,
-.st-preview {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.st-new .st-swatch {
-  border-color: var(--surface);
-}
-.st-invite h4 {
-  font-size: 1rem;
-}
 
-/* Family */
+/* People */
 .st-people {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
   gap: 0;
 }
 .st-people li {
@@ -333,9 +287,6 @@
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-}
-.st-people li + li {
-  border-top: 1px solid var(--line);
 }
 .st-pavatar {
   flex: none;
@@ -367,6 +318,20 @@
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+/* Invite and backup */
+.st-invite,
+.st-preview {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.st-invite h3 {
+  font-size: 1rem;
+}
 .st-share {
   min-height: 56px;
   border-radius: var(--radius);
@@ -378,7 +343,6 @@
   color: var(--fg);
   font-weight: 600;
 }
-
 .st-code {
   margin: 0.25rem 0 0.75rem;
   font-family: ui-monospace, monospace;
@@ -387,17 +351,19 @@
   word-break: break-all;
   user-select: all;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .st-pill,
-  .st-chev,
-  .st-collapse,
-  .st-tabs button {
-    transition: none;
-  }
-  .st-panel {
-    animation-duration: 100ms;
-  }
+.st-card-list {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.st-card-list > * + * {
+  border-top: 1px solid var(--line);
+}
+.st-section {
+  display: grid;
+  gap: 8px;
 }
 
 /* Use with AI */
@@ -428,28 +394,8 @@
   font-size: 0.9375rem;
 }
 
-.st-theme {
-  display: grid;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-.st-theme-opt {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 0 16px;
-  font-size: 1rem;
-  cursor: pointer;
-}
-.st-theme-opt + .st-theme-opt {
-  border-top: 1px solid var(--line);
-}
-.st-theme-opt input {
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--accent);
+@media (prefers-reduced-motion: reduce) {
+  .st-panel {
+    animation-duration: 100ms;
+  }
 }
