@@ -77,10 +77,12 @@ import './list.css'
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
 import type { SettingsPage } from '../settings/SettingsScreen'
 import { useNewMembers } from '../settings/newMembers'
+import { welcomeSeen } from '../welcome/welcomeFlag'
 const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
 const ItemSheet = lazy(() => import('./ItemSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
+const Welcome = lazy(() => import('../welcome/Welcome'))
 
 const UNDO_MS = 8000
 const FLASH_MS = 1000
@@ -142,6 +144,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     [uid, familyId, displayName],
   )
   const { fresh, markSeen } = useNewMembers(actor, role)
+  /** The welcome sheet: once per device, after the first stores exist; Settings can show it again. */
+  const [welcomeDone, setWelcomeDone] = useState(welcomeSeen)
+  const [welcomeAgain, setWelcomeAgain] = useState(false)
   const [text, setText] = useState('')
   /** A store picked on the preview chip: undefined = decide by the item, null = "Any store". */
   const [pick, setPick] = useState<string | null | undefined>(undefined)
@@ -826,6 +831,16 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       </header>
       <OfflineNotice offline={offline} />
       <InstallPrompt />
+      {(welcomeAgain || (!welcomeDone && loaded && stores.length > 0 && view.kind === 'list')) && (
+        <Suspense fallback={null}>
+          <Welcome
+            onClose={() => {
+              setWelcomeDone(true)
+              setWelcomeAgain(false)
+            }}
+          />
+        </Suspense>
+      )}
       {view.kind === 'settings' ? (
         <Suspense fallback={<p className="empty">Loading…</p>}>
           <SettingsScreen
@@ -838,6 +853,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             onOpen={(page) => go({ kind: 'settings', page })}
             newMembers={fresh}
             onSeen={markSeen}
+            onWelcome={() => setWelcomeAgain(true)}
           />
         </Suspense>
       ) : view.kind === 'items' ? (

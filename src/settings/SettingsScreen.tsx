@@ -41,6 +41,8 @@ interface Props {
   /** Members who joined since the admin last looked, and how to say they were seen. */
   newMembers: Member[]
   onSeen: (members: Member[]) => void
+  /** Shows the welcome sheet again. */
+  onWelcome: () => void
 }
 
 export default function SettingsScreen({
@@ -53,6 +55,7 @@ export default function SettingsScreen({
   onOpen,
   newMembers,
   onSeen,
+  onWelcome,
 }: Props) {
   const family = useMembers(actor)
   const admin = role === 'admin'
@@ -114,6 +117,7 @@ export default function SettingsScreen({
         <SettingsGroup id="g-app" title="App">
           <ThemePicker />
           <SettingsRow label="Use with AI" onClick={() => onOpen('ai')} />
+          <SettingsRow label="Show the welcome again" onClick={onWelcome} />
         </SettingsGroup>
         {admin && (
           <SettingsGroup id="g-data" title="Data">

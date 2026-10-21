@@ -20,7 +20,20 @@ export default defineConfig({
   },
   workers: 1,
   // Reduced motion keeps axe from sampling a sheet or scrim mid-fade (contrast reads 4.46 instead of 4.5).
-  use: { baseURL: 'http://localhost:4173', reducedMotion: 'reduce' },
+  // The welcome sheet is marked as seen, so it does not cover the screens the other specs test.
+  use: {
+    baseURL: 'http://localhost:4173',
+    reducedMotion: 'reduce',
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:4173',
+          localStorage: [{ name: 'shoppy.welcomeSeen', value: '1' }],
+        },
+      ],
+    },
+  },
   projects: [
     { name: 'pixel-390', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
     { name: 'pixel-412', use: { ...devices['Pixel 7'], viewport: { width: 412, height: 915 } } },
