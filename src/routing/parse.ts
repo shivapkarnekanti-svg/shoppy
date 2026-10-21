@@ -1,3 +1,5 @@
+import { stripCommand } from './normalize'
+
 interface NamedStore {
   id: string
   name: string
@@ -80,18 +82,61 @@ function closeStore(token: string, stores: NamedStore[]): NamedStore | undefined
   )
 }
 
+/** The @token for the words heard when they name a store (exact, prefix or a typo away), else null. */
+function storeToken(words: string, stores: NamedStore[]): string | null {
+  const token = letters(words)
+  if (token.length < 3) return null
+  if (stores.some((s) => fits(token, s.name))) return token
+  const near = closeStore(token, stores)
+  return near ? letters(near.name) : null
+}
+
+const VERB = /^(?:add|get|buy|grab|put|pick up|need|order)\s+/i
+
+/**
+ * "Walmart: milk and eggs", "for Walmart get milk", "at Costco, honey": the store comes first and
+ * is followed by a colon, a comma or a verb. Returns "milk and eggs @walmart", or null when the
+ * start of the sentence does not name a store.
+ */
+function storeFirst(heard: string, stores: NamedStore[]): string | null {
+  const m = /^(?:(?:at|from|for|in|to|on)\s+)?(?:the\s+)?(.+)$/i.exec(heard.trim())
+  const words = (m?.[1] ?? '').split(/\s+/)
+  for (let k = Math.min(4, words.length - 1); k >= 1; k--) {
+    const head = words.slice(0, k).join(' ')
+    const tail = words.slice(k).join(' ')
+    const sep = /^[:,]\s*/.test(tail) || /[:,]$/.test(head)
+    const rest = tail.replace(/^[:,]\s*/, '')
+    if (!sep && !VERB.test(rest)) continue
+    const token = storeToken(head.replace(/[:,]$/, ''), stores)
+    const item = rest.replace(VERB, '').trim()
+    if (token && item) return `${item} @${token}`
+  }
+  return null
+}
+
 /**
  * Turns a spoken "honey at Trader Joe's" into "honey @traderjoes" when the words after the last
- * "at", "from", "in" or "for" name a store (at least 3 letters, same matching as "@store").
- * Anything else is returned unchanged, so "bread at home" stays one item.
+ * "at", "from", "in", "for", "to" or "on" name a store (at least 3 letters, same matching as
+ * "@store"; a trailing "list" is ignored, as in "on the Walmart list"). A store named first
+ * ("Walmart: milk", "for Walmart get milk") works too. Anything else is returned unchanged, so
+ * "bread at home" stays one item.
  */
 export function spokenToAt(heard: string, stores: NamedStore[]): string {
-  const m = /^(.*\S)\s+(?:at|from|in|for)\s+(?:the\s+)?(\S.*)$/i.exec(heard.trim())
-  const token = m ? letters(m[2]!) : ''
-  if (!m || token.length < 3) return heard
-  if (stores.some((s) => fits(token, s.name))) return `${m[1]} @${token}`
-  const near = closeStore(token, stores)
-  return near ? `${m[1]} @${letters(near.name)}` : heard
+  const m = /^(.*\S)\s+(?:at|from|in|for|to|on)\s+(?:the\s+)?(\S.*)$/i.exec(heard.trim())
+  const token = m ? storeToken(m[2]!.replace(/\s+list$/i, ''), stores) : null
+  if (m && token) return `${m[1]} @${token}`
+  return storeFirst(heard, stores) ?? heard
+}
+
+const clean = (heard: string) => stripCommand(heard).replace(/[.!?]+$/, '')
+
+/**
+ * The speech recognizer returns a few guesses. Picks the first whose sentence names one of the
+ * family's stores; with none, the top guess. The caller still runs it through `spokenToList`.
+ */
+export function pickHeard(alternatives: string[], stores: NamedStore[]): string {
+  const named = alternatives.find((a) => /\s@\S+$/.test(spokenToList(clean(a), stores)))
+  return named ?? alternatives[0] ?? ''
 }
 
 /**

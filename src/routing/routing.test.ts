@@ -6,6 +6,7 @@ import {
   mergeFields,
   normalize,
   parseAdd,
+  pickHeard,
   route,
   spokenToAt,
   spokenToList,
@@ -385,5 +386,49 @@ describe('stripCommand', () => {
   it('keeps text without commands and never returns empty', () => {
     expect(stripCommand('pasta')).toBe('pasta')
     expect(stripCommand('add')).toBe('add')
+  })
+})
+
+describe('more ways to say the store', () => {
+  const stores = [
+    { id: 'w', name: 'Walmart', sortOrder: 0 },
+    { id: 'c', name: 'Costco', sortOrder: 1 },
+    { id: 't', name: "Trader Joe's", sortOrder: 2 },
+    { id: 'i', name: 'Indian store', sortOrder: 3 },
+  ]
+  it('understands "to", "on" and a trailing "list"', () => {
+    expect(spokenToAt('milk to Walmart', stores)).toBe('milk @walmart')
+    expect(spokenToAt('milk on the Walmart list', stores)).toBe('milk @walmart')
+    expect(spokenToAt('atta for the Indian store', stores)).toBe('atta @indianstore')
+  })
+  it('understands the store named first', () => {
+    expect(spokenToAt('Walmart: milk and eggs', stores)).toBe('milk and eggs @walmart')
+    expect(spokenToAt('for Walmart get milk', stores)).toBe('milk @walmart')
+    expect(spokenToAt('at Costco add honey', stores)).toBe('honey @costco')
+    expect(spokenToAt("Trader Joe's, honey", stores)).toBe('honey @traderjoes')
+    expect(spokenToList('Walmart: milk, eggs and bread', stores)).toBe(
+      'milk, eggs, bread'
+        .split(', ')
+        .map((p) => p + ' @walmart')
+        .join(', '),
+    )
+  })
+  it('finds a store that was heard as two words or with a slip', () => {
+    expect(spokenToAt('milk at wall mart', stores)).toBe('milk @walmart')
+    expect(spokenToAt('milk at Walmarts', stores)).toBe('milk @walmart')
+  })
+  it('leaves sentences that do not name a store alone', () => {
+    expect(spokenToAt('water for the dog', stores)).toBe('water for the dog')
+    expect(spokenToAt('for home get milk', stores)).toBe('for home get milk')
+    expect(spokenToAt('Walmart milk', stores)).toBe('Walmart milk')
+    expect(spokenToAt('add milk to coffee', stores)).toBe('add milk to coffee')
+  })
+  it('prefers the speech guess that names a store', () => {
+    expect(pickHeard(['milk at wallmark', 'milk at Walmart', 'milk'], stores)).toBe(
+      'milk at wallmark',
+    )
+    expect(pickHeard(['milk at the mall', 'milk at Walmart'], stores)).toBe('milk at Walmart')
+    expect(pickHeard(['bread at home', 'bread at hone'], stores)).toBe('bread at home')
+    expect(pickHeard([], stores)).toBe('')
   })
 })

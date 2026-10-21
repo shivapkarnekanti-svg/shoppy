@@ -47,6 +47,7 @@ import {
   match,
   normalize,
   parseAdd,
+  pickHeard,
   route,
   splitQuantity,
   spokenToAt,
@@ -290,11 +291,15 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     () => (parts.rest ? suggestItems(parts.rest, items, entries) : []),
     [parts.rest, items, entries],
   )
-  const voice = useVoice(showToast, (heard) => {
-    const clean = spokenToList(stripCommand(heard).replace(/[.!?]+$/, ''), active)
-    setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
-    inputRef.current?.focus()
-  })
+  const voice = useVoice(
+    showToast,
+    (heard) => {
+      const clean = spokenToList(stripCommand(heard).replace(/[.!?]+$/, ''), active)
+      setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
+      inputRef.current?.focus()
+    },
+    (guesses) => pickHeard(guesses, active),
+  )
 
   const storeLabel = (item: Suggestion['item']) => {
     const where = route(item, activeIds)
