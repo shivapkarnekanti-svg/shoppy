@@ -570,6 +570,19 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       run: () => moveEntry(actor, entry.id, previous),
     })
   }
+  /** Move up / down in the store: the same sortKey helper the long-press drag uses. */
+  const entryShifts = (entry: WithId<Entry>) => {
+    const rows = groups.find((g) => g.entries.some((e) => e.id === entry.id))?.entries ?? []
+    const at = rows.findIndex((e) => e.id === entry.id)
+    const shift = (to: number) => () => {
+      const key = movedEntryKey(rows, entry.id, to)
+      if (key !== null) setEntryOrder(actor, entry.id, key)
+    }
+    return {
+      up: at > 0 ? shift(at - 1) : null,
+      down: at >= 0 && at < rows.length - 1 ? shift(at + 1) : null,
+    }
+  }
   const dropStrip = useCallback(
     (id: string) => setStrips((all) => all.filter((x) => x.id !== id)),
     [],
@@ -1091,6 +1104,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             }}
             onMove={(storeId) => moveTo(shownEntry, storeId)}
             onQuantity={(q) => setQuantity(actor, shownEntry.id, q)}
+            onShift={entryShifts(shownEntry)}
             onDelete={() => remove(shownEntry)}
             onSave={(fields: EntryFields) =>
               editEntry(actor, shownEntry.id, { ...fields, storeId: shownEntry.storeId })

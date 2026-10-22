@@ -23,6 +23,8 @@ interface Props {
   onSave: (fields: EntryFields) => void
   /** Saves a new quantity at once, without closing the sheet (the − and + buttons). */
   onQuantity: (quantity: string) => void
+  /** Where the item sits among its store's rows; null when it cannot move that way. */
+  onShift: { up: (() => void) | null; down: (() => void) | null }
   /** Deletes the item; the list shows its Undo strip. */
   onDelete: () => void
 }
@@ -40,6 +42,7 @@ export default function ItemSheet({
   onMove,
   onSave,
   onQuantity,
+  onShift,
   onDelete,
 }: Props) {
   return (
@@ -53,6 +56,7 @@ export default function ItemSheet({
           onMove={onMove}
           onSave={onSave}
           onQuantity={onQuantity}
+          onShift={onShift}
           onDelete={onDelete}
         />
       )}
@@ -65,6 +69,7 @@ interface BodyProps extends Pick<Props, 'entry' | 'stores' | 'usualStoreId'> {
   onMove: Props['onMove']
   onSave: Props['onSave']
   onQuantity: Props['onQuantity']
+  onShift: Props['onShift']
   onDelete: Props['onDelete']
 }
 
@@ -76,6 +81,7 @@ function SheetBody({
   onMove,
   onSave,
   onQuantity,
+  onShift,
   onDelete,
 }: BodyProps) {
   const [editing, setEditing] = useState(false)
@@ -156,6 +162,14 @@ function SheetBody({
               </button>
             </li>
           </ul>
+          <div className="shifts" role="group" aria-label="Position in the store">
+            <button type="button" disabled={!onShift.up} onClick={() => onShift.up?.()}>
+              Move up
+            </button>
+            <button type="button" disabled={!onShift.down} onClick={() => onShift.down?.()}>
+              Move down
+            </button>
+          </div>
           <button type="button" className="delete" onClick={act(onDelete)}>
             Delete
           </button>

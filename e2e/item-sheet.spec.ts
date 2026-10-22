@@ -28,3 +28,22 @@ test('item sheet: Delete button removes the item with an Undo strip (H2)', async
   await page.locator('.undo-btn').click()
   await expect(page.getByRole('checkbox', { name: 'palak' })).toBeVisible()
 })
+
+test('item sheet: Move up / Move down reorder within the store (M1)', async ({ page }) => {
+  await start(page)
+  for (const name of ['aa', 'bb', 'cc']) await add(page, `${name} @costco`)
+  const rows = page.getByRole('checkbox')
+  await expect(rows).toHaveCount(3)
+
+  await page.getByRole('button', { name: /^aa/ }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('button', { name: 'Move up' })).toBeDisabled()
+  await sheet.getByRole('button', { name: 'Move down' }).click()
+  await expect(rows.nth(1)).toHaveAccessibleName('aa')
+  await sheet.getByRole('button', { name: 'Move down' }).click()
+  await expect(rows.nth(2)).toHaveAccessibleName('aa')
+  await expect(sheet.getByRole('button', { name: 'Move down' })).toBeDisabled()
+  await sheet.getByRole('button', { name: 'Move up' }).click()
+  await expect(rows.nth(1)).toHaveAccessibleName('aa')
+  await checkBothThemes(page, 'item-sheet-shift')
+})
