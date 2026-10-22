@@ -9,12 +9,12 @@ const TIPS = [
     text: 'Type or use the mic at the bottom. Paste a whole list to add many at once.',
   },
   {
-    title: 'Shop one store',
-    text: 'Tap a store card to shop it, with big rows made for the aisle.',
+    title: 'Items find their store',
+    text: 'Each item goes under its store. Shoppy remembers your choice. Tap ⋮ to move it.',
   },
   {
-    title: 'Everyone stays in sync',
-    text: 'Changes show up for your family, even after being offline.',
+    title: 'Shop one store',
+    text: 'Tap a store card to shop it, with big rows made for the aisle.',
   },
 ] as const
 
