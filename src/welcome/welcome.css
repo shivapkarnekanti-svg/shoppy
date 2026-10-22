@@ -1,19 +1,63 @@
-.welcome-body {
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.tour-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.6);
+}
+/* The huge shadow dims everything except the target. */
+.tour-spot {
+  position: absolute;
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 100vmax rgb(0 0 0 / 0.6);
+  pointer-events: none;
+  transition:
+    top 0.25s,
+    left 0.25s,
+    width 0.25s,
+    height 0.25s;
+}
+.tour-card {
+  position: absolute;
   display: grid;
-  gap: 16px;
-  padding: 4px 16px 20px;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.35);
 }
-.welcome-body h2 {
-  font-size: 1.375rem;
+.tour-center {
+  top: 50%;
+  left: 50%;
+  width: min(calc(100vw - 32px), 360px);
+  transform: translate(-50%, -50%);
 }
-.welcome-tips {
-  display: grid;
-  gap: 12px;
+.tour-card h2 {
+  font-size: 1.25rem;
 }
-.welcome-tips li {
-  display: grid;
-  gap: 2px;
-}
-.welcome-tips span {
+.tour-count {
   color: var(--muted);
+  font-size: 0.875rem;
+}
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.tour-nav {
+  display: flex;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot {
+    transition: none;
+  }
 }

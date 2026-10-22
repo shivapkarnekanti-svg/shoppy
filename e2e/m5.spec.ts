@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resetEmulators } from './emulator'
-import { addItem, checkBothThemes, joinFamily, readCounters, swipeDelete } from './helpers'
+import {
+  addItem,
+  checkBothThemes,
+  joinFamily,
+  readCounters,
+  swipeDelete,
+  secondPhone,
+} from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -25,10 +32,11 @@ const settled = (page: Page) =>
 
 test('a change on one phone shows on the other within 2 seconds', async ({ page, browser }) => {
   await joinFamily(page, 'Ada')
-  const bo = await (await browser.newContext()).newPage()
+  const bo = await secondPhone(browser)
   await joinFamily(bo, 'Bo')
   await seedStores(page)
-  await expect(bo.getByRole('button', { name: 'Set up starter stores' })).toHaveCount(0)
+  // The setup form is lazy, so "no button" can be true before the stores arrive: wait for a card.
+  await expect(bo.getByRole('group', { name: 'Store cards' })).toContainText('Costco')
 
   const timings: number[] = []
   const measure = async (act: () => Promise<void>, seen: () => Promise<void>) => {
@@ -73,7 +81,7 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
   browser,
 }, info) => {
   await joinFamily(page, 'Ada')
-  const bo = await (await browser.newContext()).newPage()
+  const bo = await secondPhone(browser)
   await joinFamily(bo, 'Bo')
   await seedStores(page)
   await addItem(page, 'milk')
@@ -135,10 +143,11 @@ test('the same item added by two people, one offline, merges into one entry', as
   browser,
 }, info) => {
   await joinFamily(page, 'Ada')
-  const bo = await (await browser.newContext()).newPage()
+  const bo = await secondPhone(browser)
   await joinFamily(bo, 'Bo')
   await seedStores(page)
-  await expect(bo.getByRole('button', { name: 'Set up starter stores' })).toHaveCount(0)
+  // The setup form is lazy, so "no button" can be true before the stores arrive: wait for a card.
+  await expect(bo.getByRole('group', { name: 'Store cards' })).toContainText('Costco')
 
   await context.setOffline(true)
   await expect(page.getByText(/Offline\. Changes will sync/)).toBeVisible()

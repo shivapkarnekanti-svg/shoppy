@@ -94,6 +94,7 @@ const FILED_KEY = 'shoppy.filedHintSeen'
 const ItemSheet = lazy(() => import('./ItemSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
 const Welcome = lazy(() => import('../welcome/Welcome'))
+const StoreSetup = lazy(() => import('../onboarding/StoreSetup'))
 
 const UNDO_MS = 8000
 const FLASH_MS = 1000
@@ -919,15 +920,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             </p>
           )}
           {loaded && stores.length === 0 && (
-            <section className="setup" aria-labelledby="setup-h">
-              <h2 id="setup-h">Stores</h2>
-              <p>
-                No stores yet. Set up starter stores, then rename them or add your own in Settings.
-              </p>
-              <button type="button" className="secondary" onClick={() => seedStarterStores(actor)}>
-                Set up starter stores
-              </button>
-            </section>
+            <Suspense fallback={<p className="empty">Loading…</p>}>
+              <StoreSetup onDone={(chains) => seedStarterStores(actor, chains)} />
+            </Suspense>
           )}
           {loaded && cards.length > 0 && (
             <>

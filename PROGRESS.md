@@ -132,6 +132,10 @@ Scope: H1, H2, M1-M4, L1-L6, F2, F6 (user decisions in the round prompt). Tracks
 - Still needs a real phone: VoiceOver/TalkBack for the Delete button and Move up/down, Any store at two stores, the offline notice in the header, voice languages (L5/F6).
 - Note: `npm run lint` fails while worktrees sit under `.claude/worktrees` (eslint reads their tsconfigs). Use `npx eslint src e2e`, or remove the worktrees first.
 
+## Guided tour and country store setup (2026-10-22)
+
+Not committed, not deployed. `src/welcome/Welcome.tsx` is now a 5-step spotlight tour on the real controls (add bar, store cards, a row, avatar menu; centered card when a target is missing). First run of a new family shows `src/onboarding/StoreSetup.tsx`: country dropdown (US, Canada, India, remembered per device) and tick-boxes of chains from `onboarding/chains.ts`; `seedStarterStores(actor, chains)` writes them. The button is still named "Set up starter stores" and US defaults are Costco, Trader Joe's, Indian store, so the other e2e specs are unchanged. Checked: typecheck, eslint, 240 unit, e2e welcome/smoke/r9 on pixel-390 (axe both themes on the tour). Not yet: full verify, bundle size, a look on a phone.
+
 ## Known issues
 
 - Offline banner: relies on includeMetadataChanges; if it ever shows while online again, look at src/data/useFamilyData.ts and src/list/ConnectionBanner.tsx (4 s grace).

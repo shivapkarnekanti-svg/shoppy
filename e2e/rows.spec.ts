@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { resetEmulators } from './emulator'
-import { addItem, expectNoViolations, joinFamily } from './helpers'
+import { addItem, expectNoViolations, joinFamily, secondPhone } from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -90,7 +90,7 @@ test('home: "added" sits on the same line as a short name and is no taller than 
   browser,
 }) => {
   await joinFamily(page, 'Ada')
-  const bo = await (await browser.newContext()).newPage()
+  const bo = await secondPhone(browser)
   await joinFamily(bo, 'Bo')
   await addItem(bo, 'eggs')
   await expect(check(bo, 'eggs')).toBeVisible()

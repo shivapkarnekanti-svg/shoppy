@@ -1,0 +1,28 @@
+.setup-country {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.setup-chains {
+  display: grid;
+  gap: 4px;
+  border: 0;
+  padding: 0;
+  margin: 12px 0;
+}
+.setup-chains legend {
+  color: var(--muted);
+  margin-bottom: 8px;
+  padding: 0;
+}
+.setup-chain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.setup-chain input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}

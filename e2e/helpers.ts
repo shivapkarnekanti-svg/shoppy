@@ -1,6 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { SEED_CODE, seedFamily, uniqueEmail, verifyEmail } from './emulator'
+
+/** A second phone for two-person specs. A bare browser.newContext() does not inherit the config's "tour seen" flag. */
+export async function secondPhone(browser: Browser): Promise<Page> {
+  const context = await browser.newContext()
+  await context.addInitScript(() => localStorage.setItem('shoppy.welcomeSeen', '1'))
+  return context.newPage()
+}
 
 const PASSWORD = 'correct-horse-battery'
 

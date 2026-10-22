@@ -16,6 +16,14 @@ import { mergeFields, type ItemFields } from '../routing'
 import type { DuplicateGroup } from './duplicates'
 import type { StoreColor } from './types'
 
+/** What a starter store needs; `key` ties it to the seed items. */
+export interface StarterChain {
+  key: string
+  name: string
+  color: StoreColor
+  emoji: string
+}
+
 export interface Actor {
   db: Firestore
   uid: string
@@ -197,19 +205,20 @@ export function mergeDuplicates(a: Actor, group: DuplicateGroup): Promise<boolea
   })
 }
 
-/** Writes the stores and items from seed/seed.json in one batch. Used by "Set up starter stores". */
-export function seedStarterStores(a: Actor): void {
+/** Writes the chosen chains as stores, plus the seed items that belong to them, in one batch. */
+export function seedStarterStores(a: Actor, chains: readonly StarterChain[]): void {
   const batch = writeBatch(a.db)
-  countWrites(seed.stores.length + seed.items.length)
+  const items = seed.items.filter((i) => !i.store || chains.some((c) => c.key === i.store))
+  countWrites(chains.length + items.length)
   const ids = new Map<string, string>()
-  for (const s of seed.stores) {
+  for (const [sortOrder, s] of chains.entries()) {
     const ref = doc(col(a, 'stores'))
     ids.set(s.key, ref.id)
     batch.set(ref, {
       name: s.name,
-      color: s.color as StoreColor,
+      color: s.color,
       emoji: s.emoji,
-      sortOrder: s.sortOrder,
+      sortOrder,
       archived: false,
       addedBy: a.uid,
       createdAt: serverTimestamp(),
@@ -217,7 +226,7 @@ export function seedStarterStores(a: Actor): void {
       updatedBy: a.uid,
     })
   }
-  for (const i of seed.items) {
+  for (const i of items) {
     const storeId = i.store ? (ids.get(i.store) ?? null) : null
     batch.set(doc(col(a, 'items')), {
       canonicalName: i.canonicalName,

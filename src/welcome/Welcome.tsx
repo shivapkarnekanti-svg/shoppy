@@ -1,51 +1,188 @@
-import { Sheet } from '../ui/Sheet'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
+import { reducedMotion } from '../ui/motion'
 import { markWelcomeSeen } from './welcomeFlag'
 import './welcome.css'
 
-const TIPS = [
-  { title: 'Tick things off', text: 'Tap an item to tick it. Tap it again to put it back.' },
+interface Step {
+  title: string
+  text: string
+  /** CSS selector of the control to point at. No match (or none) shows a centered card. */
+  target?: string
+}
+
+const STEPS: readonly Step[] = [
+  {
+    title: 'Welcome to Shoppy',
+    text: 'A quick tour of the five things you will use most. It takes about a minute.',
+  },
   {
     title: 'Add items fast',
-    text: 'Type or use the mic at the bottom. Paste a whole list to add many at once.',
+    text: 'Type here, like "2 milk @costco", or tap the mic. Paste a whole list to add many at once.',
+    target: '.addbar',
   },
   {
-    title: 'Items find their store',
-    text: 'Each item goes under its store. Shoppy remembers your choice. Tap ⋮ to move it.',
+    title: 'Your stores',
+    text: 'Each item goes under its store, and Shoppy remembers your choice. Tap a store card to shop it with big rows made for the aisle.',
+    target: '.storecards',
   },
   {
-    title: 'Shop one store',
-    text: 'Tap a store card to shop it, with big rows made for the aisle.',
+    title: 'Work the list',
+    text: 'Tap an item to tick it, tap again to put it back. Swipe left to delete, hold and drag to reorder, tap ⋮ to move or edit.',
+    target: '.row-wrap',
   },
-] as const
+  {
+    title: 'Family, stores and backup',
+    text: 'Open the menu for Settings: invite your family with a code, add or hide stores, and download a backup. You can see this tour again there.',
+    target: '.avatar',
+  },
+]
 
-/** A one-time welcome sheet: four short tips. Closing it remembers that on this device. */
+interface Pos {
+  width: number
+  left: number
+  top?: number
+  bottom?: number
+}
+
+interface Box {
+  top: number
+  left: number
+  width: number
+  height: number
+}
+
+const GUTTER = 16
+const PAD = 6
+
+/** Walks the person through the real controls, one at a time. Closing it remembers that on this device. */
 export default function Welcome({ onClose }: { onClose: () => void }) {
+  const [i, setI] = useState(0)
+  const [measured, setMeasured] = useState<{ step: number; box: Box } | null>(null)
+  const box = measured?.step === i ? measured.box : null
+  const card = useRef<HTMLDivElement>(null)
+  const next = useRef<HTMLButtonElement>(null)
+  const step = STEPS[i] ?? STEPS[0]!
+  const last = i === STEPS.length - 1
+
+  const finish = useCallback(() => {
+    markWelcomeSeen()
+    onClose()
+  }, [onClose])
+
+  // Find the target and keep the spotlight on it while the page scrolls or resizes.
+  useLayoutEffect(() => {
+    const el = step.target ? document.querySelector<HTMLElement>(step.target) : null
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    const measure = () => {
+      const r = el.getBoundingClientRect()
+      setMeasured({
+        step: i,
+        box: {
+          top: r.top - PAD,
+          left: r.left - PAD,
+          width: r.width + 2 * PAD,
+          height: r.height + 2 * PAD,
+        },
+      })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => {
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', measure, true)
+    }
+  }, [step, i])
+
+  // The card sits under the target when it is in the top half of the screen, above it otherwise.
+  const width = Math.min(window.innerWidth - 2 * GUTTER, 360)
+  const pos: Pos | null = box && {
+    width,
+    left: Math.min(Math.max(GUTTER, box.left), window.innerWidth - width - GUTTER),
+    ...(box.top + box.height / 2 < window.innerHeight / 2
+      ? { top: box.top + box.height + 12 }
+      : { bottom: window.innerHeight - box.top + 12 }),
+  }
+
+  useEffect(() => next.current?.focus(), [i])
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      finish()
+    } else if (e.key === 'Tab') {
+      // Only the card's own buttons are reachable while the tour is open.
+      const buttons = card.current?.querySelectorAll<HTMLButtonElement>('button')
+      if (!buttons?.length) return
+      const first = buttons[0]!
+      const lastBtn = buttons[buttons.length - 1]!
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        lastBtn.focus()
+      } else if (!e.shiftKey && document.activeElement === lastBtn) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+  }
+
   return (
-    <Sheet
-      labelledBy="welcome-h"
-      className="welcome"
-      initialFocus=".welcome-go"
-      onClose={() => {
-        markWelcomeSeen()
-        onClose()
-      }}
-    >
-      {({ close }) => (
-        <div className="welcome-body">
-          <h2 id="welcome-h">Welcome to Shoppy</h2>
-          <ul className="welcome-tips">
-            {TIPS.map((t) => (
-              <li key={t.title}>
-                <strong>{t.title}</strong>
-                <span>{t.text}</span>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="primary welcome-go" onClick={close}>
-            Got it
-          </button>
-        </div>
+    <div className="tour" onKeyDown={onKey}>
+      {box ? (
+        <div
+          className="tour-spot"
+          style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
+          aria-hidden="true"
+        />
+      ) : (
+        <div className="tour-scrim" aria-hidden="true" />
       )}
-    </Sheet>
+      <div
+        ref={card}
+        className={`tour-card${pos ? '' : ' tour-center'}`}
+        style={pos ? { top: pos.top, left: pos.left, width: pos.width } : undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tour-h"
+      >
+        <p className="tour-count">
+          Step {i + 1} of {STEPS.length}
+        </p>
+        <h2 id="tour-h">{step.title}</h2>
+        <p aria-live="polite">{step.text}</p>
+        <div className="tour-actions">
+          {last ? (
+            <span />
+          ) : (
+            <button type="button" className="link" onClick={finish}>
+              Skip
+            </button>
+          )}
+          <span className="tour-nav">
+            {i > 0 && (
+              <button type="button" className="secondary" onClick={() => setI(i - 1)}>
+                Back
+              </button>
+            )}
+            <button
+              ref={next}
+              type="button"
+              className="primary"
+              onClick={last ? finish : () => setI(i + 1)}
+            >
+              {last ? 'Got it' : i === 0 ? 'Start' : 'Next'}
+            </button>
+          </span>
+        </div>
+      </div>
+    </div>
   )
 }
