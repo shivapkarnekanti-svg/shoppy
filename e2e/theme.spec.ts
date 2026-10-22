@@ -30,7 +30,7 @@ test('Light and Dark override the phone setting, System default follows it, and 
   await page.reload()
   // The page itself is dark before any screen is opened.
   await expect(
-    page.getByLabel('Add an item').or(page.getByRole('heading', { name: 'Settings' })),
+    page.getByLabel('Add an item').or(page.getByRole('heading', { level: 1, name: 'Settings' })),
   ).toBeVisible()
   expect(await background(page)).toBe(DARK)
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark')
