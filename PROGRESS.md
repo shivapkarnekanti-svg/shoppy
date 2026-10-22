@@ -128,7 +128,7 @@ Scope: H1, H2, M1-M4, L1-L6, F2, F6 (user decisions in the round prompt). Tracks
 - [x] Track A merged: H1 Any store in shopping mode, M4 aria-describedby, M3b swipe hint. L1 half done (summaryLine() in group.ts; ShoppingList.tsx must call it, assigned to track B). 236 unit tests pass.
 - [x] Track B merged: H2 Delete button, M1 Move up and down, L3 header title on Settings, M3c "Filed under" toast, L1 hookup (summaryLine). 236 unit tests pass.
 - [x] Full `npm run verify` passes (2026-10-22): lint, typecheck, 240 unit (33 files), 61 rules, 138 e2e (both phone sizes), build, audit 0 vulnerabilities. JS 271.0 KB gz of the 300 KB budget. Three e2e specs needed test-only fixes (m6 and store-guess waited on the wrong element; see the commits). Lint still warns on useCallback in src/list/useVoice.ts (older, not from this round).
-- [ ] Merge ux2 into main: waiting for the user. Not pushed, not deployed.
+- [x] ux2 merged into main (c711d4f, --no-ff), pushed to origin, and hosting deployed to https://shoppy-winr.web.app on 2026-10-22 (user said yes; hosting only, no rules change). Built with the real .env.local. Phone checks below are still open.
 - Still needs a real phone: VoiceOver/TalkBack for the Delete button and Move up/down, Any store at two stores, the offline notice in the header, voice languages (L5/F6).
 - Note: `npm run lint` fails while worktrees sit under `.claude/worktrees` (eslint reads their tsconfigs). Use `npx eslint src e2e`, or remove the worktrees first.
 
