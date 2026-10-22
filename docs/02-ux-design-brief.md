@@ -239,7 +239,7 @@ Placeholders for the screenshots listed in section 13:
 | #   | Pain point                                                                                                                                                     | Source                                          |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | 1   | Unknown items always ask for a store once, which interrupts quick adding.                                                                                      | Observed in code (src/routing/route.ts)         |
-| 2   | The add box is disabled while a "which store" or "did you mean" prompt is open.                                                                                | Observed in code (PROGRESS.md known issues)     |
+| 2   | A "which store" or "did you mean" prompt shows inline under the add box; the box stays usable, so the next item can be typed.                                  | Observed in code (PROGRESS.md known issues)     |
 | 3   | New families start with no stores; the starter stores are US- and Indian-grocery specific.                                                                     | Observed in code (seed/seed.json)               |
 | 4   | Clear list and Finish trip have no Undo (only a single delete does).                                                                                           | Observed in code (src/list/ClearListDialog.tsx) |
 | 5   | Leave, remove member and regenerate code use the browser's plain confirm dialog.                                                                               | Observed in code (src/settings)                 |
@@ -253,25 +253,23 @@ Placeholders for the screenshots listed in section 13:
 
 ## 10. Questions for the designer
 
-1. How should a row show which store an item was routed to, now that the per-row store badge is gone?
-2. How should someone correct a wrong store with the fewest taps? Is the item sheet the right place?
-3. Is grouping by store the best layout for the home list, or should the store cards act as a filter?
-4. How should the "which store?" question look so it does not block the next item being typed?
-5. What should the empty state teach a brand-new family about routing?
-6. Should starter stores be offered at all, or should a family name its own stores first?
-7. How should activity from other members be shown ("added 5m ago", banners) without clutter?
-8. Is the "Synced / Saving / Offline" pill clear to non-technical users? What would you change?
-9. Should "Add to Home Screen" be promoted more, and where? On iPhone it affects staying signed in.
-10. Are the shopping mode rows and check targets easy to hit while walking, with one thumb?
-11. Is "Done shopping" followed by the finish trip sheet clear, or does it feel like too many choices?
-12. How should invite and join work for a non-technical relative? There is now an invite link and a QR code as well as a 12-character code: is that enough, and is the join screen clear?
-13. Do the store colors work in both themes for people with color vision deficiency? Should another cue be added?
-14. Is the Settings hub grouping (Family, Lists, App, Data, Account) where people would look for "Items the app remembers" and "Use with AI"?
-15. What should replace the browser confirm dialogs for leaving a family or removing a member?
-16. Are swipe to delete, press-and-hold to drag, and tap to tick easy to find and hard to trigger by accident? Is the Undo strip clear?
-17. Does the paste preview make it obvious what will be added and what needs a decision?
-18. Is "Continue with Google" placed and worded well next to the email form?
-19. Is the "Use with AI" page clear enough that a non-technical person can use it?
+1. How should someone correct a wrong store with the fewest taps? Is the item sheet the right place?
+2. Is grouping by store the best layout for the home list, or should the store cards act as a filter?
+3. What should the empty state teach a brand-new family about routing?
+4. Should starter stores be offered at all, or should a family name its own stores first?
+5. How should activity from other members be shown ("added 5m ago", banners) without clutter?
+6. Is the "Synced / Saving / Offline" pill clear to non-technical users? What would you change?
+7. Should "Add to Home Screen" be promoted more, and where? On iPhone it affects staying signed in.
+8. Are the shopping mode rows and check targets easy to hit while walking, with one thumb?
+9. Is "Done shopping" followed by the finish trip sheet clear, or does it feel like too many choices?
+10. How should invite and join work for a non-technical relative? There is now an invite link and a QR code as well as a 12-character code: is that enough, and is the join screen clear?
+11. Do the store colors work in both themes for people with color vision deficiency? Should another cue be added?
+12. Is the Settings hub grouping (Family, Lists, App, Data, Account) where people would look for "Items the app remembers" and "Use with AI"?
+13. What should replace the browser confirm dialogs for leaving a family or removing a member?
+14. Are swipe to delete, press-and-hold to drag, and tap to tick easy to find and hard to trigger by accident? Is the Undo strip clear?
+15. Does the paste preview make it obvious what will be added and what needs a decision?
+16. Is "Continue with Google" placed and worded well next to the email form?
+17. Is the "Use with AI" page clear enough that a non-technical person can use it?
 
 ## 11. How to give feedback
 

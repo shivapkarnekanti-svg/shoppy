@@ -311,7 +311,6 @@ Shoppy's own numbers: a typical session is about 15 reads and 16 writes (measure
 ## 12. Known issues
 
 - iPhone has not been tested yet; next-day stay-signed-in checks are not done.
-- The add box is disabled while a "which store" or "did you mean" prompt is open.
 - "bhendi" is an exact other name for okra in the starter items; it may be meant only as a suggestion.
 - Clear list and Finish trip have no Undo (deleting one item does: swipe, then Undo).
 - The newest gestures (swipe to delete, hold and drag, tap to tick) and Google sign-in were built and checked in a desktop browser and by automated tests. They have not been tried on an iPhone or on the installed Android app.
