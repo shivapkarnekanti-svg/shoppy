@@ -89,6 +89,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
   ai: 'Use with AI',
   backup: 'Backup & restore',
 }
+const FILED_KEY = 'shoppy.filedHintSeen'
 const ItemSheet = lazy(() => import('./ItemSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
 const Welcome = lazy(() => import('../welcome/Welcome'))
@@ -247,9 +248,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
 
   // Row handlers read the latest state from here, so they can keep one identity (memoized rows).
-  const live = useRef({ routing, actor, activeIds })
+  const live = useRef({ routing, actor, activeIds, storeById })
   useEffect(() => {
-    live.current = { routing, actor, activeIds }
+    live.current = { routing, actor, activeIds, storeById }
   })
 
   const go = useCallback((next: View, from?: HTMLElement | null) => {
@@ -271,6 +272,22 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     setToastMsg({ id: toastId.current, text: message, action })
   }, [])
   const dismissToast = useCallback(() => setToastMsg(null), [])
+  /** The first time an item is filed under a store, say that Shoppy remembers it (once per device). */
+  const filedToast = useCallback(
+    (storeId: string) => {
+      const name = live.current.storeById.get(storeId)?.name
+      if (!name) return
+      try {
+        if (localStorage.getItem(FILED_KEY) === '1') return
+        localStorage.setItem(FILED_KEY, '1')
+      } catch {
+        // Without storage the hint would repeat, so skip it.
+        return
+      }
+      showToast(`Filed under ${name} · Shoppy will remember`)
+    },
+    [showToast],
+  )
 
   /** Flash a row (a merged quantity). */
   const flashRow = (id: string) => {
@@ -473,45 +490,53 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   }
 
   // Routing handlers: one tap on a chip under a row. They never wait on a write.
-  const onRoute = useCallback((id: string, storeId: string | null) => {
-    const { routing: now, actor: a } = live.current
-    const r = now.get(id)
-    if (r?.kind !== 'ask') return
-    moveEntry(a, id, storeId)
-    if (storeId)
-      rememberItem(
-        a,
-        r.item?.id ?? null,
-        learn(r.item ?? null, r.draft.name, storeId, { primary: Boolean(r.item) }),
-      )
-    setRouting((m) => withoutRoute(m, id))
-  }, [])
-  const onAccept = useCallback((id: string) => {
-    const { routing: now, actor: a, activeIds: ids } = live.current
-    const r = now.get(id)
-    if (r?.kind !== 'suggest') return
-    const { draft, item } = r
-    let storeId: string | null = null
-    if (typeof draft.storeId === 'string' && ids.has(draft.storeId)) storeId = draft.storeId
-    else {
-      const where = route(item, ids)
-      if (where.kind === 'store') storeId = where.storeId
-    }
-    // The list shows the corrected name, not the typo.
-    editEntry(a, id, {
-      displayText: item.canonicalName,
-      quantity: draft.quantity,
-      note: '',
-      storeId,
-    })
-    if (storeId) {
-      rememberItem(a, item.id, learn(item, draft.name, storeId, { alias: true }))
+  const onRoute = useCallback(
+    (id: string, storeId: string | null) => {
+      const { routing: now, actor: a } = live.current
+      const r = now.get(id)
+      if (r?.kind !== 'ask') return
+      moveEntry(a, id, storeId)
+      if (storeId) filedToast(storeId)
+      if (storeId)
+        rememberItem(
+          a,
+          r.item?.id ?? null,
+          learn(r.item ?? null, r.draft.name, storeId, { primary: Boolean(r.item) }),
+        )
       setRouting((m) => withoutRoute(m, id))
-    } else {
-      const fixed = { ...draft, text: item.canonicalName, name: canon(item.canonicalName) }
-      setRouting((m) => withRoute(m, id, { kind: 'ask', draft: fixed, item }))
-    }
-  }, [])
+    },
+    [filedToast],
+  )
+  const onAccept = useCallback(
+    (id: string) => {
+      const { routing: now, actor: a, activeIds: ids } = live.current
+      const r = now.get(id)
+      if (r?.kind !== 'suggest') return
+      const { draft, item } = r
+      let storeId: string | null = null
+      if (typeof draft.storeId === 'string' && ids.has(draft.storeId)) storeId = draft.storeId
+      else {
+        const where = route(item, ids)
+        if (where.kind === 'store') storeId = where.storeId
+      }
+      // The list shows the corrected name, not the typo.
+      editEntry(a, id, {
+        displayText: item.canonicalName,
+        quantity: draft.quantity,
+        note: '',
+        storeId,
+      })
+      if (storeId) {
+        filedToast(storeId)
+        rememberItem(a, item.id, learn(item, draft.name, storeId, { alias: true }))
+        setRouting((m) => withoutRoute(m, id))
+      } else {
+        const fixed = { ...draft, text: item.canonicalName, name: canon(item.canonicalName) }
+        setRouting((m) => withRoute(m, id, { kind: 'ask', draft: fixed, item }))
+      }
+    },
+    [filedToast],
+  )
   const onReject = useCallback((id: string) => {
     const { routing: now, actor: a } = live.current
     const r = now.get(id)

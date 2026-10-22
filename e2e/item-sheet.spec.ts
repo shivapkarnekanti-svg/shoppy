@@ -57,3 +57,19 @@ test('Settings header shows the page name (L3)', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Shoppy' })).toHaveCount(0)
   await checkBothThemes(page, 'item-sheet-settings-title')
 })
+
+test('the first routed item says Shoppy will remember, once (M3c)', async ({ page }) => {
+  await start(page)
+  await add(page, 'dahi')
+  const ask = page.getByRole('group', { name: 'Where do you buy dahi?' })
+  await ask.getByRole('button', { name: /Costco/ }).click()
+  await expect(page.getByText('Filed under Costco · Shoppy will remember')).toBeVisible()
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+
+  await add(page, 'ghee')
+  await page
+    .getByRole('group', { name: 'Where do you buy ghee?' })
+    .getByRole('button', { name: /Costco/ })
+    .click()
+  await expect(page.getByText(/Shoppy will remember/)).toHaveCount(0)
+})
