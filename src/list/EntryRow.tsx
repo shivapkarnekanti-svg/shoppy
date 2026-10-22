@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { countRender } from '../dev/counters'
 import { formatQty } from '../data/quantity'
 import type { Group, WithId } from '../data/group'
@@ -382,7 +382,7 @@ export function GroupSection({
       {g.entries.length === 0 && droppable && <p className="drop-placeholder">Drop here</p>}
       <ul>
         {strips.filter((st) => st.afterId === null).map((st) => strip(st, onUndo))}
-        {rows.flatMap((r) => [
+        {rows.flatMap((r, i) => [
           <EntryRow
             key={r.key}
             entry={r.item}
@@ -397,6 +397,7 @@ export function GroupSection({
             over={overId === `e:${r.key}`}
             {...actions}
           />,
+          ...(i === 0 ? [<GestureHint key="swipe-hint" />] : []),
           ...strips.filter((st) => st.afterId === r.key).map((st) => strip(st, onUndo)),
         ])}
         {strips
@@ -414,6 +415,39 @@ function strip(st: DeletedStrip, onUndo: (id: string) => void) {
       <button type="button" className="undo-btn" onClick={() => onUndo(st.id)}>
         Undo
       </button>
+    </li>
+  )
+}
+
+const HINT_KEY = 'shoppy.swipeHintSeen'
+
+/**
+ * A quiet line under the very first row, once per device: how to delete and reorder. Only the first
+ * one in the page stays, and the flag is set as soon as it shows; storage may be unavailable, and
+ * then the app just works without it.
+ */
+function GestureHint() {
+  const ref = useRef<HTMLLIElement>(null)
+  const [show, setShow] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) !== '1'
+    } catch {
+      return true
+    }
+  })
+  useEffect(() => {
+    if (!show) return
+    if (document.querySelector('.swipe-hint') !== ref.current) return setShow(false)
+    try {
+      localStorage.setItem(HINT_KEY, '1')
+    } catch {
+      // Shown again next time; nothing else depends on it.
+    }
+  }, [show])
+  if (!show) return null
+  return (
+    <li ref={ref} className="swipe-hint meta" style={{ padding: '2px 12px 6px' }}>
+      Swipe left to delete · hold to drag
     </li>
   )
 }
