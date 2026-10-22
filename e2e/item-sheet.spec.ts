@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { resetEmulators } from './emulator'
-import { checkBothThemes, joinFamily } from './helpers'
+import { checkBothThemes, joinFamily, openSettings } from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -46,4 +46,14 @@ test('item sheet: Move up / Move down reorder within the store (M1)', async ({ p
   await sheet.getByRole('button', { name: 'Move up' }).click()
   await expect(rows.nth(1)).toHaveAccessibleName('aa')
   await checkBothThemes(page, 'item-sheet-shift')
+})
+
+test('Settings header shows the page name (L3)', async ({ page }) => {
+  await start(page)
+  await openSettings(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await page.getByRole('button', { name: /^Stores/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Stores' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Shoppy' })).toHaveCount(0)
+  await checkBothThemes(page, 'item-sheet-settings-title')
 })

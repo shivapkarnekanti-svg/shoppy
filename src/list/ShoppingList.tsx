@@ -81,6 +81,14 @@ import { useNewMembers } from '../settings/newMembers'
 import { welcomeSeen } from '../welcome/welcomeFlag'
 const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
+/** Header title on a Settings sub-screen (the screen itself is lazy, so this list lives here). */
+const PAGE_TITLES: Record<SettingsPage, string> = {
+  people: 'People',
+  invite: 'Invite someone',
+  stores: 'Stores',
+  ai: 'Use with AI',
+  backup: 'Backup & restore',
+}
 const ItemSheet = lazy(() => import('./ItemSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
 const Welcome = lazy(() => import('../welcome/Welcome'))
@@ -832,7 +840,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             <Icon name="back" />
           </button>
         )}
-        <h1>Shoppy</h1>
+        <h1>
+          {view.kind === 'settings' ? (view.page ? PAGE_TITLES[view.page] : 'Settings') : 'Shoppy'}
+        </h1>
         <SyncState pending={syncing} offline={offline} />
         <AccountMenu
           name={displayName}
