@@ -445,3 +445,6 @@
   border-color: color-mix(in srgb, var(--danger) 50%, transparent);
   font-weight: 600;
 }
+.leave-sheet .field {
+  margin-bottom: 12px;
+}

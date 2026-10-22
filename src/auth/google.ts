@@ -1,11 +1,12 @@
 import {
   browserPopupRedirectResolver,
   getRedirectResult,
+  reauthenticateWithPopup,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
 } from 'firebase/auth'
-import type { Auth } from 'firebase/auth'
+import type { Auth, User } from 'firebase/auth'
 import { setRedirectPending } from './redirectFlag'
 
 // Own module so the popup/redirect resolver (not part of `initializeAuth`) loads only on click.
@@ -31,4 +32,9 @@ export async function signInWithGoogle(auth: Auth): Promise<void> {
 export async function finishGoogleRedirect(auth: Auth): Promise<void> {
   setRedirectPending(false)
   await getRedirectResult(auth, browserPopupRedirectResolver)
+}
+
+/** Asks Google again for someone already signed in with it (needed before deleting the account). */
+export async function reauthenticateWithGoogle(user: User): Promise<void> {
+  await reauthenticateWithPopup(user, new GoogleAuthProvider(), browserPopupRedirectResolver)
 }

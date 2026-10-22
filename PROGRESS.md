@@ -17,6 +17,10 @@ M6 acceptance also needs iPhone, so do not tag m6-done until the iPhone and next
 
 Session note: this session reports model claude-sonnet-5-5 although the user asked for Opus for M6 part 2; the switch never took effect. Three commits carry a wrong "Claude Opus 5.5" trailer. Harmless, not rewritten.
 
+## Delete account (built on branch claude/delete-account-a6f2d4, 2026-10-22)
+
+Settings, Account: Delete account. Member: re-auth, leave in one batch, `deleteUser`. Sole admin: re-auth, set family `dissolving`, wipe entries/items/stores, then member, users, invite, family in one batch, `deleteUser`. Rules changed in the repo (firestore.rules) and NOT deployed; deploy rules before hosting or the feature fails live. Not verified: real-phone Google re-auth, `deleteUser` on the live project.
+
 ## Google sign-in (Phase A): live 2026-10-21, phone checks pending
 
 "Continue with Google" sits above the email form on Sign in and Create account (not Reset password). Popup first, redirect fallback on `auth/popup-blocked`; the resolver is passed per call (`src/auth/google.ts`, loaded on click), `initializeAuth` is unchanged. No change to session.ts, sessionResolve.ts or firestore.rules. Tests: unit (button, error mapping) and `e2e/google.spec.ts` (Auth emulator fake Google popup, axe in both themes). JS 258.4 to 263.2 KB gz (+4.8). CSP unchanged (script-src apis.google.com, frame-src *.firebaseapp.com, COOP same-origin-allow-popups already fit); only a real run on the live site can confirm it. Google provider enabled in the console and hosting deployed by the user on 2026-10-21; popup sign-in confirmed in a desktop browser. Not yet checked: redirect fallback, installed Android app, account linking with an existing password account.
