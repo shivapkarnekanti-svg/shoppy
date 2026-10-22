@@ -3,8 +3,8 @@
 | Field             | Value                                                                                                    |
 | ----------------- | -------------------------------------------------------------------------------------------------------- |
 | Title             | Shoppy product overview                                                                                  |
-| Version           | 0.1 (draft)                                                                                              |
-| Date              | 2026-10-20                                                                                               |
+| Version           | 0.2 (draft)                                                                                              |
+| Date              | 2026-10-21                                                                                               |
 | Owner             | Alex Morgan                                                                                              |
 | Status            | Draft for review                                                                                         |
 | Audience          | Anyone, including non-technical readers                                                                  |
@@ -12,9 +12,10 @@
 
 ## Change log
 
-| Version | Date       | Author      | Change      |
-| ------- | ---------- | ----------- | ----------- |
-| 0.1     | 2026-10-20 | Alex Morgan | First draft |
+| Version | Date       | Author      | Change                                                                                                                                                                                             |
+| ------- | ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1     | 2026-10-20 | Alex Morgan | First draft                                                                                                                                                                                        |
+| 0.2     | 2026-10-21 | Alex Morgan | Brought up to date: Google sign-in, invite link and QR code, welcome tips, Settings hub, Use with AI, paste a list, better voice, swipe to delete, drag to reorder, quantity stepper, theme choice |
 
 ## 1. One-sentence summary
 
@@ -34,9 +35,9 @@ These personas are assumptions based on what the app supports today.
 
 ## 4. How it works
 
-1. Create an account with your email and confirm the email.
-2. Create a family, or join one with an invite code from its admin.
-3. Add items. Shoppy files each one under its store, or asks you once.
+1. Create an account with your email (and confirm the email), or tap "Continue with Google".
+2. Create a family, or join one with an invite code or invite link from its admin. A short welcome sheet shows four tips the first time.
+3. Add items by typing, speaking or pasting a whole list. Shoppy files each one under its store, or asks you once.
 4. At a store, open that store's shopping mode and tick items off.
 5. Tap "Done shopping" to clear what you bought.
 
@@ -45,13 +46,18 @@ These personas are assumptions based on what the app supports today.
 - **One list per family.** Everyone in the family sees the same list on their own phone. Changes show up within a few seconds.
 - **Sorted by store.** The home screen shows a card for each store with how many items are left to buy there.
 - **Learns where you buy things.** Once you pick a store for an item, Shoppy remembers it for the whole family.
-- **Quick adding.** Type "2 lbs rice" and Shoppy keeps the quantity apart from the name. Suggestions appear as you type. Add "@costco" at the end to pick the store yourself. Where the browser supports it, you can speak an item.
-- **Shopping mode.** Shows one store's items in large rows. It can keep the screen on. It tells you when someone at home adds something for this store.
+- **Quick adding.** Type "2 lbs rice" and Shoppy keeps the quantity apart from the name. Suggestions appear as you type. Add "@costco" at the end to pick the store yourself.
+- **Paste a list.** Paste several lines (for example from a chat or a note) into the add box. Shoppy shows a preview, where you can fix a store or drop a line, then adds them all.
+- **Use with AI.** In Settings, "Use with AI" gives a ready-made instruction built from your own store names. Paste it into Claude, Gemini or ChatGPT, tell the AI what you need, and paste its answer into the add box.
+- **Speak your list.** Where the browser supports it, tap the mic and say "add milk and eggs from Costco". Shoppy copes with small mishearings of store names, number words ("two", "a dozen") and several items in one sentence. The mic button is hidden where the browser cannot do it, such as the iPhone Home Screen app.
+- **Tick, swipe, drag.** Tap a row to tick it, in both the home list and shopping mode. Swipe a row left to delete it; a "Deleted … Undo" strip stays for a few seconds. Press and hold a row, then drag it to reorder within a store or to move it to another store. The dots button on a row opens its details: move to another store, edit the name or note, and change the quantity with the - and + buttons.
+- **Shopping mode.** Shows one store's items in large, flat rows. It can keep the screen on. It tells you when someone at home adds something for this store.
 - **Finish a trip.** "Done shopping" clears the items you ticked. For each item you did not find, you choose to keep it, move it to another store, or remove it.
 - **Works offline.** The list opens without a connection. Changes you make offline are sent when you are back online.
-- **Your own stores.** Add, rename, color, reorder or hide stores.
+- **Your own stores.** In Settings, add, rename, pick an emoji and color, drag to reorder, or hide stores.
+- **Settings in one place.** Settings is a short menu with groups (Family, Lists, App, Data, Account) and a sub-page for each: People, Invite someone, Stores, Use with AI, Backup & restore. "Show the welcome again" reopens the welcome tips.
 - **Backup.** The family admin can download a copy of the list and restore it.
-- **Light and dark look.** Follows your phone's setting.
+- **Light, dark or automatic.** Choose Light, Dark or System in Settings. System follows your phone.
 
 ## 6. Store routing explained
 
@@ -69,7 +75,7 @@ Routing is how Shoppy decides which store an item goes to. It does not use a fix
 
 ## 7. Sharing with your family
 
-Each person belongs to one family at a time. The person who creates the family is its admin. The admin shares an invite code, and others type it in to join. The admin can make a new code, which stops the old one from working. Members can leave a family, and the admin can remove members. Any member can manage stores.
+Each person belongs to one family at a time. The person who creates the family is its admin. The admin shares an invite code, or an invite link or QR code that carries the code. Someone who opens the link, signs up (with email or Google) and verifies their email lands on the join screen with the code already filled in. The admin sees a note in Settings when someone joins. The admin can make a new code, which stops the old one from working. Every member can see who is in the family; members can leave a family, and the admin can remove members. Any member can manage stores.
 
 ## 8. Where it works
 
@@ -83,7 +89,8 @@ Tip: add Shoppy to your Home Screen. On iPhone, tap Share, then Add to Home Scre
 - No prices, budgets, coupons or store maps.
 - No aisle sorting inside a store (decided against for now).
 - No sharing between different families. Each family's list is private to its members.
-- Not built yet: a filter to show one store on the home list, swipe to delete, deleting your account from inside the app, and a privacy policy page.
+- Not built yet: a filter to show one store on the home list, deleting your account from inside the app, and a privacy policy page.
+- No Undo after "Finish trip" or "Clear list" (only for deleting a single item).
 
 ## 10. Privacy and cost
 
@@ -91,7 +98,7 @@ Shoppy is free to use. It stores your email, your name, your family's list and s
 
 ## 11. Current status and what's next
 
-Shoppy is live and in beta. It has passed checks on Android. iPhone checks are still to come. Next steps: stronger protection against fake sign-ups, and the beta described in the [beta test plan](./03-beta-test-plan.md). Launch dates and longer-term plans: [TO CONFIRM: roadmap and dates].
+Shoppy is live and in beta (hosted on the free Firebase plan). The newest features, including Google sign-in, swipe to delete, drag to reorder and the welcome tips, have passed the automated checks and a desktop check; real-phone checks of the gestures, and all iPhone checks, are still to come. Next steps: stronger protection against fake sign-ups (App Check enforcement), and the beta described in the [beta test plan](./03-beta-test-plan.md). Launch dates and longer-term plans: [TO CONFIRM: roadmap and dates].
 
 ## 12. Glossary
 
@@ -100,7 +107,7 @@ Shoppy is live and in beta. It has passed checks on Android. iPhone checks are s
 | Family        | A group of people who share one list. Each person is in one family at a time.       |
 | Member        | A person in a family.                                                               |
 | Admin         | The member who created the family. Manages invite codes, members and backups.       |
-| Invite code   | A 12-character code the admin shares so others can join the family.                 |
+| Invite code   | A 12-character code (or a link or QR code carrying it) the admin shares to join.    |
 | List          | Everything your family needs to buy, across all stores.                             |
 | Item          | A thing you buy, such as "milk". Shoppy remembers which store each item belongs to. |
 | Store         | A shop your family uses, such as Costco.                                            |
