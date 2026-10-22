@@ -29,9 +29,9 @@ test('an unknown item highlights the likely store but files only on a tap', asyn
   await expect(page.getByRole('region', { name: /Costco/ })).toContainText('toor dal')
 
   // No overlap: no highlight.
-  await input.fill('bread')
+  await input.fill('sandpaper')
   await input.press('Enter')
-  const none = page.getByRole('group', { name: /Where do you buy bread/ })
+  const none = page.getByRole('group', { name: /Where do you buy sandpaper/ })
   await expect(none).toBeVisible()
   await expect(none.locator('[data-guess]')).toHaveCount(0)
 })
