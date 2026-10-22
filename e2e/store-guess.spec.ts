@@ -7,6 +7,7 @@ test.beforeEach(resetEmulators)
 test('an unknown item highlights the likely store but files only on a tap', async ({ page }) => {
   await joinFamily(page, 'Ada')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
+  await expect(page.getByRole('group', { name: 'Store cards' })).toContainText('Indian store')
   const input = page.getByLabel('Add an item')
 
   await input.fill('moong dal @indian')
