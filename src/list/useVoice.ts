@@ -13,6 +13,37 @@ interface Recognition {
 }
 type RecognitionCtor = new () => Recognition
 
+const LANG_KEY = 'shoppy.voiceLang'
+
+/** "" means the phone's own language. */
+export const VOICE_LANGS = [
+  { value: '', label: 'Phone default' },
+  { value: 'en-US', label: 'English (US)' },
+  { value: 'en-IN', label: 'English (India)' },
+  { value: 'hi-IN', label: 'Hindi' },
+  { value: 'te-IN', label: 'Telugu' },
+] as const
+
+/** The language chosen for dictation on this device, or "" for the phone default. */
+export function getVoiceLang(): string {
+  try {
+    const saved = localStorage.getItem(LANG_KEY) ?? ''
+    return VOICE_LANGS.some((l) => l.value === saved) ? saved : ''
+  } catch (e) {
+    console.info('Could not read the voice language', e)
+    return ''
+  }
+}
+
+export function setVoiceLang(lang: string): void {
+  try {
+    if (lang) localStorage.setItem(LANG_KEY, lang)
+    else localStorage.removeItem(LANG_KEY)
+  } catch (e) {
+    console.info('Could not save the voice language', e)
+  }
+}
+
 const ctor = (): RecognitionCtor | undefined => {
   const w = window as unknown as {
     SpeechRecognition?: RecognitionCtor
@@ -62,7 +93,7 @@ export function useVoice(
     const Ctor = ctor()
     if (!Ctor) return
     const rec = new Ctor()
-    rec.lang = navigator.language || 'en-US'
+    rec.lang = getVoiceLang() || navigator.language || 'en-US'
     rec.interimResults = false
     rec.maxAlternatives = 5
     rec.onresult = (e) => {

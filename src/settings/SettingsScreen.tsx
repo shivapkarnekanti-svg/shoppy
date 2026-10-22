@@ -11,6 +11,7 @@ import { SettingsGroup, SettingsRow } from './parts'
 import { PeoplePage } from './PeoplePage'
 import { readySession } from './sessionOf'
 import { StoresPage } from './StoresPage'
+import { VoiceLangPicker } from './VoiceLangPicker'
 import { ThemePicker } from './ThemePicker'
 import { UseWithAi } from './UseWithAi'
 import { useMembers } from './useMembers'
@@ -117,6 +118,7 @@ export default function SettingsScreen({
         </SettingsGroup>
         <SettingsGroup id="g-app" title="App">
           <ThemePicker />
+          <VoiceLangPicker />
           <SettingsRow label="Use with AI" onClick={() => onOpen('ai')} />
           <SettingsRow label="Show the welcome again" onClick={onWelcome} />
         </SettingsGroup>

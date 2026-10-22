@@ -414,6 +414,17 @@
   font-weight: 600;
 }
 
+/* Voice language */
+.st-select {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+
 /* Leave family sheet; panel, scrim and slide come from src/ui/Sheet.tsx. */
 .leave-sheet h2 {
   font-size: 1.25rem;
