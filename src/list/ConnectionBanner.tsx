@@ -62,7 +62,7 @@ export function OfflineNotice({ offline }: { offline: boolean }) {
   if (!offline && phase === 'idle') return null
   return (
     <aside
-      className={`notice${offline ? '' : ' back'}${phase === 'leaving' ? ' leaving' : ''}`}
+      className={`notice inflow${offline ? '' : ' back'}${phase === 'leaving' ? ' leaving' : ''}`}
       aria-label="Connection"
     >
       <p role="status">

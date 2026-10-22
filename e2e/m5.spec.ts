@@ -85,6 +85,10 @@ test('offline: add, check and edit, reopen while offline, then sync with the oth
 
   await context.setOffline(true)
   await expect(page.getByText(/Offline\. Changes will sync/)).toBeVisible()
+  // The notice sits under the header and never covers its controls (M2).
+  const menuBox = await page.getByRole('button', { name: 'Account menu' }).boundingBox()
+  const noticeBox = await page.getByRole('complementary', { name: 'Connection' }).boundingBox()
+  expect(menuBox && noticeBox && noticeBox.y >= menuBox.y + menuBox.height - 1).toBe(true)
 
   // 1. Offline: add, check and edit. The screen updates at once (nothing waits for the server).
   await addItem(page, 'eggs')

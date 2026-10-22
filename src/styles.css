@@ -887,6 +887,17 @@ button.round {
 .notice.leaving {
   transform: translateY(-100%);
 }
+/* The offline notice sits in the page flow under the header, so it never covers the controls. */
+.notice.inflow {
+  position: static;
+  max-width: none;
+  margin: 0;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 0;
+  justify-content: center;
+  font-size: 0.875rem;
+}
 .notice.back {
   background: var(--accent);
   border-color: var(--accent);
