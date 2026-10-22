@@ -5,6 +5,7 @@ import {
   movedEntryKey,
   orderedActiveStores,
   summarize,
+  summaryLine,
   withDropPlaceholders,
   type WithId,
 } from './group'
@@ -97,7 +98,7 @@ it('summarizes open items and the real stores that have some', () => {
     [entry('a', 'a'), entry('b', 'a'), entry('c', 'b', true), entry('d', null)],
     [store('a', 0), store('b', 1)],
   )
-  expect(summarize(groups)).toEqual({ items: 3, stores: 1 })
+  expect(summarize(groups)).toEqual({ items: 3, stores: 1, unrouted: 1 })
 })
 
 it('movedEntryKey puts a row between its new neighbours and honours sortKey', () => {
@@ -120,4 +121,12 @@ it('the list sections follow the store card order, also after a store is moved t
   expect(order(before)).toEqual({ cards: ['a', 'b', 'c'], sections: ['a', 'b', 'c'] })
   const after = [store('a', 2), store('b', 0), store('c', 1)]
   expect(order(after)).toEqual({ cards: ['b', 'c', 'a'], sections: ['b', 'c', 'a'] })
+})
+
+it('summaryLine never says "0 stores"', () => {
+  const line = (list: ReturnType<typeof entry>[]) =>
+    summaryLine(summarize(groupEntries(list, [store('a', 0)])))
+  expect(line([])).toBe('Nothing to buy')
+  expect(line([entry('1', 'a'), entry('2', 'a')])).toBe('2 items · 1 store')
+  expect(line([entry('1', null), entry('2', null)])).toBe('2 items · 2 need a store')
 })

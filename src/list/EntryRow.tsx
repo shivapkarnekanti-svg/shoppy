@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { countRender } from '../dev/counters'
 import { formatQty } from '../data/quantity'
 import type { Group, WithId } from '../data/group'
@@ -61,6 +61,15 @@ export const EntryRow = memo(function EntryRow(p: Props) {
   const style = { '--store': p.color } as CSSProperties
   const swipe = useSwipeDelete(p.onDelete, entry.id)
   const press = p.press && !leaving ? p.press(entry.id) : undefined
+  // The round check keeps its short name; these spans are read after it.
+  const pre = leaving ? 'gone-' : ''
+  const describedBy = [
+    newcomer && `${pre}ra-${entry.id}`,
+    entry.quantity && `${pre}rq-${entry.id}`,
+    entry.note && `${pre}rn-${entry.id}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <li
       className={`row-wrap${leaving ? ' leaving' : ''}`}
@@ -93,6 +102,7 @@ export const EntryRow = memo(function EntryRow(p: Props) {
         <Check
           id={leaving ? `gone-chk-${entry.id}` : `chk-${entry.id}`}
           label={entry.displayText}
+          describedBy={describedBy || undefined}
           checked={entry.checked}
           onChange={(checked) => p.onCheck(entry.id, checked)}
         />
@@ -103,15 +113,23 @@ export const EntryRow = memo(function EntryRow(p: Props) {
         >
           <span className="name row-name">{entry.displayText}</span>
           {newcomer && (
-            <span className="meta added">
+            <span id={`${pre}ra-${entry.id}`} className="meta added">
               <span className="avatar-sm" aria-hidden="true">
                 {initial(entry.addedByName)}
               </span>
               added {timeAgo(entry.createdAt)}
             </span>
           )}
-          {entry.quantity && <span className="qty">{formatQty(entry.quantity)}</span>}
-          {entry.note && <span className="meta note">{entry.note}</span>}
+          {entry.quantity && (
+            <span id={`${pre}rq-${entry.id}`} className="qty">
+              {formatQty(entry.quantity)}
+            </span>
+          )}
+          {entry.note && (
+            <span id={`${pre}rn-${entry.id}`} className="meta note">
+              {entry.note}
+            </span>
+          )}
         </label>
         <button
           type="button"
@@ -355,16 +373,16 @@ export function GroupSection({
     >
       <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
         <span className="gicon" aria-hidden="true">
-          {g.store?.emoji || (g.store ? '' : '•')}
+          {g.store ? g.store.emoji : <Icon name="globe" size={18} />}
           {g.store && !g.store.emoji && <span className="dot" />}
         </span>
-        {g.store ? g.store.name : 'No store'}
+        {g.store ? g.store.name : 'Any store'}
         <span className="count">{g.open}</span>
       </h2>
       {g.entries.length === 0 && droppable && <p className="drop-placeholder">Drop here</p>}
       <ul>
         {strips.filter((st) => st.afterId === null).map((st) => strip(st, onUndo))}
-        {rows.flatMap((r) => [
+        {rows.flatMap((r, i) => [
           <EntryRow
             key={r.key}
             entry={r.item}
@@ -379,6 +397,7 @@ export function GroupSection({
             over={overId === `e:${r.key}`}
             {...actions}
           />,
+          ...(i === 0 ? [<GestureHint key="swipe-hint" />] : []),
           ...strips.filter((st) => st.afterId === r.key).map((st) => strip(st, onUndo)),
         ])}
         {strips
@@ -396,6 +415,39 @@ function strip(st: DeletedStrip, onUndo: (id: string) => void) {
       <button type="button" className="undo-btn" onClick={() => onUndo(st.id)}>
         Undo
       </button>
+    </li>
+  )
+}
+
+const HINT_KEY = 'shoppy.swipeHintSeen'
+
+/**
+ * A quiet line under the very first row, once per device: how to delete and reorder. Only the first
+ * one in the page stays, and the flag is set as soon as it shows; storage may be unavailable, and
+ * then the app just works without it.
+ */
+function GestureHint() {
+  const ref = useRef<HTMLLIElement>(null)
+  const [show, setShow] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) !== '1'
+    } catch {
+      return true
+    }
+  })
+  useEffect(() => {
+    if (!show) return
+    if (document.querySelector('.swipe-hint') !== ref.current) return setShow(false)
+    try {
+      localStorage.setItem(HINT_KEY, '1')
+    } catch {
+      // Shown again next time; nothing else depends on it.
+    }
+  }, [show])
+  if (!show) return null
+  return (
+    <li ref={ref} className="swipe-hint meta" style={{ padding: '2px 12px 6px' }}>
+      Swipe left to delete · hold to drag
     </li>
   )
 }

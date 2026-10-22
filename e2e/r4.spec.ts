@@ -49,7 +49,7 @@ test('item sheet: move teaches the store, edit, keyboard, delete with Undo', asy
   // "Any store", then delete with Undo (no confirm).
   await rowButton.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Any store' }).click()
-  await expect(page.getByRole('heading', { name: /No store/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Any store/ })).toBeVisible()
   await swipeDelete(page, /^palak/)
   await expect(page.getByRole('checkbox', { name: 'palak' })).toHaveCount(0)
   await page.locator('.undo-btn').click()
