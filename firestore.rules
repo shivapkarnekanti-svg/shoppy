@@ -91,6 +91,12 @@ service cloud.firestore {
       return /databases/$(database)/documents/families/$(f);
     }
 
+    // Set once by the last admin to erase the family (Settings, Delete account). It only ever goes
+    // from absent to true, and it is the one case where family data and the admin may be deleted.
+    function dissolving(f) {
+      return get(familyPath(f)).data.get('dissolving', false) == true;
+    }
+
     function invitePath(code) {
       return /databases/$(database)/documents/invites/$(code);
     }
@@ -167,12 +173,17 @@ service cloud.firestore {
         && getAfter(memberPath(familyId, request.auth.uid)).data.role == 'admin';
 
       // Regenerate invite: an admin changes only inviteCode, to a code whose invite doc points here.
-      allow update: if isAdmin(familyId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode'])
-        && validCode(request.resource.data.inviteCode)
-        && getAfter(invitePath(request.resource.data.inviteCode)).data.familyId == familyId;
+      // Dissolve: an admin sets only `dissolving` to true, never back.
+      allow update: if isAdmin(familyId) && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode'])
+          && validCode(request.resource.data.inviteCode)
+          && getAfter(invitePath(request.resource.data.inviteCode)).data.familyId == familyId)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dissolving'])
+          && request.resource.data.dissolving == true)
+      );
 
-      allow delete: if false;
+      // Only an admin who has marked the family as dissolving (their account deletion).
+      allow delete: if isAdmin(familyId) && dissolving(familyId);
 
       match /members/{uid} {
         allow read: if isMember(familyId);
@@ -208,12 +219,13 @@ service cloud.firestore {
         );
 
         // Leave (self, not admin) or removal (admin, never themselves): a family always has an admin.
+        // The one exception: a dissolving family, where its admin deletes their own account.
         allow delete: if isMember(familyId)
-          && ((uid == request.auth.uid && resource.data.role != 'admin')
+          && ((uid == request.auth.uid && (resource.data.role != 'admin' || dissolving(familyId)))
             || (uid != request.auth.uid && isAdmin(familyId)));
       }
 
-      // ---- stores (archive only, never deleted) -----------------------
+      // ---- stores (archive only, never deleted, except when the family dissolves) ---
 
       function storeShape(d) {
         return d.keys().hasOnly(['name', 'color', 'emoji', 'sortOrder', 'archived', 'addedBy',
@@ -231,7 +243,7 @@ service cloud.firestore {
         allow read: if isMember(familyId);
         allow create: if isMember(familyId) && storeShape(request.resource.data) && stampedCreate();
         allow update: if isMember(familyId) && storeShape(request.resource.data) && stampedUpdate();
-        allow delete: if false;
+        allow delete: if isAdmin(familyId) && dissolving(familyId);
       }
 
       // ---- items (hard delete allowed, used by "merge") ----------------
@@ -284,7 +296,7 @@ service cloud.firestore {
           && request.resource.data.checked == false
           && request.resource.data.deletedAt == null;
         allow update: if isMember(familyId) && entryShape(request.resource.data) && stampedUpdate();
-        allow delete: if false;
+        allow delete: if isAdmin(familyId) && dissolving(familyId);
       }
     }
 

@@ -25,6 +25,7 @@ Vite + React + TypeScript (strict), modular Firebase SDK (Auth Email/Password, F
 
 - Firestore is deny by default. Access requires a verified email and a `members/{uid}` doc. One family per user: `users/{uid}` is created only in the same batch as a family create or an invite-code join, never updated.
 - Any member manages stores (archive only, never delete). Admin-only: invite codes (get-only, never listable), roles, removing members, export/import.
+- Deleting stores, entries or the admin member doc is allowed only after the admin sets `dissolving` on the family (Delete account, sole admin); it is never unset.
 - Validate every write (`hasOnly`, lengths, color list). `addedBy` and `createdAt` are immutable.
 - Never render user text as HTML. No analytics or trackers. No service-account keys, CLI tokens or secrets in the repo.
 - Never `await` Firestore writes on the add/check path. Use `updateDoc` with specific fields only.

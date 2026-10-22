@@ -3,6 +3,7 @@ import { signOut } from 'firebase/auth'
 import type { Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import type { Role, Store } from '../data/types'
+import { deleteAccount, OtherMembersError } from '../data/deleteAccount'
 import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
 import { Sheet } from '../ui/Sheet'
@@ -132,6 +133,11 @@ export default function SettingsScreen({
             Sign out
           </button>
           {!admin && <LeaveRow actor={actor} role={role} />}
+          <DeleteRow
+            actor={actor}
+            role={role}
+            alone={family.loaded && family.members.length <= 1}
+          />
         </SettingsGroup>
       </div>
     </main>
@@ -205,6 +211,115 @@ function LeaveRow({ actor, role }: { actor: Actor; role: Role }) {
         </Sheet>
       )}
       {error && <p role="alert">{error}</p>}
+    </>
+  )
+}
+
+const WRONG_PASSWORD = ['auth/wrong-password', 'auth/invalid-credential', 'auth/missing-password']
+
+function DeleteRow({ actor, role, alone }: { actor: Actor; role: Role; alone: boolean }) {
+  const titleId = useId()
+  const [asking, setAsking] = useState(false)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const admin = role === 'admin'
+  const user = services().auth.currentUser
+  const withGoogle = !!user?.providerData.some((p) => p.providerId === 'google.com')
+  const blocked = admin && !alone
+
+  async function erase() {
+    if (!user) return
+    setBusy(true)
+    setError('')
+    try {
+      await deleteAccount(readySession(actor, role), user, password)
+      // Signed out now: forget the saved Settings view and show the sign-in page.
+      history.replaceState(null, '')
+      window.location.reload()
+    } catch (e) {
+      const code = (e as { code?: string })?.code ?? ''
+      setError(
+        e instanceof OtherMembersError
+          ? 'Remove the other members first.'
+          : WRONG_PASSWORD.includes(code)
+            ? 'Wrong password.'
+            : code.startsWith('auth/popup') || code === 'auth/cancelled-popup-request'
+              ? 'Google sign-in did not finish. Try again.'
+              : 'Could not delete the account. Check your connection and try again. If it keeps failing, reload the page.',
+      )
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="st-row st-danger" onClick={() => setAsking(true)}>
+        Delete account
+      </button>
+      {asking && (
+        <Sheet
+          role="alertdialog"
+          labelledBy={titleId}
+          initialFocus=".leave-cancel"
+          className="leave-sheet"
+          onClose={() => {
+            setAsking(false)
+            setPassword('')
+            setError('')
+          }}
+        >
+          {({ close }) => (
+            <>
+              <h2 id={titleId}>Delete your account?</h2>
+              {blocked ? (
+                <p>
+                  You are the admin and others are still in the family. Remove the other members
+                  first.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    {admin
+                      ? "You're the only one left, so the whole family is erased: its list, stores and remembered items. "
+                      : 'Your account is deleted and you leave the family. The family keeps its list. '}
+                    This cannot be undone.
+                  </p>
+                  {withGoogle ? (
+                    <p>You'll be asked to sign in with Google again.</p>
+                  ) : (
+                    <label className="field">
+                      <span>Your password</span>
+                      <input
+                        type="password"
+                        value={password}
+                        autoComplete="current-password"
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+              {error && <p role="alert">{error}</p>}
+              <div className="leave-actions">
+                <button type="button" className="leave-cancel" disabled={busy} onClick={close}>
+                  Cancel
+                </button>
+                {!blocked && (
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={busy || (!withGoogle && !password)}
+                    onClick={() => void erase()}
+                  >
+                    {busy ? 'Deleting…' : 'Delete my account'}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </Sheet>
+      )}
     </>
   )
 }

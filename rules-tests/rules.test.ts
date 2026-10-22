@@ -743,3 +743,70 @@ describe('entries', () => {
     )
   })
 })
+
+describe('dissolving a family (admin deletes their account)', () => {
+  const famA = (db: ReturnType<typeof alice>) => doc(db, 'families/famA')
+  const dissolve = () => updateDoc(famA(alice()), { dissolving: true })
+
+  it('lets only the admin set dissolving, to true, and never unset it', async () => {
+    await assertFails(updateDoc(famA(bob()), { dissolving: true }))
+    await assertFails(updateDoc(famA(carol()), { dissolving: true }))
+    await assertFails(updateDoc(famA(alice()), { dissolving: false }))
+    await assertFails(updateDoc(famA(alice()), { dissolving: true, name: 'X' }))
+    await assertSucceeds(dissolve())
+    await assertFails(updateDoc(famA(alice()), { dissolving: false }))
+    await assertFails(updateDoc(famA(alice()), { dissolving: 'yes' }))
+  })
+
+  it('denies deleting stores, entries, the family and the admin member doc until it is set', async () => {
+    const a = alice()
+    await assertFails(deleteDoc(doc(a, 'families/famA/stores/costco')))
+    await assertFails(deleteDoc(doc(a, 'families/famA/entries/e1')))
+    await assertFails(deleteDoc(famA(a)))
+    await assertFails(deleteDoc(doc(a, 'families/famA/members/alice')))
+  })
+
+  it('allows the admin to wipe everything once it is set, but not a member or another family admin', async () => {
+    await assertSucceeds(dissolve())
+    await assertFails(deleteDoc(doc(bob(), 'families/famA/stores/costco')))
+    await assertFails(deleteDoc(doc(bob(), 'families/famA/entries/e1')))
+    await assertFails(deleteDoc(doc(carol(), 'families/famA/entries/e1')))
+    const a = alice()
+    await assertSucceeds(deleteDoc(doc(a, 'families/famA/stores/costco')))
+    await assertSucceeds(deleteDoc(doc(a, 'families/famA/entries/e1')))
+    await assertSucceeds(deleteDoc(doc(a, 'families/famA/items/milk')))
+  })
+
+  it('wipes a large batch and finishes with member, users, invite and family in one batch', async () => {
+    await assertSucceeds(dissolve())
+    const a = alice()
+    const many = writeBatch(a)
+    for (let i = 0; i < 100; i++) many.delete(doc(a, `families/famA/entries/none${i}`))
+    many.delete(doc(a, 'families/famA/entries/e1'))
+    await assertSucceeds(many.commit())
+    const last = writeBatch(a)
+    last.delete(doc(a, 'families/famA/stores/costco'))
+    last.delete(doc(a, 'families/famA/items/milk'))
+    last.delete(doc(a, 'families/famA/members/bob'))
+    last.delete(doc(a, 'users/bob'))
+    last.delete(doc(a, 'families/famA/members/alice'))
+    last.delete(doc(a, 'users/alice'))
+    last.delete(doc(a, 'invites/FAMAKEY234'))
+    last.delete(famA(a))
+    await assertSucceeds(last.commit())
+  })
+
+  it('does not let a member delete the admin member doc or their users doc while dissolving', async () => {
+    await assertSucceeds(dissolve())
+    await assertFails(deleteDoc(doc(bob(), 'families/famA/members/alice')))
+    await assertFails(deleteDoc(doc(bob(), 'users/alice')))
+  })
+
+  it('still lets a member delete their own member and users docs in one batch', async () => {
+    const b = bob()
+    const batch = writeBatch(b)
+    batch.delete(doc(b, 'families/famA/members/bob'))
+    batch.delete(doc(b, 'users/bob'))
+    await assertSucceeds(batch.commit())
+  })
+})
