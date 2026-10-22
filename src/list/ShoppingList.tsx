@@ -1091,6 +1091,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             }}
             onMove={(storeId) => moveTo(shownEntry, storeId)}
             onQuantity={(q) => setQuantity(actor, shownEntry.id, q)}
+            onDelete={() => remove(shownEntry)}
             onSave={(fields: EntryFields) =>
               editEntry(actor, shownEntry.id, { ...fields, storeId: shownEntry.storeId })
             }

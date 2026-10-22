@@ -23,6 +23,8 @@ interface Props {
   onSave: (fields: EntryFields) => void
   /** Saves a new quantity at once, without closing the sheet (the − and + buttons). */
   onQuantity: (quantity: string) => void
+  /** Deletes the item; the list shows its Undo strip. */
+  onDelete: () => void
 }
 
 /**
@@ -38,6 +40,7 @@ export default function ItemSheet({
   onMove,
   onSave,
   onQuantity,
+  onDelete,
 }: Props) {
   return (
     <Sheet labelledBy="sheet-title" className="sheet" initialFocus=".move" onClose={onClose}>
@@ -50,6 +53,7 @@ export default function ItemSheet({
           onMove={onMove}
           onSave={onSave}
           onQuantity={onQuantity}
+          onDelete={onDelete}
         />
       )}
     </Sheet>
@@ -61,9 +65,19 @@ interface BodyProps extends Pick<Props, 'entry' | 'stores' | 'usualStoreId'> {
   onMove: Props['onMove']
   onSave: Props['onSave']
   onQuantity: Props['onQuantity']
+  onDelete: Props['onDelete']
 }
 
-function SheetBody({ entry, stores, usualStoreId, close, onMove, onSave, onQuantity }: BodyProps) {
+function SheetBody({
+  entry,
+  stores,
+  usualStoreId,
+  close,
+  onMove,
+  onSave,
+  onQuantity,
+  onDelete,
+}: BodyProps) {
   const [editing, setEditing] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   const storeName = stores.find((s) => s.id === entry.storeId)?.name ?? 'any store'
@@ -142,6 +156,9 @@ function SheetBody({ entry, stores, usualStoreId, close, onMove, onSave, onQuant
               </button>
             </li>
           </ul>
+          <button type="button" className="delete" onClick={act(onDelete)}>
+            Delete
+          </button>
         </>
       )}
     </div>
