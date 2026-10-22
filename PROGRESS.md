@@ -123,11 +123,13 @@ The mic uses the browser's speech service (Chrome sends the audio to Google), on
 Scope: H1, H2, M1-M4, L1-L6, F2, F6 (user decisions in the round prompt). Tracks A shop-rows, B item-sheet, C chrome-settings, D store-guess. They run one at a time: four at once ran out of memory on the 8 GB PC. Archiving a worktree session wipes its uncommitted edits, so back up first (`D:\dev\shoppy-backup\`).
 
 - [x] L6 docs 02 and 03.
-- [x] Track C merged: M2 offline notice in flow, L2 store red, L4 Leave family sheet, L5/F6 voice language, M3a welcome tip. Typecheck, `npx eslint src e2e` and 229 unit tests pass. **e2e not run** (memory); it runs in the final verify.
-- [x] Track D merged: F2 store guess (guessStore + highlighted chip). 233 unit tests pass. **e2e not run** (memory).
-- [x] Track A merged: H1 Any store in shopping mode, M4 aria-describedby, M3b swipe hint. L1 half done (summaryLine() in group.ts; ShoppingList.tsx must call it, assigned to track B). 236 unit tests pass. **e2e not run** (memory).
-- [x] Track B merged: H2 Delete button, M1 Move up and down, L3 header title on Settings, M3c "Filed under" toast, L1 hookup (summaryLine). 236 unit tests pass. **e2e not run** (memory).
-- [ ] Full `npm run verify`, then ask the user before merging ux2 into main.
+- [x] Track C merged: M2 offline notice in flow, L2 store red, L4 Leave family sheet, L5/F6 voice language, M3a welcome tip. Typecheck, `npx eslint src e2e` and 229 unit tests pass.
+- [x] Track D merged: F2 store guess (guessStore + highlighted chip). 233 unit tests pass.
+- [x] Track A merged: H1 Any store in shopping mode, M4 aria-describedby, M3b swipe hint. L1 half done (summaryLine() in group.ts; ShoppingList.tsx must call it, assigned to track B). 236 unit tests pass.
+- [x] Track B merged: H2 Delete button, M1 Move up and down, L3 header title on Settings, M3c "Filed under" toast, L1 hookup (summaryLine). 236 unit tests pass.
+- [x] Full `npm run verify` passes (2026-10-22): lint, typecheck, 240 unit (33 files), 61 rules, 138 e2e (both phone sizes), build, audit 0 vulnerabilities. JS 271.0 KB gz of the 300 KB budget. Three e2e specs needed test-only fixes (m6 and store-guess waited on the wrong element; see the commits). Lint still warns on useCallback in src/list/useVoice.ts (older, not from this round).
+- [ ] Merge ux2 into main: waiting for the user. Not pushed, not deployed.
+- Still needs a real phone: VoiceOver/TalkBack for the Delete button and Move up/down, Any store at two stores, the offline notice in the header, voice languages (L5/F6).
 - Note: `npm run lint` fails while worktrees sit under `.claude/worktrees` (eslint reads their tsconfigs). Use `npx eslint src e2e`, or remove the worktrees first.
 
 ## Known issues
