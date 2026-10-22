@@ -36,6 +36,7 @@ import {
   movedEntryKey,
   orderedActiveStores,
   summarize,
+  summaryLine,
   withDropPlaceholders,
   type WithId,
 } from '../data/group'
@@ -930,11 +931,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           )}
           {loaded && cards.length > 0 && (
             <>
-              <p className="summary">
-                {totals.items === 0
-                  ? 'Nothing to buy'
-                  : `${totals.items} ${totals.items === 1 ? 'item' : 'items'} · ${totals.stores} ${totals.stores === 1 ? 'store' : 'stores'}`}
-              </p>
+              <p className="summary">{summaryLine(totals)}</p>
               <div
                 className="storecards"
                 role="group"
