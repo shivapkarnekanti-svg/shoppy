@@ -336,3 +336,10 @@ it('shows "Any store" items below the store’s own, outside the leftovers, and 
   fireEvent.click(within(sheet).getByRole('button', { name: 'Finish trip' }))
   expect(actions.writeTrip.mock.calls[0]?.[1].deleteIds.sort()).toEqual(['cheese', 'tape'])
 })
+
+it('the check keeps its short name and describes itself with the quantity and note', () => {
+  mount([entry({ id: 'oats', quantity: '3', note: 'rolled' })])
+  const box = screen.getByRole('checkbox', { name: 'oats' })
+  const ids = (box.getAttribute('aria-describedby') ?? '').split(' ')
+  expect(ids.map((i) => document.getElementById(i)?.textContent)).toEqual(['×3', 'rolled'])
+})

@@ -359,6 +359,9 @@ const ShopRow = memo(function ShopRow({ entry, phase, storeVar, onToggle }: RowP
   const qty = formatQty(entry.quantity)
   const leaving = phase === 'exit'
   const flash = phase === 'enter' ? ' row-enter' : ''
+  const describedBy = [qty && `sq-${entry.id}`, entry.note && `sn-${entry.id}`]
+    .filter(Boolean)
+    .join(' ')
   return (
     <li className={leaving ? 'row-wrap leaving' : 'row-wrap'} inert={leaving}>
       <div className="row-inner">
@@ -371,14 +374,23 @@ const ShopRow = memo(function ShopRow({ entry, phase, storeVar, onToggle }: RowP
             label={entry.displayText}
             checked={entry.checked}
             size="lg"
+            describedBy={describedBy || undefined}
             onChange={() => onToggle(entry)}
           />
           <label htmlFor={id} className="shopname">
             <span className="shoptext">
               <span className="name row-name">{entry.displayText}</span>
-              {entry.note && <span className="meta">{entry.note}</span>}
+              {entry.note && (
+                <span id={`sn-${entry.id}`} className="meta">
+                  {entry.note}
+                </span>
+              )}
             </span>
-            {qty && <span className="qty meta">{qty}</span>}
+            {qty && (
+              <span id={`sq-${entry.id}`} className="qty meta">
+                {qty}
+              </span>
+            )}
           </label>
         </div>
       </div>

@@ -61,6 +61,15 @@ export const EntryRow = memo(function EntryRow(p: Props) {
   const style = { '--store': p.color } as CSSProperties
   const swipe = useSwipeDelete(p.onDelete, entry.id)
   const press = p.press && !leaving ? p.press(entry.id) : undefined
+  // The round check keeps its short name; these spans are read after it.
+  const pre = leaving ? 'gone-' : ''
+  const describedBy = [
+    newcomer && `${pre}ra-${entry.id}`,
+    entry.quantity && `${pre}rq-${entry.id}`,
+    entry.note && `${pre}rn-${entry.id}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <li
       className={`row-wrap${leaving ? ' leaving' : ''}`}
@@ -93,6 +102,7 @@ export const EntryRow = memo(function EntryRow(p: Props) {
         <Check
           id={leaving ? `gone-chk-${entry.id}` : `chk-${entry.id}`}
           label={entry.displayText}
+          describedBy={describedBy || undefined}
           checked={entry.checked}
           onChange={(checked) => p.onCheck(entry.id, checked)}
         />
@@ -103,15 +113,23 @@ export const EntryRow = memo(function EntryRow(p: Props) {
         >
           <span className="name row-name">{entry.displayText}</span>
           {newcomer && (
-            <span className="meta added">
+            <span id={`${pre}ra-${entry.id}`} className="meta added">
               <span className="avatar-sm" aria-hidden="true">
                 {initial(entry.addedByName)}
               </span>
               added {timeAgo(entry.createdAt)}
             </span>
           )}
-          {entry.quantity && <span className="qty">{formatQty(entry.quantity)}</span>}
-          {entry.note && <span className="meta note">{entry.note}</span>}
+          {entry.quantity && (
+            <span id={`${pre}rq-${entry.id}`} className="qty">
+              {formatQty(entry.quantity)}
+            </span>
+          )}
+          {entry.note && (
+            <span id={`${pre}rn-${entry.id}`} className="meta note">
+              {entry.note}
+            </span>
+          )}
         </label>
         <button
           type="button"
