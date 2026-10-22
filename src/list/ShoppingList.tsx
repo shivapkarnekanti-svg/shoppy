@@ -57,6 +57,7 @@ import {
   spokenToList,
   stripCommand,
 } from '../routing'
+import { guessStore } from '../routing/guess'
 import { looksLikeList, markOnList, parseList, type ParsedRow } from '../routing/parseList'
 import { Icon } from '../ui/icons'
 import { reducedMotion, withTransition } from '../ui/motion'
@@ -426,7 +427,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     } else if (chosenStore) fileAt(draft, null, chosenStore)
     else {
       const id = addEntry(actor, draft.text, null, { quantity: draft.quantity })
-      setRouting((m) => withRoute(m, id, { kind: 'ask', draft }))
+      const guess = guessStore(draft.name, items, active)
+      setRouting((m) => withRoute(m, id, { kind: 'ask', draft, guess }))
     }
   }
 

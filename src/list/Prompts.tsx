@@ -17,7 +17,7 @@ export interface Draft {
  * the row stays in "No store" until a store is picked.
  */
 export type RowRoute =
-  | { kind: 'ask'; draft: Draft; item?: WithId<Item> | null }
+  | { kind: 'ask'; draft: Draft; item?: WithId<Item> | null; guess?: string | null }
   | { kind: 'suggest'; draft: Draft; item: WithId<Item> }
 
 export type SwitchPrompt = {
@@ -34,20 +34,23 @@ interface ChipsProps {
   label?: string
   stores: WithId<Store>[]
   onPick: (storeId: string | null) => void
+  /** Highlighted as the likely store. A hint only: nothing is filed until a chip is tapped. */
+  guess?: string | null
 }
 
 /** The chip's position, used to stagger its entrance (`animation-delay` in list.css). */
 const at = (i: number) => ({ '--i': i }) as CSSProperties
 
 /** One row of store chips plus "Any store". */
-export function StoreChips({ label, stores, onPick }: ChipsProps) {
+export function StoreChips({ label, stores, onPick, guess }: ChipsProps) {
   return (
     <div className="chips" role={label ? 'group' : undefined} aria-label={label}>
       {stores.map((s, i) => (
         <button
           key={s.id}
           type="button"
-          className={`chip c-${s.color}`}
+          className={`chip c-${s.color}${s.id === guess ? ' guess' : ''}`}
+          data-guess={s.id === guess ? 'true' : undefined}
           style={at(i)}
           onClick={() => onPick(s.id)}
         >
@@ -92,7 +95,11 @@ export function RowRouter({
         <p id={headId} className="route-h">
           Where do you buy {route.draft.text}?
         </p>
-        <StoreChips stores={stores} onPick={(id) => onRoute(entryId, id)} />
+        <StoreChips
+          stores={stores}
+          guess={route.guess}
+          onPick={(id) => onRoute(entryId, id)}
+        />
         <button type="button" className="link" onClick={() => onDismiss(entryId)}>
           Not now
         </button>

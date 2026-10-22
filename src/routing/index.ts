@@ -1,5 +1,6 @@
 export { canon, normalize, splitQuantity, stripCommand } from './normalize'
 export { match, type RoutableItem } from './match'
 export { learn, route, type ItemFields } from './route'
+export { guessStore } from './guess'
 export { mergeFields } from './merge'
 export { parseAdd, pickHeard, spokenToAt, spokenToList } from './parse'
