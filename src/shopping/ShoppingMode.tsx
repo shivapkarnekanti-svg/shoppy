@@ -77,14 +77,18 @@ export default function ShoppingMode({
   useWakeLock(screenOn)
   const [finishing, setFinishing] = useState(false)
   // One list in a fixed order: ticking an item never moves it, so a mis-tap is fixed by tapping again.
-  const { rows, toBuy, inCart } = useMemo(() => {
+  // "Any store" items show at every store, below its own; they are one entry, so ticking one ticks it
+  // everywhere. They are never leftovers (`toBuy`), but ticked ones are cleared with the trip.
+  const { rows, anyRows, toBuy, inCart } = useMemo(() => {
     const mine = entries
       .filter((e) => e.storeId === store.id)
       .sort((a, b) => entryOrder(a) - entryOrder(b))
+    const any = entries.filter((e) => !e.storeId).sort((a, b) => entryOrder(a) - entryOrder(b))
     return {
       rows: mine,
+      anyRows: any,
       toBuy: mine.filter((e) => !e.checked),
-      inCart: mine.filter((e) => e.checked),
+      inCart: [...mine, ...any].filter((e) => e.checked),
     }
   }, [entries, store.id])
   const otherStores = useMemo(
@@ -93,6 +97,8 @@ export default function ShoppingMode({
   )
   const banner = useJoinedBanner(entries, store.id, actor.uid)
   const present = usePresence(rows, (e) => e.id)
+  const presentAny = usePresence(anyRows, (e) => e.id)
+  const anyOpen = anyRows.filter((e) => !e.checked).length
 
   const toggle = useStable((entry: WithId<Entry>) => {
     setChecked(actor, entry.id, !entry.checked)
@@ -128,7 +134,7 @@ export default function ShoppingMode({
     }
   }
 
-  const total = toBuy.length + inCart.length
+  const total = toBuy.length + inCart.length + anyOpen
   const full = total > 0 && inCart.length === total
   const progress = { '--p': total === 0 ? 0 : inCart.length / total } as CSSProperties
   const storeVar = `var(--c-${store.color})`
@@ -184,7 +190,9 @@ export default function ShoppingMode({
           To buy <span className="count">{toBuy.length}</span>
         </h2>
         {rows.length === 0 ? (
-          <p className="empty">{`Nothing to buy at ${store.name} right now.`}</p>
+          anyRows.length === 0 && (
+            <p className="empty">{`Nothing to buy at ${store.name} right now.`}</p>
+          )
         ) : (
           <>
             <ul aria-labelledby="shop-heading" className="trip-list">
@@ -199,6 +207,25 @@ export default function ShoppingMode({
               ))}
             </ul>
           </>
+        )}
+
+        {anyRows.length > 0 && (
+          <section aria-labelledby="any-heading" className="trip-any">
+            <h2 id="any-heading">
+              <Icon name="globe" size={18} /> Any store · <span className="count">{anyOpen}</span>
+            </h2>
+            <ul className="trip-list">
+              {presentAny.map((p) => (
+                <ShopRow
+                  key={p.key}
+                  entry={p.item}
+                  phase={p.phase}
+                  storeVar={storeVar}
+                  onToggle={toggle}
+                />
+              ))}
+            </ul>
+          </section>
         )}
 
         <div className="trip-done">

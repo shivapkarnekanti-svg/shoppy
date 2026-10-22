@@ -355,10 +355,10 @@ export function GroupSection({
     >
       <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
         <span className="gicon" aria-hidden="true">
-          {g.store?.emoji || (g.store ? '' : '•')}
+          {g.store ? g.store.emoji : <Icon name="globe" size={18} />}
           {g.store && !g.store.emoji && <span className="dot" />}
         </span>
-        {g.store ? g.store.name : 'No store'}
+        {g.store ? g.store.name : 'Any store'}
         <span className="count">{g.open}</span>
       </h2>
       {g.entries.length === 0 && droppable && <p className="drop-placeholder">Drop here</p>}
