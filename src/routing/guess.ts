@@ -6,7 +6,10 @@ interface GuessItem {
   primaryStoreId: string | null
 }
 
-const words = (s: string) => canon(s).split(' ').filter((w) => w.length > 2)
+const words = (s: string) =>
+  canon(s)
+    .split(' ')
+    .filter((w) => w.length > 2)
 
 /**
  * The store holding the most known items that share a word with `name` ("toor dal" next to
@@ -27,5 +30,7 @@ export function guessStore(
     count.set(at, (count.get(at) ?? 0) + 1)
   }
   const ranked = [...count].sort((a, b) => b[1] - a[1])
-  return ranked.length && (ranked.length === 1 || ranked[0]![1] > ranked[1]![1]) ? ranked[0]![0] : null
+  return ranked.length && (ranked.length === 1 || ranked[0]![1] > ranked[1]![1])
+    ? ranked[0]![0]
+    : null
 }

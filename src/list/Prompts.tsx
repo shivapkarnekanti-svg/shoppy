@@ -95,11 +95,7 @@ export function RowRouter({
         <p id={headId} className="route-h">
           Where do you buy {route.draft.text}?
         </p>
-        <StoreChips
-          stores={stores}
-          guess={route.guess}
-          onPick={(id) => onRoute(entryId, id)}
-        />
+        <StoreChips stores={stores} guess={route.guess} onPick={(id) => onRoute(entryId, id)} />
         <button type="button" className="link" onClick={() => onDismiss(entryId)}>
           Not now
         </button>

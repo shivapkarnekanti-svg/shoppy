@@ -323,10 +323,11 @@ it('shows "Any store" items below the store’s own, outside the leftovers, and 
     entry({ id: 'tape', storeId: null, checked: true, checkedAt: Timestamp.fromMillis(6_000) }),
   ])
   const any = screen.getByRole('region', { name: /Any store/ })
-  expect(within(any).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual([
-    'soap',
-    'tape',
-  ])
+  expect(
+    within(any)
+      .getAllByRole('checkbox')
+      .map((c) => c.getAttribute('aria-label')),
+  ).toEqual(['soap', 'tape'])
   fireEvent.click(within(any).getByRole('checkbox', { name: 'soap' }))
   expect(actions.setChecked).toHaveBeenCalledWith(actor, 'soap', true)
   fireEvent.click(screen.getByRole('button', { name: 'Done shopping' }))
