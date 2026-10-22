@@ -1,15 +1,17 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import type { Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import type { Role, Store } from '../data/types'
 import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
+import { Sheet } from '../ui/Sheet'
 import type { Member } from './newMembers'
 import { SettingsGroup, SettingsRow } from './parts'
 import { PeoplePage } from './PeoplePage'
 import { readySession } from './sessionOf'
 import { StoresPage } from './StoresPage'
+import { VoiceLangPicker } from './VoiceLangPicker'
 import { ThemePicker } from './ThemePicker'
 import { UseWithAi } from './UseWithAi'
 import { useMembers } from './useMembers'
@@ -116,6 +118,7 @@ export default function SettingsScreen({
         </SettingsGroup>
         <SettingsGroup id="g-app" title="App">
           <ThemePicker />
+          <VoiceLangPicker />
           <SettingsRow label="Use with AI" onClick={() => onOpen('ai')} />
           <SettingsRow label="Show the welcome again" onClick={onWelcome} />
         </SettingsGroup>
@@ -139,9 +142,10 @@ function LeaveRow({ actor, role }: { actor: Actor; role: Role }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const titleId = useId()
+  const [asking, setAsking] = useState(false)
+
   async function leave() {
-    if (!window.confirm('Leave this family? You can create or join a family again afterwards.'))
-      return
     setBusy(true)
     setError('')
     try {
@@ -162,10 +166,44 @@ function LeaveRow({ actor, role }: { actor: Actor; role: Role }) {
         type="button"
         className="st-row st-danger"
         disabled={busy}
-        onClick={() => void leave()}
+        onClick={() => setAsking(true)}
       >
         Leave family
       </button>
+      {asking && (
+        <Sheet
+          role="alertdialog"
+          labelledBy={titleId}
+          initialFocus=".leave-cancel"
+          className="leave-sheet"
+          onClose={() => setAsking(false)}
+        >
+          {({ close }) => (
+            <>
+              <h2 id={titleId}>Leave this family?</h2>
+              <p>
+                You'll stop seeing this family's list. You can create or join a family again
+                afterwards.
+              </p>
+              <div className="leave-actions">
+                <button type="button" className="leave-cancel" onClick={close}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => {
+                    close()
+                    void leave()
+                  }}
+                >
+                  Leave family
+                </button>
+              </div>
+            </>
+          )}
+        </Sheet>
+      )}
       {error && <p role="alert">{error}</p>}
     </>
   )
