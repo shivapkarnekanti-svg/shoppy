@@ -36,6 +36,7 @@ import {
   movedEntryKey,
   orderedActiveStores,
   summarize,
+  summaryLine,
   withDropPlaceholders,
   type WithId,
 } from '../data/group'
@@ -57,6 +58,7 @@ import {
   spokenToList,
   stripCommand,
 } from '../routing'
+import { guessStore } from '../routing/guess'
 import { looksLikeList, markOnList, parseList, type ParsedRow } from '../routing/parseList'
 import { Icon } from '../ui/icons'
 import { reducedMotion, withTransition } from '../ui/motion'
@@ -80,6 +82,15 @@ import { useNewMembers } from '../settings/newMembers'
 import { welcomeSeen } from '../welcome/welcomeFlag'
 const SettingsScreen = lazy(() => import('../settings/SettingsScreen'))
 const ShoppingMode = lazy(() => import('../shopping/ShoppingMode'))
+/** Header title on a Settings sub-screen (the screen itself is lazy, so this list lives here). */
+const PAGE_TITLES: Record<SettingsPage, string> = {
+  people: 'People',
+  invite: 'Invite someone',
+  stores: 'Stores',
+  ai: 'Use with AI',
+  backup: 'Backup & restore',
+}
+const FILED_KEY = 'shoppy.filedHintSeen'
 const ItemSheet = lazy(() => import('./ItemSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
 const Welcome = lazy(() => import('../welcome/Welcome'))
@@ -238,9 +249,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
 
   // Row handlers read the latest state from here, so they can keep one identity (memoized rows).
-  const live = useRef({ routing, actor, activeIds })
+  const live = useRef({ routing, actor, activeIds, storeById })
   useEffect(() => {
-    live.current = { routing, actor, activeIds }
+    live.current = { routing, actor, activeIds, storeById }
   })
 
   const go = useCallback((next: View, from?: HTMLElement | null) => {
@@ -262,6 +273,22 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     setToastMsg({ id: toastId.current, text: message, action })
   }, [])
   const dismissToast = useCallback(() => setToastMsg(null), [])
+  /** The first time an item is filed under a store, say that Shoppy remembers it (once per device). */
+  const filedToast = useCallback(
+    (storeId: string) => {
+      const name = live.current.storeById.get(storeId)?.name
+      if (!name) return
+      try {
+        if (localStorage.getItem(FILED_KEY) === '1') return
+        localStorage.setItem(FILED_KEY, '1')
+      } catch {
+        // Without storage the hint would repeat, so skip it.
+        return
+      }
+      showToast(`Filed under ${name} · Shoppy will remember`)
+    },
+    [showToast],
+  )
 
   /** Flash a row (a merged quantity). */
   const flashRow = (id: string) => {
@@ -426,7 +453,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     } else if (chosenStore) fileAt(draft, null, chosenStore)
     else {
       const id = addEntry(actor, draft.text, null, { quantity: draft.quantity })
-      setRouting((m) => withRoute(m, id, { kind: 'ask', draft }))
+      const guess = guessStore(draft.name, items, active)
+      setRouting((m) => withRoute(m, id, { kind: 'ask', draft, guess }))
     }
   }
 
@@ -463,45 +491,53 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   }
 
   // Routing handlers: one tap on a chip under a row. They never wait on a write.
-  const onRoute = useCallback((id: string, storeId: string | null) => {
-    const { routing: now, actor: a } = live.current
-    const r = now.get(id)
-    if (r?.kind !== 'ask') return
-    moveEntry(a, id, storeId)
-    if (storeId)
-      rememberItem(
-        a,
-        r.item?.id ?? null,
-        learn(r.item ?? null, r.draft.name, storeId, { primary: Boolean(r.item) }),
-      )
-    setRouting((m) => withoutRoute(m, id))
-  }, [])
-  const onAccept = useCallback((id: string) => {
-    const { routing: now, actor: a, activeIds: ids } = live.current
-    const r = now.get(id)
-    if (r?.kind !== 'suggest') return
-    const { draft, item } = r
-    let storeId: string | null = null
-    if (typeof draft.storeId === 'string' && ids.has(draft.storeId)) storeId = draft.storeId
-    else {
-      const where = route(item, ids)
-      if (where.kind === 'store') storeId = where.storeId
-    }
-    // The list shows the corrected name, not the typo.
-    editEntry(a, id, {
-      displayText: item.canonicalName,
-      quantity: draft.quantity,
-      note: '',
-      storeId,
-    })
-    if (storeId) {
-      rememberItem(a, item.id, learn(item, draft.name, storeId, { alias: true }))
+  const onRoute = useCallback(
+    (id: string, storeId: string | null) => {
+      const { routing: now, actor: a } = live.current
+      const r = now.get(id)
+      if (r?.kind !== 'ask') return
+      moveEntry(a, id, storeId)
+      if (storeId) filedToast(storeId)
+      if (storeId)
+        rememberItem(
+          a,
+          r.item?.id ?? null,
+          learn(r.item ?? null, r.draft.name, storeId, { primary: Boolean(r.item) }),
+        )
       setRouting((m) => withoutRoute(m, id))
-    } else {
-      const fixed = { ...draft, text: item.canonicalName, name: canon(item.canonicalName) }
-      setRouting((m) => withRoute(m, id, { kind: 'ask', draft: fixed, item }))
-    }
-  }, [])
+    },
+    [filedToast],
+  )
+  const onAccept = useCallback(
+    (id: string) => {
+      const { routing: now, actor: a, activeIds: ids } = live.current
+      const r = now.get(id)
+      if (r?.kind !== 'suggest') return
+      const { draft, item } = r
+      let storeId: string | null = null
+      if (typeof draft.storeId === 'string' && ids.has(draft.storeId)) storeId = draft.storeId
+      else {
+        const where = route(item, ids)
+        if (where.kind === 'store') storeId = where.storeId
+      }
+      // The list shows the corrected name, not the typo.
+      editEntry(a, id, {
+        displayText: item.canonicalName,
+        quantity: draft.quantity,
+        note: '',
+        storeId,
+      })
+      if (storeId) {
+        filedToast(storeId)
+        rememberItem(a, item.id, learn(item, draft.name, storeId, { alias: true }))
+        setRouting((m) => withoutRoute(m, id))
+      } else {
+        const fixed = { ...draft, text: item.canonicalName, name: canon(item.canonicalName) }
+        setRouting((m) => withRoute(m, id, { kind: 'ask', draft: fixed, item }))
+      }
+    },
+    [filedToast],
+  )
   const onReject = useCallback((id: string) => {
     const { routing: now, actor: a } = live.current
     const r = now.get(id)
@@ -567,6 +603,19 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       label: 'Undo',
       run: () => moveEntry(actor, entry.id, previous),
     })
+  }
+  /** Move up / down in the store: the same sortKey helper the long-press drag uses. */
+  const entryShifts = (entry: WithId<Entry>) => {
+    const rows = groups.find((g) => g.entries.some((e) => e.id === entry.id))?.entries ?? []
+    const at = rows.findIndex((e) => e.id === entry.id)
+    const shift = (to: number) => () => {
+      const key = movedEntryKey(rows, entry.id, to)
+      if (key !== null) setEntryOrder(actor, entry.id, key)
+    }
+    return {
+      up: at > 0 ? shift(at - 1) : null,
+      down: at >= 0 && at < rows.length - 1 ? shift(at + 1) : null,
+    }
   }
   const dropStrip = useCallback(
     (id: string) => setStrips((all) => all.filter((x) => x.id !== id)),
@@ -817,7 +866,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             <Icon name="back" />
           </button>
         )}
-        <h1>Shoppy</h1>
+        <h1>
+          {view.kind === 'settings' ? (view.page ? PAGE_TITLES[view.page] : 'Settings') : 'Shoppy'}
+        </h1>
         <SyncState pending={syncing} offline={offline} />
         <AccountMenu
           name={displayName}
@@ -880,11 +931,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           )}
           {loaded && cards.length > 0 && (
             <>
-              <p className="summary">
-                {totals.items === 0
-                  ? 'Nothing to buy'
-                  : `${totals.items} ${totals.items === 1 ? 'item' : 'items'} · ${totals.stores} ${totals.stores === 1 ? 'store' : 'stores'}`}
-              </p>
+              <p className="summary">{summaryLine(totals)}</p>
               <div
                 className="storecards"
                 role="group"
@@ -1089,6 +1136,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             }}
             onMove={(storeId) => moveTo(shownEntry, storeId)}
             onQuantity={(q) => setQuantity(actor, shownEntry.id, q)}
+            onShift={entryShifts(shownEntry)}
+            onDelete={() => remove(shownEntry)}
             onSave={(fields: EntryFields) =>
               editEntry(actor, shownEntry.id, { ...fields, storeId: shownEntry.storeId })
             }

@@ -55,7 +55,7 @@ test('a family member adds 5, checks 2, undoes a delete, and stays signed in', a
   }
   await expect(page.getByText('5 items · 3 stores')).toBeVisible()
   await expect(page.getByRole('heading', { name: /Costco/ })).toBeVisible()
-  await expect(page.getByRole('heading', { name: /No store/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Any store/ })).toBeVisible()
 
   await page.getByRole('checkbox', { name: 'milk' }).click()
   await page.getByRole('checkbox', { name: 'eggs' }).click()

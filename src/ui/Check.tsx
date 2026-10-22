@@ -5,11 +5,14 @@ export function Check({
   id,
   label,
   checked,
+  describedBy,
   onChange,
   size = 'md',
 }: {
   id: string
   label: string
+  /** Ids of the spans (quantity, note, ...) read after the name. */
+  describedBy?: string
   checked: boolean
   onChange: (checked: boolean) => void
   size?: 'md' | 'lg'
@@ -21,6 +24,7 @@ export function Check({
         className="check"
         id={id}
         aria-label={label}
+        aria-describedby={describedBy}
         checked={checked}
         onChange={(e) => {
           if (e.target.checked) tapHaptic(10)

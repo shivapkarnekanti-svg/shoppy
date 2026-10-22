@@ -90,6 +90,12 @@ test('a member leaves, then rejoins with the code', async ({ page }) => {
   const email = await joinFamily(page, 'Sam')
   const uid = await uidOf(email)
   await openFamilyTab(page)
+  await page.getByRole('button', { name: 'Leave family' }).click()
+  const sheet = page.getByRole('alertdialog', { name: 'Leave this family?' })
+  await expect(sheet.getByText("You'll stop seeing this family's list.")).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet).toHaveCount(0)
   await clickAndConfirm(page, page.getByRole('button', { name: 'Leave family' }))
 
   await expect(page.getByRole('heading', { name: 'Set up your family' })).toBeVisible({

@@ -90,10 +90,19 @@ export function groupEntries(entries: WithId<Entry>[], stores: WithId<Store>[]):
     .filter((g) => g.entries.length > 0)
 }
 
-/** "6 items · 2 stores": items still to buy, and the stores they are at ("No store" does not count). */
-export function summarize(groups: Group[]): { items: number; stores: number } {
+/** "6 items · 2 stores": items still to buy, the stores they are at, and those with no store. */
+export function summarize(groups: Group[]): { items: number; stores: number; unrouted: number } {
   return {
     items: groups.reduce((n, g) => n + g.open, 0),
     stores: groups.filter((g) => g.store && g.open > 0).length,
+    unrouted: groups.filter((g) => !g.store).reduce((n, g) => n + g.open, 0),
   }
+}
+
+/** The line above the store cards. Never "0 stores": items with no store say they need one. */
+export function summaryLine(t: ReturnType<typeof summarize>): string {
+  if (t.items === 0) return 'Nothing to buy'
+  const items = `${t.items} ${t.items === 1 ? 'item' : 'items'}`
+  if (t.stores > 0) return `${items} · ${t.stores} ${t.stores === 1 ? 'store' : 'stores'}`
+  return `${items} · ${t.unrouted} need a store`
 }

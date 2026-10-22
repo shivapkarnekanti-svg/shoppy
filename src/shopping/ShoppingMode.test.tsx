@@ -315,3 +315,32 @@ it('keeps the screen awake while open and lets go when it closes', async () => {
 it('does not fail where the Wake Lock API is missing', () => {
   expect(() => mount()).not.toThrow()
 })
+
+it('shows "Any store" items below the store’s own, outside the leftovers, and clears ticked ones', () => {
+  mount([
+    ...entries,
+    entry({ id: 'soap', storeId: null }),
+    entry({ id: 'tape', storeId: null, checked: true, checkedAt: Timestamp.fromMillis(6_000) }),
+  ])
+  const any = screen.getByRole('region', { name: /Any store/ })
+  expect(
+    within(any)
+      .getAllByRole('checkbox')
+      .map((c) => c.getAttribute('aria-label')),
+  ).toEqual(['soap', 'tape'])
+  fireEvent.click(within(any).getByRole('checkbox', { name: 'soap' }))
+  expect(actions.setChecked).toHaveBeenCalledWith(actor, 'soap', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Done shopping' }))
+  const sheet = screen.getByRole('dialog', { name: 'Finish Costco trip?' })
+  expect(within(sheet).getByText(/2 items in cart will be cleared/)).toBeTruthy()
+  expect(within(sheet).getByText(/2 items not bought/)).toBeTruthy()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Finish trip' }))
+  expect(actions.writeTrip.mock.calls[0]?.[1].deleteIds.sort()).toEqual(['cheese', 'tape'])
+})
+
+it('the check keeps its short name and describes itself with the quantity and note', () => {
+  mount([entry({ id: 'oats', quantity: '3', note: 'rolled' })])
+  const box = screen.getByRole('checkbox', { name: 'oats' })
+  const ids = (box.getAttribute('aria-describedby') ?? '').split(' ')
+  expect(ids.map((i) => document.getElementById(i)?.textContent)).toEqual(['×3', 'rolled'])
+})

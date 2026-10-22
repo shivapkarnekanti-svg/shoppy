@@ -71,7 +71,7 @@ test('empty stores show a Drop here target while an item is dragged', async ({ p
   await expect(page.getByText('Drop here')).toHaveCount(0)
   await lift(page, rowOf(page, 'milk').locator('label.body'))
   // "No store" has no items, so it shows a placeholder, which accepts the drop.
-  const none = sectionOf(page, 'No store')
+  const none = sectionOf(page, 'Any store')
   await expect(none.getByText('Drop here')).toBeVisible()
   const to = await center(none.getByText('Drop here'))
   await page.mouse.move(to.x, to.y, { steps: 8 })

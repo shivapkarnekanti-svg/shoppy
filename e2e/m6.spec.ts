@@ -38,7 +38,7 @@ test('any member manages stores, but sees no admin tools', async ({ page }, info
   await joinFamily(page, 'John')
   await page.getByRole('button', { name: 'Set up starter stores' }).click()
   await openSettings(page)
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Backup/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Invite someone' })).toHaveCount(0)
@@ -85,10 +85,13 @@ test('admin exports, then restores a deleted entry and a missing one from the fi
   await expect(page.getByRole('checkbox', { name: 'eggs' })).toBeVisible()
 
   await openSettings(page)
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(
+    page.getByRole('main').getByRole('heading', { level: 2, name: 'Settings' }),
+  ).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-settings-hub`)
   await page.getByRole('button', { name: /^Backup & restore/ }).click()
-  await expect(page.getByRole('heading', { name: 'Backup & restore' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Backup & restore' })).toBeVisible()
   await expect(page.getByText('Last: never')).toBeVisible()
   await checkBothThemes(page, `${info.project.name}-settings-admin`)
 

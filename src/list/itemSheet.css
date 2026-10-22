@@ -126,3 +126,26 @@
   font-size: 1.5rem;
   font-weight: 600;
 }
+
+.sheet .delete {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  border-radius: 14px;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
+.sheet .shifts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.sheet .shifts button {
+  min-height: 52px;
+  border-radius: 14px;
+}
+.sheet .shifts button:disabled {
+  opacity: 0.4;
+}
