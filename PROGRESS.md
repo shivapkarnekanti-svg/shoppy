@@ -124,8 +124,8 @@ Scope: H1, H2, M1-M4, L1-L6, F2, F6 (user decisions in the round prompt). Tracks
 
 - [x] L6 docs 02 and 03.
 - [x] Track C merged: M2 offline notice in flow, L2 store red, L4 Leave family sheet, L5/F6 voice language, M3a welcome tip. Typecheck, `npx eslint src e2e` and 229 unit tests pass. **e2e not run** (memory); it runs in the final verify.
-- [ ] Track D: F2 store guess (running).
-- [ ] Track A: H1, M4, M3b, L1 (code in backup).
+- [x] Track D merged: F2 store guess (guessStore + highlighted chip). 233 unit tests pass. **e2e not run** (memory).
+- [ ] Track A: H1, M4, M3b, L1 (running).
 - [ ] Track B: H2 in backup; M1, L3, M3c not started.
 - [ ] Full `npm run verify`, then ask the user before merging ux2 into main.
 - Note: `npm run lint` fails while worktrees sit under `.claude/worktrees` (eslint reads their tsconfigs). Use `npx eslint src e2e`, or remove the worktrees first.
