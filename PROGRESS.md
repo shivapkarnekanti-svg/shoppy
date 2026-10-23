@@ -300,3 +300,7 @@ Commit a4a3fe4, DEPLOYED 2026-10-21 (user said yes): rules and hosting to shoppy
 
 - verify green: 221 unit, 61 rules, 110 e2e (2 viewports), JS 258.0 KB gz of 300, 0 vulnerabilities.
 - Not tried on a real phone or iPhone: swipe feel (iOS Safari), long-press drag and reorder, stepper tap size, Undo strip. Old installed PWAs show the "new version" notice first.
+
+## Everyday six (2026-10-22)
+
+- Wave 1 done on branch `everyday`: #1 store filter, #21 Send a store's list, #3 new-since line (commit feat(list)); #35 AI helper core in src/ai (lazy, model constant AI_MODEL in askAi.ts, fake reply on emulators). 264 unit tests, quick e2e green. JS 276.0 KB gz before the AI chunk is wired in.
