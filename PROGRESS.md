@@ -304,3 +304,4 @@ Commit a4a3fe4, DEPLOYED 2026-10-21 (user said yes): rules and hosting to shoppy
 ## Everyday six (2026-10-22)
 
 - Wave 1 done on branch `everyday`: #1 store filter, #21 Send a store's list, #3 new-since line (commit feat(list)); #35 AI helper core in src/ai (lazy, model constant AI_MODEL in askAi.ts, fake reply on emulators). 264 unit tests, quick e2e green. JS 276.0 KB gz before the AI chunk is wired in.
+- Wave 2: Ask AI button in the add bar (lazy AiSheet, opens the paste preview). Data layer for repeating items (#26) and saved sets (#9): rules, backup, delete-account, SetsSheet. 280 unit, 76 rules tests, quick e2e green. JS 288.9 KB gz (AI chunk counted). Not wired yet: repeats on open, ShoppingMode planTrip arg, Saved sets menu, Save as set (wave 3).
