@@ -49,6 +49,8 @@ import { suggestItems, type Suggestion } from '../data/suggest'
 import { saveSet } from '../data/sets'
 import { useFamilyData } from '../data/useFamilyData'
 import { LIMITS, type Entry, type Item, type RepeatDays, type Role } from '../data/types'
+import { aiConsent, setAiConsent } from '../ai/consent'
+import { needsAi } from '../ai/needsAi'
 import { InstallPrompt } from '../pwa/InstallPrompt'
 import {
   canon,
@@ -101,7 +103,9 @@ const FILED_KEY = 'shoppy.filedHintSeen'
 const ItemSheet = lazy(() => import('./ItemSheet'))
 const SetsSheet = lazy(() => import('../sets/SetsSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
-const AiSheet = lazy(() => import('../ai/AiSheet').then((m) => ({ default: m.AiSheet })))
+const ConsentSheet = lazy(() =>
+  import('../ai/ConsentSheet').then((m) => ({ default: m.ConsentSheet })),
+)
 const Welcome = lazy(() => import('../welcome/Welcome'))
 const StoreSetup = lazy(() => import('../onboarding/StoreSetup'))
 
@@ -184,7 +188,14 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const [sheetId, setSheetId] = useState<string | null>(null)
   const [lastSheet, setLastSheet] = useState<WithId<Entry> | undefined>(undefined)
   const [confirmClear, setConfirmClear] = useState(false)
+  /** The AI helper is looking at the text in the box ("Checking…"). */
+  const [checking, setChecking] = useState(false)
+  /** The one-time "Let AI help?" question is open. */
   const [asking, setAsking] = useState(false)
+  /** The box holds text that was spoken, so an unknown word may be a mishearing. */
+  const spoken = useRef(false)
+  const alive = useRef(true)
+  const later = useRef({ addTyped, openPreview })
   const [setsOpen, setSetsOpen] = useState(false)
   const repeated = useRef(false)
   /** The pasted-list preview, while it is open. */
@@ -216,6 +227,15 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     void navigator.storage?.persist?.()
   }, [])
   useEffect(() => () => window.clearTimeout(flashTimer.current), [])
+  useEffect(() => {
+    if (!text) spoken.current = false
+  }, [text])
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   // Fetch the item sheet and the paste preview once the list is up, so it also opens when the phone is offline.
   useEffect(() => {
     if (!loaded) return
@@ -371,6 +391,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     showToast,
     (heard) => {
       const clean = spokenToList(stripCommand(heard).replace(/[.!?]+$/, ''), active)
+      spoken.current = true
       setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
       inputRef.current?.focus()
     },
@@ -449,9 +470,13 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     })
   }
 
-  /** Never waits and never locks the input: an item with no store lands in "No store" and asks there. */
+  /**
+   * Add pressed. A list opens the preview; a request-like or misheard text goes to the AI helper
+   * first (only when allowed); everything else is added at once.
+   */
   function submit(e: FormEvent) {
     e.preventDefault()
+    if (checking || asking) return
     // More than one item (line breaks, commas): show the preview instead of adding.
     const source = pasted.current?.flat === text ? pasted.current.full : text
     if (looksLikeList(source)) {
@@ -459,6 +484,59 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       return
     }
     if (!typed) return
+    const wanted = (parts.rest || typed).trim()
+    const consent = aiConsent()
+    if (
+      !offline &&
+      consent !== 'no' &&
+      needsAi(wanted, { spoken: spoken.current, exact: found?.kind === 'exact' })
+    ) {
+      if (consent === null) setAsking(true)
+      else void askHelper(wanted)
+      return
+    }
+    addTyped()
+  }
+
+  /** The AI helper: on success the preview opens; on any failure the text is added as typed. */
+  async function askHelper(wanted: string) {
+    setChecking(true)
+    let list = ''
+    let failed = false
+    try {
+      const { askForList } = await import('../ai/helper')
+      const r = await askForList(
+        active.map((s) => s.name),
+        wanted,
+      )
+      if (r.kind === 'list') list = r.list
+      else failed = r.kind === 'failed'
+    } catch {
+      failed = true
+    }
+    if (!alive.current) return
+    setChecking(false)
+    if (list) {
+      later.current.openPreview(list)
+      return
+    }
+    if (failed) showToast('AI unavailable, added as typed')
+    later.current.addTyped()
+  }
+
+  /** The answer to "Let AI help?" ('yes' carries on with the held text; dismissed = back to typing). */
+  function consentAnswered(answer: 'yes' | 'no' | undefined) {
+    setAsking(false)
+    if (answer === undefined) return
+    setAiConsent(answer)
+    if (answer === 'yes') void askHelper((parts.rest || typed).trim())
+    else addTyped()
+  }
+
+  /** Never waits and never locks the input: an item with no store lands in "No store" and asks there. */
+  function addTyped() {
+    if (!typed) return
+    spoken.current = false
     const { rest, quantity } = parts
     const draft: Draft = {
       text: (rest || typed).slice(0, LIMITS.displayText),
@@ -523,6 +601,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     if (storeId) itemId = rememberItem(actor, itemId, learn(item, d.name, storeId))
     addEntry(actor, d.text, storeId, { itemId, quantity: d.quantity })
   }
+
+  useEffect(() => {
+    later.current = { addTyped, openPreview }
+  })
 
   // Routing handlers: one tap on a chip under a row. They never wait on a write.
   const onRoute = useCallback(
@@ -1173,10 +1255,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   />
                 </div>
               )}
-              {!typed && !offline && (
-                <button type="button" className="ask-ai" onClick={() => setAsking(true)}>
-                  Ask AI
-                </button>
+              {checking && (
+                <p className="ai-checking" role="status">
+                  Checking…
+                </p>
               )}
               <form className="add" onSubmit={submit}>
                 <input
@@ -1189,6 +1271,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   autoComplete="off"
                   autoCapitalize="none"
                   enterKeyHint="done"
+                  readOnly={checking}
                   onChange={(e) => setText(e.target.value)}
                   onPaste={onPaste}
                 />
@@ -1198,12 +1281,18 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                     type="button"
                     aria-label="Speak an item"
                     aria-pressed={voice.listening}
+                    disabled={checking}
                     onClick={voice.toggle}
                   >
                     <Icon name="mic" />
                   </button>
                 )}
-                <button className="primary round" type="submit" aria-label="Add">
+                <button
+                  className="primary round"
+                  type="submit"
+                  aria-label="Add"
+                  disabled={checking}
+                >
                   <Icon name="plus" />
                 </button>
               </form>
@@ -1243,11 +1332,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       )}
       {asking && (
         <Suspense fallback={null}>
-          <AiSheet
-            stores={active}
-            onList={(list) => openPreview(list)}
-            onClose={() => setAsking(false)}
-          />
+          <ConsentSheet onDone={consentAnswered} />
         </Suspense>
       )}
       {view.kind === 'list' && shownEntry && (

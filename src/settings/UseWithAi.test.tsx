@@ -37,7 +37,9 @@ it('copies the prompt, shows Copied, then resets after 2 seconds', async () => {
 
 it('points to the built-in helper', () => {
   render(<UseWithAi stores={stores} />)
-  expect(screen.getByText('Or use the Ask AI button next to the add bar.')).toBeTruthy()
+  expect(
+    screen.getByText('Shoppy can also tidy up long requests for you: turn on AI help below.'),
+  ).toBeTruthy()
 })
 
 it('shows the fallback message when the clipboard is unavailable', async () => {

@@ -45,7 +45,9 @@ export function UseWithAi({ stores }: { stores: WithId<Store>[] }) {
       <p className="st-hint">
         Ask any AI to write your shopping list, then paste its answer into the add box on Home.
       </p>
-      <p className="st-hint">Or use the Ask AI button next to the add bar.</p>
+      <p className="st-hint">
+        Shoppy can also tidy up long requests for you: turn on AI help below.
+      </p>
       <pre className="st-prompt" ref={box} tabIndex={0} aria-label="Prompt to copy">
         {prompt}
       </pre>
