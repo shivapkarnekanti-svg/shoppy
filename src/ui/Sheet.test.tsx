@@ -72,3 +72,31 @@ it('gives focus back to the opener when it unmounts', () => {
   expect(document.activeElement).toBe(opener)
   opener.remove()
 })
+
+it('owns one history entry: Back closes the sheet, and closing it any other way removes the entry', () => {
+  vi.useFakeTimers()
+  const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+  const onClose = vi.fn()
+  const { unmount } = render(<Demo onClose={onClose} />)
+  const state = history.state as { sheet?: string } | null
+  expect(state?.sheet).toBeTruthy()
+
+  // The phone's Back button: our entry is gone, so the sheet closes.
+  history.replaceState(null, '')
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  expect(onClose).toHaveBeenCalledTimes(1)
+  unmount()
+  act(() => void vi.runAllTimers())
+  expect(back).not.toHaveBeenCalled()
+})
+
+it('closed by its own button, it takes its history entry away once', () => {
+  vi.useFakeTimers()
+  const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+  const { unmount } = render(<Demo onClose={() => {}} />)
+  unmount()
+  act(() => void vi.runAllTimers())
+  expect(back).toHaveBeenCalledTimes(1)
+})

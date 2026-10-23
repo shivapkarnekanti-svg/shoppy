@@ -217,6 +217,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
       const next = savedView(e.state)
+      // Back from a sheet lands on the same screen: nothing to change.
+      if (JSON.stringify(next) === JSON.stringify(viewRef.current)) return
       if (next.kind === 'shop' || viewRef.current.kind === 'shop')
         withTransition(() => setView(next))
       else setView(next)
@@ -265,7 +267,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     } else setView(next)
   }, [])
   const goBack = useCallback(() => {
-    if ((history.state as { view?: View } | null)?.view) history.back()
+    // An open sheet (the finish-trip sheet) has its own entry on top of the screen's: leave both.
+    const top = history.state as { view?: View; sheet?: string } | null
+    if (top?.view) history.go(top.sheet ? -2 : -1)
     else withTransition(() => setView(LIST))
   }, [])
 

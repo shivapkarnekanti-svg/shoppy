@@ -105,16 +105,21 @@ function SheetBody({
           <span className="sheet-item">{entry.displayText}</span>
           <span className="sheet-in"> in {storeName}</span>
         </h2>
-        {!editing && (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Edit name / note"
-            onClick={() => setEditing(true)}
-          >
-            <Icon name="edit" />
+        <span className="sheet-tools">
+          {!editing && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Edit name / note"
+              onClick={() => setEditing(true)}
+            >
+              <Icon name="edit" />
+            </button>
+          )}
+          <button type="button" className="icon-btn" aria-label="Close" onClick={close}>
+            <Icon name="close" />
           </button>
-        )}
+        </span>
       </div>
       {editing ? (
         <EditForm

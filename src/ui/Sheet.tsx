@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { reducedMotion } from './motion'
 
 export interface SheetApi {
@@ -36,6 +44,34 @@ export function Sheet({
 
   const [ended, setEnded] = useState(false)
   const close = useCallback(() => setClosing(true), [])
+
+  // An open sheet owns one history entry, so the phone's Back button closes just the sheet.
+  const id = useId()
+  const mounted = useRef(false)
+  const popped = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    const state = history.state as { sheet?: string } | null
+    // StrictMode runs this twice with the same id: the second run finds the entry already there.
+    if (state?.sheet !== id) history.pushState({ ...state, sheet: id }, '')
+    const onPop = () => {
+      if ((history.state as { sheet?: string } | null)?.sheet !== id) {
+        popped.current = true
+        setClosing(true)
+      }
+    }
+    window.addEventListener('popstate', onPop)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      mounted.current = false
+      // Closed some other way: drop our entry, unless this is only a StrictMode re-run, the
+      // sheet was already popped by Back, or a screen change pushed another entry on top.
+      window.setTimeout(() => {
+        const top = history.state as { sheet?: string } | null
+        if (!mounted.current && !popped.current && top?.sheet === id) history.back()
+      }, 0)
+    }
+  }, [id])
 
   // After close(): call onClose when the exit animation ends (300 ms fallback), or at once with reduced motion.
   useEffect(() => {

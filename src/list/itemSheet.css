@@ -15,8 +15,22 @@
   justify-content: space-between;
   gap: 12px;
 }
-.sheet-head .icon-btn {
+/* The title row stays put when a long store list scrolls, so Close is always reachable. */
+.sheet-head {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  margin-top: -12px;
+  padding-top: 12px;
+  background: var(--surface);
+}
+.sheet-tools {
+  display: flex;
   margin: -2px -6px 0 0;
+}
+/* Leaves a strip of the list tappable above the sheet, however many stores there are. */
+.ui-sheet.sheet {
+  max-height: 85dvh;
 }
 .sheet-title {
   flex: 1;

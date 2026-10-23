@@ -73,3 +73,41 @@ test('the first routed item says Shoppy will remember, once (M3c)', async ({ pag
     .click()
   await expect(page.getByText(/Shoppy will remember/)).toHaveCount(0)
 })
+
+test('item sheet: Back closes only the sheet, and the Close button works', async ({ page }) => {
+  await start(page)
+  await add(page, 'palak @costco')
+  const sheet = page.getByRole('dialog', { name: 'palak in Costco' })
+
+  await page.getByRole('button', { name: /^palak/ }).click()
+  await expect(sheet).toBeVisible()
+  await page.goBack()
+  await expect(sheet).toHaveCount(0)
+  // Still in the app, on the list.
+  await expect(page.getByLabel('Add an item')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'palak' })).toBeVisible()
+
+  await page.getByRole('button', { name: /^palak/ }).click()
+  await expect(sheet).toBeVisible()
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByLabel('Add an item')).toBeVisible()
+  // The sheet's history entry is gone, so one Back does not land on a stale page.
+  expect(
+    await page.evaluate(() => (history.state as { sheet?: string } | null)?.sheet),
+  ).toBeUndefined()
+})
+
+test('item sheet: when the sheet is taller than the screen, Close stays on screen', async ({
+  page,
+}) => {
+  await start(page)
+  await add(page, 'palak @costco')
+  await page.setViewportSize({ width: 390, height: 460 })
+  await page.getByRole('button', { name: /^palak/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'palak in Costco' })
+  await sheet.getByRole('button', { name: 'Delete' }).scrollIntoViewIfNeeded()
+  await expect(sheet.getByRole('button', { name: 'Close' })).toBeInViewport()
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(sheet).toHaveCount(0)
+})
