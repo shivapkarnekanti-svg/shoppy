@@ -330,3 +330,9 @@ The Ask AI button and sheet are gone. The add box runs the AI only when needed: 
 ## Store filter on the headings (2026-10-23, c5e7434)
 
 The filter chip row and the "Showing X only" line are gone. Tap a store heading on Home to show only that store (aria-pressed toggle, "Show only this store" description); a "Show all ×" pill sits next to it. The picked card gets a ring in the store color and lifts; the other cards lose their fill and their tiles turn grey (no opacity, so axe contrast passes). The heading glides via a View Transition; reduced motion switches instantly. `npm run verify` green (286 unit, 76 rules, 172 e2e, 292 KB JS). DEPLOYED 2026-10-23 (user said "deploy and push"): hosting only (no rules changes since the last deploy), together with one add box. Pushed to origin.
+
+## Home polish (2026-10-23)
+
+Built on main, not pushed, not deployed. Commits: fd6df4d ticks and filtered heading (green check + grey name, no strike; 12px gap, tinted band, fade-only Show all), 5e4c52e one mic/send button (tap = listen, hold = record strip, slide left to cancel; empty-box voice adds at once with an "Added X to Store" toast with Change and Undo; UndoToast got an optional `extra` button), then the store dock (pills while dragging, works under a store filter) and the add-bar scroll + two green pulses on app open (skipped for reduced motion and the welcome tour).
+Quick e2e (pixel-390, all specs): 87 passed; new drag test with axe in light and dark. JS 293.1 KB gz of 300. Full `npm run verify` (both phone sizes) NOT run yet.
+Phone checks open: voice auto-add, hold-to-talk and slide-to-cancel on Android, dock drag on a real phone, pulse feel, ticked-row look.
