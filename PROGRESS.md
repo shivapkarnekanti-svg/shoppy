@@ -326,3 +326,7 @@ DEPLOYED 2026-10-23 (user said "deploy"): Firestore rules, then hosting, to http
 ## One add box (2026-10-23, branch one-box)
 
 The Ask AI button and sheet are gone. The add box runs the AI only when needed: request-like text (3+ words in the item part, or for/recipe/ingredients/make) or spoken text with no exact match; lists, known items and typos stay local and instant. First use shows a "Let AI help?" dialog; Settings has an "AI help" switch; failure, offline, limits or no consent add the text as typed (toast "AI unavailable, added as typed" only after a failed attempt). The 20 a day and 5 s limits still apply, so two requests within 5 s add the second as typed.
+
+## Store filter on the headings (2026-10-23, c5e7434)
+
+The filter chip row and the "Showing X only" line are gone. Tap a store heading on Home to show only that store (aria-pressed toggle, "Show only this store" description); a "Show all ×" pill sits next to it. The picked card gets a ring in the store color and lifts; the other cards lose their fill and their tiles turn grey (no opacity, so axe contrast passes). The heading glides via a View Transition; reduced motion switches instantly. `npm run verify` green (286 unit, 76 rules, 172 e2e, 292 KB JS). DEPLOYED 2026-10-23 (user said "deploy and push"): hosting only (no rules changes since the last deploy), together with one add box. Pushed to origin.
