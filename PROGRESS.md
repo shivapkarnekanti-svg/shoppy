@@ -320,3 +320,5 @@ Your steps:
 (b) Google Cloud > Credentials > Browser key > API restrictions: add "Firebase AI Logic API".
 (c) Deploy rules THEN hosting (the delete-account rules may also still be undeployed; this run adds the sets collection and two item fields).
 (d) Real-phone checks: filter, Send to WhatsApp, new-since dots, Ask AI, a repeating item coming back, a set x2.
+
+DEPLOYED 2026-10-23 (user said "deploy"): Firestore rules, then hosting, to https://shoppy-winr.web.app. Gemini Developer API set up in the console (app Registered, App Check Unenforced for AI Logic). Open: test Ask AI live, enforce App Check for AI Logic after verified requests appear, phone checks. Not pushed to origin.
