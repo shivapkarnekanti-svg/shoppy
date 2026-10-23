@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { LIMITS } from '../data/types'
 import { Sheet } from '../ui/Sheet'
 import type { ParsedRow } from '../routing/parseList'
 import './listPreview.css'
@@ -24,6 +25,8 @@ interface Props {
   onAdd: (picked: PreviewAdd[]) => void
   /** Cancel, Escape or a tap outside (after the sheet slid away). Keep the original text in the box. */
   onCancel: () => void
+  /** Save the previewed lines as a named set (the button is hidden when missing). */
+  onSaveSet?: (name: string, text: string) => void
 }
 
 interface RowState {
@@ -39,12 +42,14 @@ interface RowState {
  * rendered as text, never HTML. Render it lazily: `lazy(() => import('./ListPreview'))`
  * (a default export is provided).
  */
-export function ListPreview({ rows, overflow, stores, onAdd, onCancel }: Props) {
+export function ListPreview({ rows, overflow, stores, onAdd, onCancel, onSaveSet }: Props) {
   const titleId = useId()
   const [state, setState] = useState<RowState[]>(() =>
     rows.map((row) => ({ row, storeId: row.storeId, tick: !row.onList })),
   )
   const added = useRef(false)
+  const [naming, setNaming] = useState(false)
+  const [setName, setSetName] = useState('')
   const storeName = (id: string | null) => stores.find((s) => s.id === id)
 
   const picked = state.filter((s) => s.tick && !s.row.error)
@@ -133,6 +138,39 @@ export function ListPreview({ rows, overflow, stores, onAdd, onCancel }: Props) 
               {`${overflow} more not added. Paste them again after.`}
             </p>
           )}
+          {onSaveSet &&
+            (naming ? (
+              <form
+                className="lp-setform"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const lines = state.filter((s) => !s.row.error)
+                  if (!setName.trim() || lines.length === 0) return
+                  onSaveSet(
+                    setName.trim(),
+                    lines
+                      .map((s) => [s.row.quantity, s.row.text].filter(Boolean).join(' '))
+                      .join('\n'),
+                  )
+                  setNaming(false)
+                }}
+              >
+                <input
+                  aria-label="Set name"
+                  value={setName}
+                  maxLength={LIMITS.setName}
+                  autoComplete="off"
+                  onChange={(e) => setSetName(e.target.value)}
+                />
+                <button type="submit" disabled={!setName.trim()}>
+                  Save
+                </button>
+              </form>
+            ) : (
+              <button type="button" className="lp-saveset" onClick={() => setNaming(true)}>
+                Save as set
+              </button>
+            ))}
           <div className="lp-actions">
             <button type="button" className="lp-cancel" onClick={close}>
               Cancel

@@ -26,9 +26,11 @@ import {
   setDeleted,
   setEntryOrder,
   setQuantity,
+  setRepeat,
   setStoreOrders,
 } from '../data/actions'
 import type { Actor } from '../data/actions'
+import { addDueRepeats, dueRepeats } from '../data/repeat'
 import { findDuplicates, findOpenSame } from '../data/duplicates'
 import {
   entryOrder,
@@ -44,8 +46,9 @@ import {
 } from '../data/group'
 import { addQuantities, formatQty } from '../data/quantity'
 import { suggestItems, type Suggestion } from '../data/suggest'
+import { saveSet } from '../data/sets'
 import { useFamilyData } from '../data/useFamilyData'
-import { LIMITS, type Entry, type Item, type Role } from '../data/types'
+import { LIMITS, type Entry, type Item, type RepeatDays, type Role } from '../data/types'
 import { InstallPrompt } from '../pwa/InstallPrompt'
 import {
   canon,
@@ -96,6 +99,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
 }
 const FILED_KEY = 'shoppy.filedHintSeen'
 const ItemSheet = lazy(() => import('./ItemSheet'))
+const SetsSheet = lazy(() => import('../sets/SetsSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
 const AiSheet = lazy(() => import('../ai/AiSheet').then((m) => ({ default: m.AiSheet })))
 const Welcome = lazy(() => import('../welcome/Welcome'))
@@ -181,6 +185,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const [lastSheet, setLastSheet] = useState<WithId<Entry> | undefined>(undefined)
   const [confirmClear, setConfirmClear] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [setsOpen, setSetsOpen] = useState(false)
+  const repeated = useRef(false)
   /** The pasted-list preview, while it is open. */
   const [preview, setPreview] = useState<{ rows: ParsedRow[]; overflow: number } | null>(null)
   /** A pasted list shows flattened in the one-line box; this keeps the real line breaks. */
@@ -290,6 +296,17 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     setToastMsg({ id: toastId.current, text: message, action })
   }, [])
   const dismissToast = useCallback(() => setToastMsg(null), [])
+  // Once per session, when the server has confirmed the list: put due repeating items back.
+  useEffect(() => {
+    if (!loaded || fromCache || repeated.current) return
+    repeated.current = true
+    const due = dueRepeats(items, entries, new Date())
+    if (due.length === 0) return
+    addDueRepeats(actor, due)
+    showToast(
+      `Added ${due.length} repeating ${due.length === 1 ? 'item' : 'items'}: ${due.map((i) => i.canonicalName).join(', ')}`,
+    )
+  }, [loaded, fromCache, items, entries, actor, showToast])
   /** The first time an item is filed under a store, say that Shoppy remembers it (once per device). */
   const filedToast = useCallback(
     (storeId: string) => {
@@ -634,6 +651,16 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       down: at >= 0 && at < rows.length - 1 ? shift(at + 1) : null,
     }
   }
+  /** The Repeat choice, only for a row that has an item. */
+  const repeatProps = (entry: WithId<Entry>) => {
+    const id = entry.itemId
+    return id
+      ? {
+          onRepeat: (days: RepeatDays | null) => setRepeat(actor, id, days),
+          repeatDays: itemById.get(id)?.repeatDays ?? null,
+        }
+      : {}
+  }
   const dropStrip = useCallback(
     (id: string) => setStrips((all) => all.filter((x) => x.id !== id)),
     [],
@@ -703,7 +730,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   // The hint names one of the family's own stores, so it never shows a store they do not have.
   const hintStore = cards[0]?.name.match(/[p{L}p{N}]+/u)?.[0]?.toLowerCase()
   const addPlaceholder = hintStore ? `Add item, e.g. 2 milk @${hintStore}` : 'Add item, e.g. 2 milk'
-  const itemsOpen = view.kind === 'list' && !sheetId && !confirmClear && !preview && !asking
+  const itemsOpen =
+    view.kind === 'list' && !sheetId && !confirmClear && !preview && !asking && !setsOpen
   const entryById = new Map(entries.map((e) => [e.id, e]))
   const itemDrag = useLongPressDrag({
     kind: 'item',
@@ -876,6 +904,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             }
             syncing={syncing}
             offline={offline}
+            repeating={new Set(items.filter((i) => i.repeatDays).map((i) => i.id))}
           />
         </Suspense>
         {toast}
@@ -901,6 +930,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           onClearList={
             view.kind === 'list' && entries.length > 0 ? () => setConfirmClear(true) : undefined
           }
+          onSets={view.kind === 'list' ? () => setSetsOpen(true) : undefined}
           onSignOut={() => void signOut(services().auth)}
           notice={fresh.length > 0}
         />
@@ -1195,6 +1225,19 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             stores={active}
             onAdd={addPicked}
             onCancel={() => setPreview(null)}
+            onSaveSet={(name, body) => {
+              saveSet(actor, name, body)
+              showToast('Saved as set')
+            }}
+          />
+        </Suspense>
+      )}
+      {setsOpen && (
+        <Suspense fallback={null}>
+          <SetsSheet
+            actor={actor}
+            onUse={(body) => openPreview(body)}
+            onClose={() => setSetsOpen(false)}
           />
         </Suspense>
       )}
@@ -1220,6 +1263,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             onMove={(storeId) => moveTo(shownEntry, storeId)}
             onQuantity={(q) => setQuantity(actor, shownEntry.id, q)}
             onShift={entryShifts(shownEntry)}
+            {...repeatProps(shownEntry)}
             onDelete={() => remove(shownEntry)}
             onSave={(fields: EntryFields) =>
               editEntry(actor, shownEntry.id, { ...fields, storeId: shownEntry.storeId })
