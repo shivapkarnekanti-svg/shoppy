@@ -77,7 +77,7 @@ import { Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { DragLayer } from './DragLayer'
-import { GroupSection, SendButton, type DeletedStrip } from './EntryRow'
+import { GroupSection, type DeletedStrip } from './EntryRow'
 import type { EntryFields } from './ItemSheet'
 import { PromptPanel, type Draft, type Prompt, type RowRoute } from './Prompts'
 import { useNewSince } from './newSince'
@@ -284,9 +284,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const groups = useMemo(() => groupEntries(entries, stores), [entries, stores])
   const totals = useMemo(() => summarize(groups), [groups])
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
-  const filterChips = cards.filter((s) => groupByKey.has(s.id))
-  const filter = only && filterChips.some((s) => s.id === only) ? only : null
-  const filterStore = filter ? storeById.get(filter) : undefined
+  const filter = only && activeIds.has(only) && groupByKey.has(only) ? only : null
   const news = useNewSince(uid, entries)
 
   // Row handlers read the latest state from here, so they can keep one identity (memoized rows).
@@ -366,6 +364,17 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
     }
   }, [groups])
+
+  // Filtering folds the other stores away: keep the chosen card and its section on screen.
+  const filterTo = (id: string | null) => withTransition(() => setOnly(id))
+  useEffect(() => {
+    if (!filter) return
+    const behavior = reducedMotion() ? 'auto' : 'smooth'
+    cardsRef.current
+      ?.querySelector('.storecard.picked')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior })
+    document.getElementById(`g-${filter}`)?.scrollIntoView({ block: 'nearest', behavior })
+  }, [filter])
 
   // What the typed text will become (spoken forms like "add honey at costco" work too): "2 atta @indian" is quantity "2", item "atta", Indian store.
   const parsed = useMemo(
@@ -745,7 +754,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   }
   const dropStrip = useCallback(
     (id: string) => setStrips((all) => all.filter((x) => x.id !== id)),
-    [],
+    [setStrips],
   )
   const remove = (entry: WithId<Entry>) => {
     const g = groups.find((x) => x.entries.some((e) => e.id === entry.id))
@@ -1071,31 +1080,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   </button>
                 </p>
               )}
-              {filterChips.length > 1 && (
-                <div className="fchips" role="group" aria-label="Show only">
-                  <button
-                    type="button"
-                    className="fchip"
-                    aria-pressed={!filter}
-                    onClick={() => setOnly(null)}
-                  >
-                    All
-                  </button>
-                  {filterChips.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className="fchip"
-                      aria-pressed={filter === s.id}
-                      onClick={() => setOnly(filter === s.id ? null : s.id)}
-                    >
-                      {s.name}
-                    </button>
-                  ))}
-                </div>
-              )}
               <div
                 className="storecards"
+                data-filtered={filter ? '' : undefined}
                 role="group"
                 aria-label="Store cards"
                 tabIndex={0}
@@ -1149,7 +1136,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                       {g ? (
                         <button
                           type="button"
-                          className="storecard"
+                          className={filter === store.id ? 'storecard picked' : 'storecard'}
                           style={cardStyle}
                           onClick={(e) => go({ kind: 'shop', storeId: store.id }, e.currentTarget)}
                         >
@@ -1170,23 +1157,6 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             <p className="empty fade-in">Nothing on the list. Add your first item below.</p>
           )}
 
-          {filterStore && (
-            <p className="filterline">
-              <span>
-                Showing {filterStore.name} only ·{' '}
-                <button type="button" className="linkbtn" onClick={() => setOnly(null)}>
-                  Show all
-                </button>
-              </span>
-              <SendButton
-                name={filterStore.name}
-                onClick={() => {
-                  const g = groupByKey.get(filterStore.id)
-                  if (g) send(g)
-                }}
-              />
-            </p>
-          )}
           <div
             data-drag-area="list"
             aria-disabled={storeState ? true : undefined}
@@ -1207,7 +1177,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                 strips={strips.filter((x) => x.groupKey === g.key)}
                 onUndo={undoDelete}
                 fresh={news.ids}
-                onSend={filter ? undefined : send}
+                onSend={send}
+                filtered={filter === g.key}
+                onFilter={filterTo}
                 {...rowActions}
               />
             ))}

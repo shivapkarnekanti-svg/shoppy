@@ -13,6 +13,7 @@ export type IconName =
   | 'drag'
   | 'edit'
   | 'more'
+  | 'filter'
 
 const PATHS: Record<IconName, string> = {
   back: 'M15 18l-6-6 6-6',
@@ -29,6 +30,7 @@ const PATHS: Record<IconName, string> = {
   offline: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z',
   edit: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4',
   more: 'M12 5h.01M12 12h.01M12 19h.01',
+  filter: 'M4 5h16l-6 7.5V19l-4-2v-4.5L4 5Z',
   drag: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 }
 

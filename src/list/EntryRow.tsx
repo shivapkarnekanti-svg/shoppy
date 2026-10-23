@@ -359,9 +359,13 @@ interface GroupProps extends RowActions {
   fresh?: ReadonlySet<string>
   /** Send this store's list (the button is hidden when missing). */
   onSend?: (group: Group) => void
+  /** The home list is filtered to this store. */
+  filtered?: boolean
+  /** Filter the home list to a store (null = show all). Store sections only. */
+  onFilter?: (storeId: string | null) => void
 }
 
-/** The send button, in a store header and in the filter line. */
+/** The send button, in a store header. */
 export function SendButton({ name, onClick }: { name: string; onClick: () => void }) {
   return (
     <button
@@ -404,10 +408,31 @@ export function GroupSection({
   onUndo,
   fresh,
   onSend,
+  filtered = false,
+  onFilter,
   ...actions
 }: GroupProps) {
   const rows = usePresence(g.entries, (e) => e.id)
   const color = g.store ? `var(--c-${g.store.color})` : 'var(--accent)'
+  const title = (
+    <>
+      <span className="gicon" aria-hidden="true">
+        {g.store ? g.store.emoji : <Icon name="globe" size={18} />}
+        {g.store && !g.store.emoji && <span className="dot" />}
+      </span>
+      {g.store ? g.store.name : 'Any store'}
+      <span className="count">{g.open}</span>
+    </>
+  )
+  // The header keeps a View Transition name across the change, so it glides into its new place.
+  const filter = (from: HTMLElement, storeId: string | null) => {
+    const head = from.closest<HTMLElement>('.ghead')
+    head?.style.setProperty('view-transition-name', 'filter-group')
+    window.setTimeout(() => head?.style.removeProperty('view-transition-name'), 600)
+    // Show all goes away with the filter: leave focus on the store name.
+    if (!storeId) head?.querySelector<HTMLElement>('.gfilter')?.focus()
+    onFilter?.(storeId)
+  }
   return (
     <section
       className="group"
@@ -418,13 +443,32 @@ export function GroupSection({
     >
       <div className="ghead">
         <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
-          <span className="gicon" aria-hidden="true">
-            {g.store ? g.store.emoji : <Icon name="globe" size={18} />}
-            {g.store && !g.store.emoji && <span className="dot" />}
-          </span>
-          {g.store ? g.store.name : 'Any store'}
-          <span className="count">{g.open}</span>
+          {g.store && onFilter ? (
+            <button
+              type="button"
+              className="gfilter"
+              aria-describedby={`gf-${g.key}`}
+              aria-pressed={filtered}
+              onClick={(e) => filter(e.currentTarget, filtered ? null : g.key)}
+            >
+              {title}
+              {!filtered && <Icon name="filter" size={16} className="gfilter-icon" />}
+            </button>
+          ) : (
+            title
+          )}
         </h2>
+        {g.store && onFilter && (
+          <span id={`gf-${g.key}`} hidden>
+            Show only this store
+          </span>
+        )}
+        {filtered && onFilter && (
+          <button type="button" className="showall" onClick={(e) => filter(e.currentTarget, null)}>
+            Show all
+            <Icon name="close" size={16} />
+          </button>
+        )}
         {onSend && g.open > 0 && (
           <SendButton name={g.store ? g.store.name : 'Any store'} onClick={() => onSend(g)} />
         )}

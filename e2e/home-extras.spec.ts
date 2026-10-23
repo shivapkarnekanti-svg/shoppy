@@ -21,22 +21,22 @@ async function twoStores(page: Page) {
   await expect(region(page, /Trader Joe/).getByRole('checkbox', { name: 'pears' })).toBeVisible()
 }
 
-test('the filter shows one store, adds land there, and Show all clears it (#1)', async ({
+test('tapping a store heading shows only that store, adds land there, and Show all clears it (#1)', async ({
   page,
 }, info) => {
   await start(page)
   await twoStores(page)
 
-  const chips = page.getByRole('group', { name: 'Show only' })
-  await expect(chips.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
-  await chips.getByRole('button', { name: /Costco/ }).click()
-  await expect(chips.getByRole('button', { name: /Costco/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await expect(page.getByText(/Showing .*Costco.* only/)).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Show only' })).toHaveCount(0)
+  const heading = page.getByRole('heading', { name: /Costco/ }).getByRole('button')
+  await expect(heading).toHaveAttribute('aria-pressed', 'false')
+  await heading.click()
+  await expect(heading).toHaveAttribute('aria-pressed', 'true')
   await expect(region(page, /Costco/)).toBeVisible()
   await expect(region(page, /Trader Joe/)).toHaveCount(0)
+  // The Costco card stays lit at the top; the others dim but still open Shop.
+  await expect(page.locator('.storecard.picked')).toHaveCount(1)
+  await expect(page.locator('.storecard.picked')).toContainText('Costco')
 
   // No @store: the add goes to the filtered store.
   await addItem(page, 'rice')
@@ -45,7 +45,9 @@ test('the filter shows one store, adds land there, and Show all clears it (#1)',
 
   await page.getByRole('button', { name: 'Show all' }).click()
   await expect(region(page, /Trader Joe/)).toBeVisible()
-  await expect(page.getByText(/Showing .* only/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show all' })).toHaveCount(0)
+  await expect(page.locator('.storecard.picked')).toHaveCount(0)
+  await expect(heading).toBeFocused()
 })
 
 test('Send hands the open items to the share sheet (#21)', async ({ page }) => {

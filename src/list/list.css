@@ -73,33 +73,102 @@ p.warn {
   }
 }
 
-/* Filter chips, the "Showing X only" line, store header with Send, new-since dot and line */
-.fchips {
+/* Store filter: tap a store's heading. The other cards dim (still tappable), the picked one lifts. */
+.gfilter {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-}
-.fchip {
+  flex: 1;
+  min-width: 0;
   min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 999px;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: background-color var(--dur-press) var(--ease-standard);
+}
+.gfilter:hover,
+.gfilter:active {
+  background: var(--line);
+}
+.gfilter-icon {
+  color: var(--muted);
+  flex: none;
+}
+.showall {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
   border: 1px solid var(--line);
+  border-radius: 999px;
   background: var(--bg);
   font-weight: 600;
+  white-space: nowrap;
+  animation: showall-in var(--dur-base) var(--ease-enter) var(--dur-fast) both;
 }
-.fchip[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
+@keyframes showall-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
 }
-.filterline,
+/* Dimmed without opacity, so the card text keeps its contrast. */
+.storecards > div {
+  transition: scale var(--dur-base) var(--ease-spring) 100ms;
+}
+.storecards .tile {
+  transition: filter var(--dur-base) var(--ease-standard) 100ms;
+}
+.storecards[data-filtered] > div {
+  scale: 0.97;
+}
+.storecards[data-filtered] > div:has(> .picked) {
+  scale: 1.02;
+}
+.storecards[data-filtered] .storecard:not(.picked) {
+  background: none;
+}
+.storecards[data-filtered] .storecard:not(.picked) .tile {
+  filter: grayscale(1);
+}
+.storecard.picked {
+  border-color: var(--drop-color);
+  box-shadow: 0 0 0 1px var(--drop-color);
+  animation: card-pick var(--dur-sheet) var(--ease-enter) 100ms both;
+}
+@keyframes card-pick {
+  from {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .storecards > div,
+  .storecards .tile {
+    transition: none;
+  }
+  .storecards[data-filtered] > div,
+  .storecards[data-filtered] > div:has(> .picked) {
+    scale: none;
+  }
+  .storecard.picked,
+  .showall {
+    animation: none;
+  }
+}
+
+/* Store header with Send, new-since dot and line */
 .newline {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
 }
-.filterline > span,
 .newline > span {
   flex: 1;
   min-width: 0;
