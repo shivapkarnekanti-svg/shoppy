@@ -584,6 +584,11 @@ ul {
   background-size: 100% 2px;
   color: var(--muted);
 }
+/* Home: a ticked item is the green check plus a grey name. No strike, no tint, the row stays put. */
+.row-inner.row.done .row-name {
+  background-size: 0% 2px;
+  color: var(--muted);
+}
 .edit {
   display: grid;
   gap: 8px;

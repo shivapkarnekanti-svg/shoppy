@@ -81,7 +81,7 @@ p.warn {
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  margin: -4px -8px;
+  margin: -4px 0 -4px -8px;
   padding: 4px 8px;
   border: 0;
   border-radius: var(--radius);
@@ -110,12 +110,12 @@ p.warn {
   background: var(--bg);
   font-weight: 600;
   white-space: nowrap;
+  margin-left: 4px; /* with the 8px .ghead gap: 12px from the heading */
   animation: showall-in var(--dur-base) var(--ease-enter) var(--dur-fast) both;
 }
 @keyframes showall-in {
   from {
     opacity: 0;
-    transform: translateX(10px);
   }
 }
 /* Dimmed without opacity, so the card text keeps its contrast. */
@@ -190,6 +190,12 @@ p.warn {
 .ghead h2 {
   flex: 1;
   min-width: 0;
+}
+/* The store being filtered on gets a light band behind its heading. */
+.ghead[data-filtered] {
+  padding: 0 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .send {
   background: none;

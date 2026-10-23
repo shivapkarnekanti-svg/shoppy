@@ -441,7 +441,7 @@ export function GroupSection({
       data-over={over ? '' : undefined}
       style={droppable ? ({ '--drop-color': color } as CSSProperties) : undefined}
     >
-      <div className="ghead">
+      <div className="ghead" data-filtered={filtered && onFilter ? '' : undefined}>
         <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
           {g.store && onFilter ? (
             <button
