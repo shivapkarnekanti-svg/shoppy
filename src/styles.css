@@ -1352,3 +1352,24 @@ li.row-wrap.leaving {
   background: var(--accent);
   border: 2px solid var(--bg);
 }
+
+/* Two soft green pulses on the add box when the app opens. */
+.add input.hello {
+  animation: hello-pulse 1s ease-out 2;
+}
+@keyframes hello-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .add input.hello {
+    animation: none;
+  }
+}

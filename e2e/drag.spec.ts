@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { resetEmulators } from './emulator'
-import { addItem, joinFamily } from './helpers'
+import { addItem, checkBothThemes, joinFamily } from './helpers'
 
 // Requirement 005: long press to move an item, long press to reorder a store card.
 test.beforeEach(resetEmulators)
@@ -171,4 +171,31 @@ test('long press an item and drop it on another row of the same store to reorder
   await expect.poll(names).toEqual(['bread', 'milk', 'eggs'])
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect.poll(names).toEqual(['milk', 'eggs', 'bread'])
+})
+
+test('with a store filter on, the dock lets a dragged item reach another store', async ({
+  page,
+}) => {
+  await setup(page)
+  await page
+    .getByRole('heading', { name: /Costco/ })
+    .getByRole('button')
+    .click()
+  await expect(sectionOf(page, 'Indian store')).toHaveCount(0)
+
+  await lift(page, rowOf(page, 'milk').locator('label.body'))
+  const dock = page.getByRole('list', { name: 'Move to a store' })
+  await expect(dock).toBeVisible()
+  await expect(dock.getByRole('listitem')).toHaveCount(4)
+  await checkBothThemes(page, 'drag-dock')
+
+  const pill = dock.locator('[data-drop-target]', { hasText: 'Indian store' })
+  const to = await center(pill)
+  await page.mouse.move(to.x, to.y, { steps: 8 })
+  await page.mouse.up()
+
+  await expect(page.getByText('Moved to Indian store')).toBeVisible()
+  await expect(dock).toHaveCount(0)
+  await expect(rowOf(sectionOf(page, 'Indian store'), 'milk')).toBeVisible()
+  await expect(rowOf(sectionOf(page, 'Costco'), 'milk')).toHaveCount(0)
 })

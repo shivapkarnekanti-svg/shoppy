@@ -78,6 +78,7 @@ import { useVoice } from './useVoice'
 import { AddButton } from './AddButton'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { DragLayer } from './DragLayer'
+import { StoreDock } from './StoreDock'
 import { GroupSection, type DeletedStrip } from './EntryRow'
 import type { EntryFields } from './ItemSheet'
 import { PromptPanel, type Draft, type Prompt, type RowRoute } from './Prompts'
@@ -162,6 +163,9 @@ const PAGE_SCROLL: { current: HTMLElement | null } = {
   } as unknown as HTMLElement,
 }
 
+/** The add-bar greeting runs once per app open. */
+let greeted = false
+
 export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const { stores, entries, items, loaded, error, fromCache, pending } = useFamilyData(familyId)
   const offline = useOffline(fromCache)
@@ -237,6 +241,18 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       alive.current = false
     }
   }, [])
+  // Once per app open, after the first loaded render: bring the add bar into view and pulse it.
+  // No focus (the keyboard stays closed); skipped while the welcome tour shows.
+  useEffect(() => {
+    if (!loaded || greeted) return
+    greeted = true
+    if (!welcomeDone && stores.length > 0) return
+    document.querySelector('.addwrap')?.scrollIntoView({ block: 'end', behavior: 'instant' })
+    const input = inputRef.current
+    if (!input || reducedMotion()) return
+    input.classList.add('hello')
+    window.setTimeout(() => input.classList.remove('hello'), 2100)
+  }, [loaded]) // eslint-disable-line react-hooks/exhaustive-deps
   // Fetch the item sheet and the paste preview once the list is up, so it also opens when the phone is offline.
   useEffect(() => {
     if (!loaded) return
@@ -964,7 +980,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
         : itemState.overId
           ? (storeById.get(itemState.overId)?.name ?? 'No store')
           : null
-      return over ? `Picked up ${name}. Over ${over}.` : `Picked up ${name}. Drag to a store.`
+      return over ? `Picked up ${name}. Over ${over}.` : `Drop on a store to move ${name}`
     }
     if (storeState) {
       const name = storeById.get(storeState.sourceId)?.name ?? 'store'
@@ -1205,6 +1221,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             aria-disabled={storeState ? true : undefined}
             style={{ display: 'grid', gap: 16 }}
           >
+            {itemState && <StoreDock stores={cards} overId={itemState.overId} />}
             {onlyGroup(shownGroups, filter).map((g) => (
               <GroupSection
                 key={g.key}
