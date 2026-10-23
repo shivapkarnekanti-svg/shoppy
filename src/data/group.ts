@@ -90,6 +90,11 @@ export function groupEntries(entries: WithId<Entry>[], stores: WithId<Store>[]):
     .filter((g) => g.entries.length > 0)
 }
 
+/** The home filter: only the group with this key, or all of them when `key` is null or not there. */
+export function onlyGroup(groups: Group[], key: string | null): Group[] {
+  return key && groups.some((g) => g.key === key) ? groups.filter((g) => g.key === key) : groups
+}
+
 /** "6 items · 2 stores": items still to buy, the stores they are at, and those with no store. */
 export function summarize(groups: Group[]): { items: number; stores: number; unrouted: number } {
   return {

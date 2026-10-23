@@ -34,10 +34,12 @@ import {
   entryOrder,
   groupEntries,
   movedEntryKey,
+  onlyGroup,
   orderedActiveStores,
   summarize,
   summaryLine,
   withDropPlaceholders,
+  type Group,
   type WithId,
 } from '../data/group'
 import { addQuantities, formatQty } from '../data/quantity'
@@ -70,9 +72,11 @@ import { Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { DragLayer } from './DragLayer'
-import { GroupSection, type DeletedStrip } from './EntryRow'
+import { GroupSection, SendButton, type DeletedStrip } from './EntryRow'
 import type { EntryFields } from './ItemSheet'
 import { PromptPanel, type Draft, type Prompt, type RowRoute } from './Prompts'
+import { useNewSince } from './newSince'
+import { sendText, shareText } from './shareText'
 import { movedStoreOrders, useLongPressDrag, type DragKind } from './useLongPressDrag'
 import './list.css'
 
@@ -160,6 +164,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const [welcomeDone, setWelcomeDone] = useState(welcomeSeen)
   const [welcomeAgain, setWelcomeAgain] = useState(false)
   const [text, setText] = useState('')
+  /** The store the home list is filtered to (this screen only; gone on reload). */
+  const [only, setOnly] = useState<string | null>(null)
   /** A store picked on the preview chip: undefined = decide by the item, null = "Any store". */
   const [pick, setPick] = useState<string | null | undefined>(undefined)
   const [picking, setPicking] = useState(false)
@@ -250,6 +256,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const groups = useMemo(() => groupEntries(entries, stores), [entries, stores])
   const totals = useMemo(() => summarize(groups), [groups])
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
+  const filterChips = cards.filter((s) => groupByKey.has(s.id))
+  const filter = only && filterChips.some((s) => s.id === only) ? only : null
+  const filterStore = filter ? storeById.get(filter) : undefined
+  const news = useNewSince(uid, entries)
 
   // Row handlers read the latest state from here, so they can keep one identity (memoized rows).
   const live = useRef({ routing, actor, activeIds, storeById })
@@ -327,7 +337,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const listy = useMemo(() => looksLikeList(text), [text])
   const parts = useMemo(() => splitQuantity(typed), [typed])
   const found = useMemo(() => (typed ? match(normalize(typed).name, items) : null), [typed, items])
-  const chosenStore = parsed.storeId ?? pick
+  const chosenStore = parsed.storeId ?? (pick !== undefined ? pick : (filter ?? undefined))
   const defaultStore = (() => {
     if (found?.kind !== 'exact') return null
     const where = route(found.item, activeIds)
@@ -837,6 +847,14 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     />
   )
   const syncing = pending && !offline
+  const send = (g: Group) => {
+    const body = shareText(g.store?.name ?? 'Any store', g.entries)
+    if (!body) return
+    void sendText(body).then((r) => {
+      if (r === 'copied') showToast('Copied')
+      else if (r === 'failed') showToast('Could not send')
+    })
+  }
 
   if (shopStore) {
     return (
@@ -931,6 +949,37 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           {loaded && cards.length > 0 && (
             <>
               <p className="summary">{summaryLine(totals)}</p>
+              {news.line && (
+                <p className="newline" role="status">
+                  <span>{news.line}</span>
+                  <button type="button" className="linkbtn" onClick={news.dismiss}>
+                    Dismiss
+                  </button>
+                </p>
+              )}
+              {filterChips.length > 1 && (
+                <div className="fchips" role="group" aria-label="Show only">
+                  <button
+                    type="button"
+                    className="fchip"
+                    aria-pressed={!filter}
+                    onClick={() => setOnly(null)}
+                  >
+                    All
+                  </button>
+                  {filterChips.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="fchip"
+                      aria-pressed={filter === s.id}
+                      onClick={() => setOnly(filter === s.id ? null : s.id)}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div
                 className="storecards"
                 role="group"
@@ -1007,12 +1056,29 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             <p className="empty fade-in">Nothing on the list. Add your first item below.</p>
           )}
 
+          {filterStore && (
+            <p className="filterline">
+              <span>
+                Showing {filterStore.name} only ·{' '}
+                <button type="button" className="linkbtn" onClick={() => setOnly(null)}>
+                  Show all
+                </button>
+              </span>
+              <SendButton
+                name={filterStore.name}
+                onClick={() => {
+                  const g = groupByKey.get(filterStore.id)
+                  if (g) send(g)
+                }}
+              />
+            </p>
+          )}
           <div
             data-drag-area="list"
             aria-disabled={storeState ? true : undefined}
             style={{ display: 'grid', gap: 16 }}
           >
-            {shownGroups.map((g) => (
+            {onlyGroup(shownGroups, filter).map((g) => (
               <GroupSection
                 key={g.key}
                 group={g}
@@ -1026,6 +1092,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                 overId={itemState?.overId}
                 strips={strips.filter((x) => x.groupKey === g.key)}
                 onUndo={undoDelete}
+                fresh={news.ids}
+                onSend={filter ? undefined : send}
                 {...rowActions}
               />
             ))}
