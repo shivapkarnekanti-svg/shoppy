@@ -322,3 +322,7 @@ Your steps:
 (d) Real-phone checks: filter, Send to WhatsApp, new-since dots, Ask AI, a repeating item coming back, a set x2.
 
 DEPLOYED 2026-10-23 (user said "deploy"): Firestore rules, then hosting, to https://shoppy-winr.web.app. Gemini Developer API set up in the console (app Registered, App Check Unenforced for AI Logic). Open: test Ask AI live, enforce App Check for AI Logic after verified requests appear, phone checks. Not pushed to origin.
+
+## One add box (2026-10-23, branch one-box)
+
+The Ask AI button and sheet are gone. The add box runs the AI only when needed: request-like text (3+ words in the item part, or for/recipe/ingredients/make) or spoken text with no exact match; lists, known items and typos stay local and instant. First use shows a "Let AI help?" dialog; Settings has an "AI help" switch; failure, offline, limits or no consent add the text as typed (toast "AI unavailable, added as typed" only after a failed attempt). The 20 a day and 5 s limits still apply, so two requests within 5 s add the second as typed.
