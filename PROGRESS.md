@@ -306,3 +306,17 @@ Commit a4a3fe4, DEPLOYED 2026-10-21 (user said yes): rules and hosting to shoppy
 - Wave 1 done on branch `everyday`: #1 store filter, #21 Send a store's list, #3 new-since line (commit feat(list)); #35 AI helper core in src/ai (lazy, model constant AI_MODEL in askAi.ts, fake reply on emulators). 264 unit tests, quick e2e green. JS 276.0 KB gz before the AI chunk is wired in.
 - Wave 2: Ask AI button in the add bar (lazy AiSheet, opens the paste preview). Data layer for repeating items (#26) and saved sets (#9): rules, backup, delete-account, SetsSheet. 280 unit, 76 rules tests, quick e2e green. JS 288.9 KB gz (AI chunk counted). Not wired yet: repeats on open, ShoppingMode planTrip arg, Saved sets menu, Save as set (wave 3).
 - Wave 3: repeats added once per session after a server load, Saved sets in the account menu, Save as set in the preview, ShoppingMode passes the repeating item ids to planTrip (e2e/everyday.spec.ts, 3 tests, green).
+
+### Everyday six: final (2026-10-22), merged into main locally, NOT pushed, NOT deployed
+
+Built: #1 store filter chips, #21 Send a store's list, #3 new-since line and dots, #35 built-in AI helper (Ask AI, lazy firebase/ai chunk, model constant `AI_MODEL` in src/ai/askAi.ts, fixed fake reply on emulators), #26 repeating items (rules, lastBoughtAt stamp on trip, once-per-session add of due items), #9 saved sets (rules, SetsSheet, Save as set, backup and delete-account include sets).
+
+Final `npm run verify`: lint, typecheck, 280 unit, 76 rules, 166 e2e (2 viewports), build, JS 291.8 KB gz of 300, audit 0 vulnerabilities. Test fixes during verify: "Any store" selector made exact in smoke; drag "empty stores" test uses a taller viewport because the filter row pushes the last store below the fold at 390x844 (real effect: on a short phone the last store may need scrolling during a drag).
+
+Not verified: real Gemini replies (emulators use a fake), the model name `gemini-3.5-flash-lite` (chosen from the Firebase models page, check it still exists when you enable AI), repeat after a real day passing, real phones.
+
+Your steps:
+(a) Firebase console > AI Logic > Get started > Gemini Developer API (free on Spark).
+(b) Google Cloud > Credentials > Browser key > API restrictions: add "Firebase AI Logic API".
+(c) Deploy rules THEN hosting (the delete-account rules may also still be undeployed; this run adds the sets collection and two item fields).
+(d) Real-phone checks: filter, Send to WhatsApp, new-since dots, Ask AI, a repeating item coming back, a set x2.
