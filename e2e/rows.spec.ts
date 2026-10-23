@@ -29,6 +29,8 @@ async function textWidth(loc: Locator) {
 test('home: the strike line is as wide as the word, the quantity stays at the right edge', async ({
   page,
 }) => {
+  // A very long item name reads like a request: keep AI help off so it adds as typed.
+  await page.addInitScript(() => localStorage.setItem('shoppy.ai.consent', 'no'))
   await joinFamily(page, 'Ada')
   const long = 'extra virgin cold pressed olive oil from the big family farm in the hills'
   await addItem(page, '2 milk')
