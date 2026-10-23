@@ -134,10 +134,8 @@ p.warn {
   flex: none;
 }
 
-.ask-ai {
-  justify-self: start;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  font-weight: 600;
+.ai-checking {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--muted);
 }

@@ -8,6 +8,7 @@ import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
 import { Sheet } from '../ui/Sheet'
 import type { Member } from './newMembers'
+import { AiHelpSwitch } from './AiHelpSwitch'
 import { SettingsGroup, SettingsRow } from './parts'
 import { PeoplePage } from './PeoplePage'
 import { readySession } from './sessionOf'
@@ -120,6 +121,7 @@ export default function SettingsScreen({
         <SettingsGroup id="g-app" title="App">
           <ThemePicker />
           <VoiceLangPicker />
+          <AiHelpSwitch />
           <SettingsRow label="Use with AI" onClick={() => onOpen('ai')} />
           <SettingsRow label="Show the welcome again" onClick={onWelcome} />
         </SettingsGroup>

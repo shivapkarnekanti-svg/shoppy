@@ -79,10 +79,12 @@ test('a saved set adds doubled quantities through the preview', async ({ page })
 
 test('an AI answer can be saved as a set from the preview', async ({ page }) => {
   await withStores(page)
-  await page.getByRole('button', { name: 'Ask AI', exact: true }).click()
-  const ask = page.getByRole('dialog', { name: 'Ask AI' })
-  await ask.getByLabel('What are you shopping for?').fill('breakfast')
-  await ask.getByRole('button', { name: 'Ask', exact: true }).click()
+  await page.getByLabel('Add an item').fill('breakfast for two')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page
+    .getByRole('alertdialog', { name: 'Let AI help?' })
+    .getByRole('button', { name: 'Allow' })
+    .click()
   await expect(sheet(page).getByRole('heading', { name: 'Add 3 items?' })).toBeVisible()
 
   await sheet(page).getByRole('button', { name: 'Save as set' }).click()
