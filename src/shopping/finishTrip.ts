@@ -10,6 +10,8 @@ export interface TripPlan {
   deleteIds: string[]
   /** Unbought items that go to another store. */
   moves: { id: string; to: string }[]
+  /** Repeating items that were in the cart: their `lastBoughtAt` is stamped. Absent when none. */
+  stampItemIds?: string[]
   /** How many were in the cart (the "N items in cart will be cleared" number). */
   cleared: number
 }
@@ -18,12 +20,14 @@ export interface TripPlan {
  * Turns the choices in the finish-trip sheet into writes. Items without a choice are kept, and a
  * "move" with no target store (or the store it is already in) is kept too, so a missing answer
  * never loses or hides an item. `moveTargets` maps an item id to the store it moves to.
+ * `repeating` holds the ids of items with a repeat setting: the ones bought are stamped.
  */
 export function planTrip(
-  inCart: Pick<WithId<Entry>, 'id'>[],
+  inCart: (Pick<WithId<Entry>, 'id'> & { itemId?: string | null })[],
   unbought: Pick<WithId<Entry>, 'id' | 'storeId'>[],
   choices: Record<string, Leftover | undefined>,
   moveTargets: Record<string, string | undefined>,
+  repeating?: ReadonlySet<string>,
 ): TripPlan {
   const deleteIds = inCart.map((e) => e.id)
   const moves: TripPlan['moves'] = []
@@ -36,5 +40,12 @@ export function planTrip(
       if (to && to !== e.storeId) moves.push({ id: e.id, to })
     }
   }
-  return { deleteIds, moves, cleared: inCart.length }
+  const stamped = new Set<string>()
+  for (const e of inCart) if (e.itemId && repeating?.has(e.itemId)) stamped.add(e.itemId)
+  return {
+    deleteIds,
+    moves,
+    ...(stamped.size ? { stampItemIds: [...stamped] } : {}),
+    cleared: inCart.length,
+  }
 }

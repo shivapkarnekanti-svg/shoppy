@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { WithId } from '../data/group'
 import { formatQty, stepQuantity } from '../data/quantity'
-import { LIMITS, type Entry, type Store } from '../data/types'
+import { LIMITS, type Entry, type RepeatDays, type Store } from '../data/types'
 import { Icon } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
 import './itemSheet.css'
@@ -27,7 +27,18 @@ interface Props {
   onShift: { up: (() => void) | null; down: (() => void) | null }
   /** Deletes the item; the list shows its Undo strip. */
   onDelete: () => void
+  /** Shows the "Repeat" choice (only for a row that has an item); saves at once, sheet stays open. */
+  onRepeat?: (days: RepeatDays | null) => void
+  /** The item's current repeat setting. */
+  repeatDays?: RepeatDays | null
 }
+
+const REPEATS: { days: RepeatDays | null; label: string }[] = [
+  { days: null, label: 'Off' },
+  { days: 7, label: 'Every week' },
+  { days: 14, label: 'Every 2 weeks' },
+  { days: 30, label: 'Every month' },
+]
 
 /**
  * Bottom sheet for one list row: change its quantity, move it to another store, or edit its name
@@ -44,6 +55,8 @@ export default function ItemSheet({
   onQuantity,
   onShift,
   onDelete,
+  onRepeat,
+  repeatDays,
 }: Props) {
   return (
     <Sheet labelledBy="sheet-title" className="sheet" initialFocus=".move" onClose={onClose}>
@@ -58,6 +71,8 @@ export default function ItemSheet({
           onQuantity={onQuantity}
           onShift={onShift}
           onDelete={onDelete}
+          onRepeat={onRepeat}
+          repeatDays={repeatDays}
         />
       )}
     </Sheet>
@@ -71,6 +86,8 @@ interface BodyProps extends Pick<Props, 'entry' | 'stores' | 'usualStoreId'> {
   onQuantity: Props['onQuantity']
   onShift: Props['onShift']
   onDelete: Props['onDelete']
+  onRepeat: Props['onRepeat']
+  repeatDays: Props['repeatDays']
 }
 
 function SheetBody({
@@ -83,8 +100,11 @@ function SheetBody({
   onQuantity,
   onShift,
   onDelete,
+  onRepeat,
+  repeatDays,
 }: BodyProps) {
   const [editing, setEditing] = useState(false)
+  const [repeat, setRepeat] = useState<RepeatDays | null>(repeatDays ?? null)
   const body = useRef<HTMLDivElement>(null)
   const storeName = stores.find((s) => s.id === entry.storeId)?.name ?? 'any store'
 
@@ -175,6 +195,28 @@ function SheetBody({
               Move down
             </button>
           </div>
+          {onRepeat && (
+            <>
+              <h3 className="sheet-label" id="repeat-label">
+                Repeat
+              </h3>
+              <div className="repeats" role="group" aria-labelledby="repeat-label">
+                {REPEATS.map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    aria-pressed={repeat === r.days}
+                    onClick={() => {
+                      setRepeat(r.days)
+                      onRepeat(r.days)
+                    }}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <button type="button" className="delete" onClick={act(onDelete)}>
             Delete
           </button>

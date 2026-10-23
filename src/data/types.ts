@@ -36,6 +36,8 @@ export interface Store {
   updatedBy: string
 }
 
+export type RepeatDays = 7 | 14 | 30
+
 export interface Item {
   canonicalName: string
   /** Normalized aliases, at most 20, each at most 40 characters. */
@@ -44,6 +46,10 @@ export interface Item {
   primaryStoreId: string | null
   timesChosen: Record<string, number>
   lastChosenAt: ServerTime
+  /** Repeat every 7, 14 or 30 days; null or missing means off. */
+  repeatDays?: RepeatDays | null
+  /** When a trip last bought it (set only for repeating items); null or missing means never. */
+  lastBoughtAt?: ServerTime
   addedBy: string
   createdAt: ServerTime
   updatedAt: ServerTime
@@ -69,6 +75,16 @@ export interface Entry {
   sortKey?: number
 }
 
+/** A saved set: one add-box line per item ("2 tomato", "1 kg toor dal @indian"). */
+export interface SavedSet {
+  name: string
+  text: string
+  addedBy: string
+  createdAt: ServerTime
+  updatedAt: ServerTime
+  updatedBy: string
+}
+
 /** Limits shared by the UI and mirrored in firestore.rules. */
 export const LIMITS = {
   displayText: 80,
@@ -78,4 +94,6 @@ export const LIMITS = {
   familyName: 40,
   aliasCount: 20,
   aliasLength: 40,
+  setName: 40,
+  setText: 2000,
 } as const

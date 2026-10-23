@@ -250,7 +250,8 @@ service cloud.firestore {
 
       function itemShape(d) {
         return d.keys().hasOnly(['canonicalName', 'aliases', 'storeIds', 'primaryStoreId', 'timesChosen',
-                                 'lastChosenAt', 'addedBy', 'createdAt', 'updatedAt', 'updatedBy'])
+                                 'lastChosenAt', 'addedBy', 'createdAt', 'updatedAt', 'updatedBy',
+                                 'repeatDays', 'lastBoughtAt'])
           && d.keys().hasAll(['canonicalName', 'aliases', 'storeIds', 'primaryStoreId', 'timesChosen',
                               'lastChosenAt', 'addedBy', 'createdAt', 'updatedAt', 'updatedBy'])
           && isStr(d.canonicalName, 1, 80)
@@ -258,13 +259,32 @@ service cloud.firestore {
           && d.storeIds is list && d.storeIds.size() <= 20
           && isStrOrNull(d.primaryStoreId, 40)
           && d.timesChosen is map && d.timesChosen.size() <= 20
-          && isTimeOrNull(d.lastChosenAt);
+          && isTimeOrNull(d.lastChosenAt)
+          // Optional, so items written before "repeat" still pass: every 7, 14 or 30 days, or off.
+          && (!('repeatDays' in d) || d.repeatDays == null || d.repeatDays in [7, 14, 30])
+          && (!('lastBoughtAt' in d) || isTimeOrNull(d.lastBoughtAt));
       }
 
       match /items/{itemId} {
         allow read: if isMember(familyId);
         allow create: if isMember(familyId) && itemShape(request.resource.data) && stampedCreate();
         allow update: if isMember(familyId) && itemShape(request.resource.data) && stampedUpdate();
+        allow delete: if isMember(familyId);
+      }
+
+      // ---- saved sets (a name and one add-box line per item; any member may change them) ---
+
+      function setShape(d) {
+        return d.keys().hasOnly(['name', 'text', 'addedBy', 'createdAt', 'updatedAt', 'updatedBy'])
+          && d.keys().hasAll(['name', 'text', 'addedBy', 'createdAt', 'updatedAt', 'updatedBy'])
+          && isStr(d.name, 1, 40)
+          && isStr(d.text, 1, 2000);
+      }
+
+      match /sets/{setId} {
+        allow read: if isMember(familyId);
+        allow create: if isMember(familyId) && setShape(request.resource.data) && stampedCreate();
+        allow update: if isMember(familyId) && setShape(request.resource.data) && stampedUpdate();
         allow delete: if isMember(familyId);
       }
 

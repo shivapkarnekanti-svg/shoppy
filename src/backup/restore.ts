@@ -10,7 +10,7 @@ import {
 } from 'firebase/firestore'
 import { countReads, countWrites } from '../dev/counters'
 import type { Actor } from '../data/actions'
-import { entryConverter, itemConverter, storeConverter } from '../data/converters'
+import { entryConverter, itemConverter, setConverter, storeConverter } from '../data/converters'
 import { buildBackup, type Backup } from './backup'
 
 const BATCH_SIZE = 400
@@ -19,15 +19,16 @@ const time = (iso: string | null) => (iso ? Timestamp.fromDate(new Date(iso)) : 
 
 /** Reads every store, item and entry once, including old and deleted entries. */
 export async function exportAll(a: Actor, now: Date): Promise<Backup> {
-  const [stores, items, entries] = await Promise.all([
+  const [stores, items, entries, sets] = await Promise.all([
     getDocs(col(a, 'stores').withConverter(storeConverter)),
     getDocs(col(a, 'items').withConverter(itemConverter)),
     getDocs(col(a, 'entries').withConverter(entryConverter)),
+    getDocs(col(a, 'sets').withConverter(setConverter)),
   ])
-  countReads(stores.size + items.size + entries.size)
+  countReads(stores.size + items.size + entries.size + sets.size)
   const withId = <T extends object>(s: { docs: { id: string; data(): T }[] }) =>
     s.docs.map((d) => ({ ...d.data(), id: d.id }))
-  return buildBackup(a.familyId, withId(stores), withId(items), withId(entries), now)
+  return buildBackup(a.familyId, withId(stores), withId(items), withId(entries), now, withId(sets))
 }
 
 /** Runs the writes in batches. Each batch is awaited: an import needs a connection and must be sure. */
@@ -49,16 +50,18 @@ async function commitAll(db: Firestore, writes: ((batch: WriteBatch) => void)[])
  */
 export async function importBackup(a: Actor, backup: Backup): Promise<void> {
   const db = a.db
-  const [stores, items, entries] = await Promise.all([
+  const [stores, items, entries, sets] = await Promise.all([
     getDocs(col(a, 'stores')),
     getDocs(col(a, 'items')),
     getDocs(col(a, 'entries')),
+    getDocs(col(a, 'sets')),
   ])
-  countReads(stores.size + items.size + entries.size)
+  countReads(stores.size + items.size + entries.size + sets.size)
   const have = (s: { docs: { id: string }[] }) => new Set(s.docs.map((d) => d.id))
   const hasStore = have(stores)
   const hasItem = have(items)
   const hasEntry = have(entries)
+  const hasSet = have(sets)
 
   const update = { updatedAt: serverTimestamp(), updatedBy: a.uid }
   const create = { ...update, addedBy: a.uid, createdAt: serverTimestamp() }
@@ -71,13 +74,24 @@ export async function importBackup(a: Actor, backup: Backup): Promise<void> {
       hasStore.has(id) ? b.update(ref, { ...s, ...update }) : b.set(ref, { ...s, ...create }),
     )
   }
-  for (const { id, lastChosenAt, ...i } of backup.items) {
+  for (const { id, lastChosenAt, lastBoughtAt, repeatDays, ...i } of backup.items) {
     const ref = doc(col(a, 'items'), id)
-    const fields = { ...i, lastChosenAt: time(lastChosenAt) }
+    const fields = {
+      ...i,
+      lastChosenAt: time(lastChosenAt),
+      repeatDays: repeatDays ?? null,
+      lastBoughtAt: time(lastBoughtAt ?? null),
+    }
     first.push((b) =>
       hasItem.has(id)
         ? b.update(ref, { ...fields, ...update })
         : b.set(ref, { ...fields, ...create }),
+    )
+  }
+  for (const { id, ...s } of backup.sets) {
+    const ref = doc(col(a, 'sets'), id)
+    first.push((b) =>
+      hasSet.has(id) ? b.update(ref, { ...s, ...update }) : b.set(ref, { ...s, ...create }),
     )
   }
   for (const e of backup.entries) {

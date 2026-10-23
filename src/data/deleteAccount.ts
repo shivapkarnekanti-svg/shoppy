@@ -64,7 +64,7 @@ async function eraseData(session: ReadySession): Promise<void> {
     const code = (await getDoc(familyRef)).data()?.inviteCode
     // Unlocks the deletes below; the rules allow it only for an admin and never undo it.
     await updateDoc(familyRef, { dissolving: true })
-    for (const sub of ['entries', 'items', 'stores'])
+    for (const sub of ['entries', 'items', 'stores', 'sets'])
       await deleteAll(db, `families/${familyId}/${sub}`)
     if (typeof code === 'string' && code) batch.delete(doc(db, `invites/${code}`))
     batch.delete(familyRef)
