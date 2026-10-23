@@ -15,13 +15,11 @@ export function activeStoreNames(stores: WithId<Store>[]): string[] {
     .map((s) => s.name)
 }
 
-/** Builds the prompt as plain text. Store names are inserted as they are. */
-export function buildAiPrompt(stores: WithId<Store>[]): string {
-  const names = activeStoreNames(stores)
-  const hasStores = names.length > 0
-  const rules = [
+/** The rule lines shared by the copy-paste prompt and the built-in helper. */
+export function aiRules(names: string[]): string[] {
+  return [
     '- The quantity is optional. Write it first, for example "2 milk" or "1 kg atta".',
-    ...(hasStores
+    ...(names.length > 0
       ? [
           `- Use only these stores: ${names.join(', ')}. Write the store as @ plus its full name, for example @${names[0]}.`,
           '- If you are not sure which store an item belongs to, leave @store off.',
@@ -30,6 +28,13 @@ export function buildAiPrompt(stores: WithId<Store>[]): string {
     '- Do not add headings, numbering, bullets, explanations or any other text.',
     '- Keep each item short, in plain words.',
   ]
+}
+
+/** Builds the prompt as plain text. Store names are inserted as they are. */
+export function buildAiPrompt(stores: WithId<Store>[]): string {
+  const names = activeStoreNames(stores)
+  const hasStores = names.length > 0
+  const rules = aiRules(names)
   return [
     AI_INTRO,
     '',
