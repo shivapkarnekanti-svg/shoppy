@@ -3,7 +3,7 @@ import { signOut } from 'firebase/auth'
 import type { Actor } from '../data/actions'
 import type { WithId } from '../data/group'
 import type { Role, Store } from '../data/types'
-import { deleteAccount, OtherMembersError } from '../data/deleteAccount'
+import { deleteAccount, forgetDeviceHints, OtherMembersError } from '../data/deleteAccount'
 import { leaveFamily } from '../data/familyActions'
 import { services } from '../firebase'
 import { Sheet } from '../ui/Sheet'
@@ -234,6 +234,7 @@ function DeleteRow({ actor, role, alone }: { actor: Actor; role: Role; alone: bo
     setError('')
     try {
       await deleteAccount(readySession(actor, role), user, password)
+      forgetDeviceHints()
       // Signed out now: forget the saved Settings view and show the sign-in page.
       history.replaceState(null, '')
       window.location.reload()

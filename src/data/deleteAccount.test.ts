@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { User } from 'firebase/auth'
-import { deleteAccount, OtherMembersError } from './deleteAccount'
+import { deleteAccount, forgetDeviceHints, OtherMembersError } from './deleteAccount'
 import type { ReadySession } from './familyActions'
 
 const calls: string[] = []
@@ -85,5 +85,25 @@ describe('deleteAccount', () => {
     )
     await expect(deleteAccount(session('member'), user, 'bad')).rejects.toThrow()
     expect(calls).toEqual([])
+  })
+})
+
+describe('forgetDeviceHints', () => {
+  it('clears the tour and hint flags but keeps preferences', () => {
+    for (const k of [
+      'shoppy.welcomeSeen',
+      'shoppy.swipeHintSeen',
+      'shoppy.seenMembers.fam1',
+      'shoppy.country',
+      'shoppy.voiceLang',
+    ]) {
+      localStorage.setItem(k, '1')
+    }
+    forgetDeviceHints()
+    expect(localStorage.getItem('shoppy.welcomeSeen')).toBeNull()
+    expect(localStorage.getItem('shoppy.swipeHintSeen')).toBeNull()
+    expect(localStorage.getItem('shoppy.seenMembers.fam1')).toBeNull()
+    expect(localStorage.getItem('shoppy.country')).toBe('1')
+    expect(localStorage.getItem('shoppy.voiceLang')).toBe('1')
   })
 })

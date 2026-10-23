@@ -97,3 +97,18 @@ export async function deleteAccount(
     /* another tab may still hold the cache */
   }
 }
+
+/** Hints and per-family bookkeeping kept on this device. A deleted account starts clean; preferences stay. */
+const DEVICE_KEYS =
+  /^shoppy\.(welcomeSeen|filedHintSeen|swipeHintSeen|lastBackup|seenMembers\.|membersChecked\.)/
+
+/** Forgets the tour and hint flags so a new account on this device sees them again. */
+export function forgetDeviceHints(): void {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (DEVICE_KEYS.test(key)) localStorage.removeItem(key)
+    }
+  } catch (e) {
+    console.info('Could not clear the device hints', e)
+  }
+}
