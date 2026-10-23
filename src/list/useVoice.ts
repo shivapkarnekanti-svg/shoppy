@@ -10,6 +10,7 @@ interface Recognition {
   onerror: ((e: { error?: string }) => void) | null
   start(): void
   stop(): void
+  abort(): void
 }
 type RecognitionCtor = new () => Recognition
 
@@ -83,7 +84,15 @@ export function useVoice(
     latest.current = onText
     picker.current = pick
   })
+  const cancelled = useRef(false)
   useEffect(() => () => active.current?.stop(), [])
+
+  /** Stops listening and throws away whatever was heard. */
+  const cancel = useCallback(() => {
+    if (!active.current) return
+    cancelled.current = true
+    active.current.abort()
+  }, [])
 
   const toggle = useCallback(() => {
     if (active.current) {
@@ -96,7 +105,9 @@ export function useVoice(
     rec.lang = getVoiceLang() || navigator.language || 'en-US'
     rec.interimResults = false
     rec.maxAlternatives = 5
+    cancelled.current = false
     rec.onresult = (e) => {
+      if (cancelled.current) return
       const guesses = Array.from(e.results[0] ?? [], (a) => a.transcript.trim()).filter(Boolean)
       const heard = picker.current(guesses)
       if (heard) latest.current(stripCommand(heard))
@@ -120,5 +131,5 @@ export function useVoice(
     }
   }, [])
 
-  return { supported: ctor() !== undefined, listening, toggle }
+  return { supported: ctor() !== undefined, listening, toggle, cancel }
 }

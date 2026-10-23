@@ -7,6 +7,8 @@ export interface ToastMsg {
   id: number
   text: string
   action?: { label: string; run: () => void }
+  /** Optional second button, shown before the main action. */
+  extra?: { label: string; run: () => void }
 }
 
 const EXIT_MS = 150
@@ -77,6 +79,18 @@ function ToastBody({
       onBlur={() => setPaused(false)}
     >
       <span className="ui-toast-text">{toast.text}</span>
+      {toast.extra && (
+        <button
+          type="button"
+          className="ui-toast-action"
+          onClick={() => {
+            toast.extra?.run()
+            leave()
+          }}
+        >
+          {toast.extra.label}
+        </button>
+      )}
       {toast.action && (
         <button
           type="button"

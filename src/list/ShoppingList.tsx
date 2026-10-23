@@ -75,6 +75,7 @@ import { AccountMenu } from './AccountMenu'
 import { ClearListDialog } from './ClearListDialog'
 import { Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
+import { AddButton } from './AddButton'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { DragLayer } from './DragLayer'
 import { GroupSection, type DeletedStrip } from './EntryRow'
@@ -309,10 +310,13 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     else withTransition(() => setView(LIST))
   }, [])
 
-  const showToast = useCallback((message: string, action?: ToastMsg['action']) => {
-    toastId.current += 1
-    setToastMsg({ id: toastId.current, text: message, action })
-  }, [])
+  const showToast = useCallback(
+    (message: string, action?: ToastMsg['action'], extra?: ToastMsg['extra']) => {
+      toastId.current += 1
+      setToastMsg({ id: toastId.current, text: message, action, extra })
+    },
+    [],
+  )
   const dismissToast = useCallback(() => setToastMsg(null), [])
   // Once per session, when the server has confirmed the list: put due repeating items back.
   useEffect(() => {
@@ -396,11 +400,28 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     () => (parts.rest ? suggestItems(parts.rest, items, entries) : []),
     [parts.rest, items, entries],
   )
+  /** Text now in the box, readable from the voice callback. */
+  const textNow = useRef(text)
+  /** Speech into an empty box is submitted by the effect below once `text` has updated. */
+  const voiceSubmit = useRef(false)
+  /** The add that follows a voice submit should say where it went. */
+  const voiceAdded = useRef(false)
+  const submitRef = useRef<(e: FormEvent) => void>(() => {})
+  useEffect(() => {
+    textNow.current = text
+    if (!voiceSubmit.current || !text.trim()) return
+    voiceSubmit.current = false
+    voiceAdded.current = true
+    submitRef.current({ preventDefault() {} } as FormEvent)
+    // A preview or the AI helper took over: the later add is a normal one.
+    voiceAdded.current = false
+  })
   const voice = useVoice(
     showToast,
     (heard) => {
       const clean = spokenToList(stripCommand(heard).replace(/[.!?]+$/, ''), active)
       spoken.current = true
+      voiceSubmit.current = textNow.current.trim() === ''
       setText((t) => (t.trim() ? `${t.trim()} ${clean}` : clean).slice(0, LIMITS.displayText))
       inputRef.current?.focus()
     },
@@ -542,10 +563,29 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     else addTyped()
   }
 
+  useEffect(() => {
+    submitRef.current = submit
+  })
+
+  type Filed = { id: string; storeId: string | null }
+
   /** Never waits and never locks the input: an item with no store lands in "No store" and asks there. */
   function addTyped() {
     if (!typed) return
     spoken.current = false
+    const announce = voiceAdded.current
+    voiceAdded.current = false
+    /** After a voice add with a known store: say where it went, with Undo. */
+    const told = (f: Filed | undefined) => {
+      const name = f?.storeId ? storeById.get(f.storeId)?.name : undefined
+      if (!announce || !f || !name) return
+      const id = f.id
+      showToast(
+        `Added ${draft.text} to ${name}`,
+        { label: 'Undo', run: () => setDeleted(actor, id, true) },
+        { label: 'Change', run: () => setSheetId(id) },
+      )
+    }
     const { rest, quantity } = parts
     const draft: Draft = {
       text: (rest || typed).slice(0, LIMITS.displayText),
@@ -566,12 +606,13 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     }
     if (chosenStore === null) {
       // "Any store" was picked on the preview.
-      fileAt(draft, found?.kind === 'exact' ? found.item : null, null)
-    } else if (found?.kind === 'exact') fileKnown(draft, found.item)
+      told(fileAt(draft, found?.kind === 'exact' ? found.item : null, null))
+    } else if (found?.kind === 'exact') told(fileKnown(draft, found.item))
     else if (found?.kind === 'suggestion') {
       const id = addEntry(actor, draft.text, chosenStore ?? null, { quantity: draft.quantity })
       setRouting((m) => withRoute(m, id, { kind: 'suggest', draft, item: found.item }))
-    } else if (chosenStore) fileAt(draft, null, chosenStore)
+      told({ id, storeId: chosenStore ?? null })
+    } else if (chosenStore) told(fileAt(draft, null, chosenStore))
     else {
       const id = addEntry(actor, draft.text, null, { quantity: draft.quantity })
       const guess = guessStore(draft.name, items, active)
@@ -580,7 +621,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   }
 
   /** A known item: file it at its store at once, or add it to "No store" and ask there. */
-  function fileKnown(d: Draft, item: WithId<Item>) {
+  function fileKnown(d: Draft, item: WithId<Item>): Filed {
     const where =
       d.storeId && activeIds.has(d.storeId)
         ? { kind: 'store' as const, storeId: d.storeId, others: [] as string[] }
@@ -588,7 +629,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     if (where.kind === 'ask') {
       const id = addEntry(actor, d.text, null, { itemId: item.id, quantity: d.quantity })
       setRouting((m) => withRoute(m, id, { kind: 'ask', draft: d, item }))
-      return
+      return { id, storeId: null }
     }
     const entryId = addEntry(actor, d.text, where.storeId, {
       itemId: item.id,
@@ -602,13 +643,15 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
         others: where.others,
         entryId,
       })
+    return { id: entryId, storeId: where.storeId }
   }
 
   /** File the entry at a store (or "Any store") and remember the store, unless "Any store". */
-  function fileAt(d: Draft, item: WithId<Item> | null, storeId: string | null) {
+  function fileAt(d: Draft, item: WithId<Item> | null, storeId: string | null): Filed {
     let itemId = item?.id ?? null
     if (storeId) itemId = rememberItem(actor, itemId, learn(item, d.name, storeId))
-    addEntry(actor, d.text, storeId, { itemId, quantity: d.quantity })
+    const id = addEntry(actor, d.text, storeId, { itemId, quantity: d.quantity })
+    return { id, storeId }
   }
 
   useEffect(() => {
@@ -1247,26 +1290,20 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   onChange={(e) => setText(e.target.value)}
                   onPaste={onPaste}
                 />
-                {voice.supported && (
-                  <button
-                    className={`round mic${voice.listening ? ' on' : ''}`}
-                    type="button"
-                    aria-label="Speak an item"
-                    aria-pressed={voice.listening}
-                    disabled={checking}
-                    onClick={voice.toggle}
-                  >
-                    <Icon name="mic" />
-                  </button>
-                )}
-                <button
-                  className="primary round"
-                  type="submit"
-                  aria-label="Add"
+                <AddButton
+                  hasText={text.trim() !== ''}
+                  voiceSupported={voice.supported}
+                  listening={voice.listening}
                   disabled={checking}
-                >
-                  <Icon name="plus" />
-                </button>
+                  onToggle={voice.toggle}
+                  onHoldStart={() => {
+                    if (!voice.listening) voice.toggle()
+                  }}
+                  onHoldEnd={(cancelled) => {
+                    if (cancelled) voice.cancel()
+                    else if (voice.listening) voice.toggle()
+                  }}
+                />
               </form>
             </div>
           </div>
