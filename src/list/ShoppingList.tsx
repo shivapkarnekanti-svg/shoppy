@@ -97,6 +97,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
 const FILED_KEY = 'shoppy.filedHintSeen'
 const ItemSheet = lazy(() => import('./ItemSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
+const AiSheet = lazy(() => import('../ai/AiSheet').then((m) => ({ default: m.AiSheet })))
 const Welcome = lazy(() => import('../welcome/Welcome'))
 const StoreSetup = lazy(() => import('../onboarding/StoreSetup'))
 
@@ -179,6 +180,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const [sheetId, setSheetId] = useState<string | null>(null)
   const [lastSheet, setLastSheet] = useState<WithId<Entry> | undefined>(undefined)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [asking, setAsking] = useState(false)
   /** The pasted-list preview, while it is open. */
   const [preview, setPreview] = useState<{ rows: ParsedRow[]; overflow: number } | null>(null)
   /** A pasted list shows flattened in the one-line box; this keeps the real line breaks. */
@@ -701,7 +703,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   // The hint names one of the family's own stores, so it never shows a store they do not have.
   const hintStore = cards[0]?.name.match(/[p{L}p{N}]+/u)?.[0]?.toLowerCase()
   const addPlaceholder = hintStore ? `Add item, e.g. 2 milk @${hintStore}` : 'Add item, e.g. 2 milk'
-  const itemsOpen = view.kind === 'list' && !sheetId && !confirmClear && !preview
+  const itemsOpen = view.kind === 'list' && !sheetId && !confirmClear && !preview && !asking
   const entryById = new Map(entries.map((e) => [e.id, e]))
   const itemDrag = useLongPressDrag({
     kind: 'item',
@@ -1141,6 +1143,11 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                   />
                 </div>
               )}
+              {!typed && !offline && (
+                <button type="button" className="ask-ai" onClick={() => setAsking(true)}>
+                  Ask AI
+                </button>
+              )}
               <form className="add" onSubmit={submit}>
                 <input
                   id="add-item"
@@ -1188,6 +1195,15 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             stores={active}
             onAdd={addPicked}
             onCancel={() => setPreview(null)}
+          />
+        </Suspense>
+      )}
+      {asking && (
+        <Suspense fallback={null}>
+          <AiSheet
+            stores={active}
+            onList={(list) => openPreview(list)}
+            onClose={() => setAsking(false)}
           />
         </Suspense>
       )}

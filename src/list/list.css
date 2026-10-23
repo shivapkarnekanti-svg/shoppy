@@ -133,3 +133,11 @@ p.warn {
   background: var(--accent);
   flex: none;
 }
+
+.ask-ai {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 600;
+}
