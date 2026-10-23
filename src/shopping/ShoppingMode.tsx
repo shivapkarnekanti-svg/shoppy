@@ -42,6 +42,8 @@ interface Props {
   onFinished?: (done: TripDone) => void
   syncing: boolean
   offline?: boolean
+  /** Ids of items with a repeat setting: the ones bought get stamped when the trip ends. */
+  repeating?: ReadonlySet<string>
 }
 
 const created = (e: Entry) => e.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER
@@ -72,6 +74,7 @@ export default function ShoppingMode({
   onFinished,
   syncing,
   offline,
+  repeating,
 }: Props) {
   const [screenOn, setScreenOn] = useState(readScreenOn)
   useWakeLock(screenOn)
@@ -106,7 +109,7 @@ export default function ShoppingMode({
 
   function finish(choices: Record<string, Leftover>, moveTargets: Record<string, string>) {
     // Planned from the lists as they are now, not as they were when the sheet opened.
-    const plan = planTrip(inCart, toBuy, choices, moveTargets)
+    const plan = planTrip(inCart, toBuy, choices, moveTargets, repeating)
     if (plan.deleteIds.length > 0 || plan.moves.length > 0) {
       writeTrip(actor, plan)
       tapHaptic([10, 60, 10])

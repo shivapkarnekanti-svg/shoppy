@@ -1,0 +1,59 @@
+/* Saved sets sheet. The panel and the shared sheet parts come from itemSheet.css and Sheet.tsx. */
+.sets .set-note {
+  color: var(--muted);
+}
+.sets .set-list {
+  display: grid;
+  gap: 8px;
+}
+.sets .set-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sets .set-pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  text-align: left;
+  font-size: 1.0625rem;
+}
+.sets .set-name {
+  overflow-wrap: anywhere;
+}
+.sets .set-count {
+  flex: none;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.sets .set-text {
+  max-height: 30dvh;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.sets .set-scale {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.sets .sheet-body > button,
+.sets .set-scale button {
+  min-height: 52px;
+  border-radius: 14px;
+}
+.sets textarea {
+  resize: vertical;
+  font-family: inherit;
+}

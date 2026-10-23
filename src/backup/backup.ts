@@ -3,6 +3,8 @@ import {
   STORE_COLORS,
   type Entry,
   type Item,
+  type RepeatDays,
+  type SavedSet,
   type Store,
   type StoreColor,
 } from '../data/types'
@@ -32,6 +34,15 @@ export interface BackupItem {
   primaryStoreId: string | null
   timesChosen: Record<string, number>
   lastChosenAt: string | null
+  /** Missing in older backups. */
+  repeatDays?: RepeatDays | null
+  lastBoughtAt?: string | null
+}
+
+export interface BackupSet {
+  id: string
+  name: string
+  text: string
 }
 
 export interface BackupEntry {
@@ -59,6 +70,8 @@ export interface Backup {
   stores: BackupStore[]
   items: BackupItem[]
   entries: BackupEntry[]
+  /** Missing in older backups. */
+  sets: BackupSet[]
 }
 
 /** The message is meant for the person who picked the file. */
@@ -73,6 +86,7 @@ export function buildBackup(
   items: WithId<Item>[],
   entries: WithId<Entry>[],
   now: Date,
+  sets: WithId<SavedSet>[] = [],
 ): Backup {
   return {
     app: 'shoppy',
@@ -95,6 +109,8 @@ export function buildBackup(
       primaryStoreId: i.primaryStoreId,
       timesChosen: i.timesChosen,
       lastChosenAt: iso(i.lastChosenAt),
+      repeatDays: i.repeatDays ?? null,
+      lastBoughtAt: iso(i.lastBoughtAt),
     })),
     entries: entries.map((e) => ({
       id: e.id,
@@ -111,6 +127,7 @@ export function buildBackup(
       createdAt: iso(e.createdAt),
       addedBy: e.addedBy,
     })),
+    sets: sets.map((s) => ({ id: s.id, name: s.name, text: s.text })),
   }
 }
 
@@ -150,6 +167,10 @@ function bool(o: Obj, key: string, where: string): boolean {
   const v = o[key]
   if (typeof v !== 'boolean') fail(where, `"${key}"`)
   return v
+}
+
+function optionalRows(raw: Obj, key: string): Obj[] {
+  return raw[key] === undefined ? [] : rows(raw, key)
 }
 
 function list(o: Obj, key: string, where: string): unknown[] {
@@ -216,6 +237,10 @@ function parseItem(o: Obj, n: number): BackupItem {
   ) {
     fail(w, '"timesChosen"')
   }
+  const repeatDays = o.repeatDays ?? null
+  if (repeatDays !== null && repeatDays !== 7 && repeatDays !== 14 && repeatDays !== 30) {
+    fail(w, '"repeatDays"')
+  }
   return {
     id: docId(o, w),
     canonicalName: str(o, 'canonicalName', 1, LIMITS.displayText, w),
@@ -224,6 +249,17 @@ function parseItem(o: Obj, n: number): BackupItem {
     primaryStoreId: strOrNull(o, 'primaryStoreId', 40, w),
     timesChosen: chosen as Record<string, number>,
     lastChosenAt: timeOrNull(o, 'lastChosenAt', w),
+    repeatDays,
+    lastBoughtAt: timeOrNull(o, 'lastBoughtAt', w),
+  }
+}
+
+function parseSet(o: Obj, n: number): BackupSet {
+  const w = `set #${n + 1}`
+  return {
+    id: docId(o, w),
+    name: str(o, 'name', 1, LIMITS.setName, w),
+    text: str(o, 'text', 1, LIMITS.setText, w),
   }
 }
 
@@ -275,5 +311,6 @@ export function parseBackup(text: string): Backup {
     stores: rows(raw, 'stores').map(parseStore),
     items: rows(raw, 'items').map(parseItem),
     entries: rows(raw, 'entries').map(parseEntry),
+    sets: optionalRows(raw, 'sets').map(parseSet),
   }
 }

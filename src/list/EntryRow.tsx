@@ -44,6 +44,8 @@ interface Props extends RowActions {
   dropTarget?: boolean
   /** The dragged item is over this row. */
   over?: boolean
+  /** Added by someone else since this device last looked: shows a dot. */
+  fresh?: boolean
 }
 
 const HOUR_MS = 3_600_000
@@ -64,6 +66,7 @@ export const EntryRow = memo(function EntryRow(p: Props) {
   // The round check keeps its short name; these spans are read after it.
   const pre = leaving ? 'gone-' : ''
   const describedBy = [
+    p.fresh && `${pre}rf-${entry.id}`,
     newcomer && `${pre}ra-${entry.id}`,
     entry.quantity && `${pre}rq-${entry.id}`,
     entry.note && `${pre}rn-${entry.id}`,
@@ -112,6 +115,14 @@ export const EntryRow = memo(function EntryRow(p: Props) {
           className="body ripple"
         >
           <span className="name row-name">{entry.displayText}</span>
+          {p.fresh && (
+            <>
+              <span className="newdot" aria-hidden="true" />
+              <span id={`${pre}rf-${entry.id}`} className="sr">
+                new
+              </span>
+            </>
+          )}
           {newcomer && (
             <span id={`${pre}ra-${entry.id}`} className="meta added">
               <span className="avatar-sm" aria-hidden="true">
@@ -344,6 +355,38 @@ interface GroupProps extends RowActions {
   overId?: string | null
   strips?: DeletedStrip[]
   onUndo: (id: string) => void
+  /** Ids of rows others added since this device last looked. */
+  fresh?: ReadonlySet<string>
+  /** Send this store's list (the button is hidden when missing). */
+  onSend?: (group: Group) => void
+}
+
+/** The send button, in a store header and in the filter line. */
+export function SendButton({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="icon-btn send"
+      aria-label={`Send ${name} list`}
+      onClick={onClick}
+    >
+      <svg
+        className="icon"
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+      </svg>
+    </button>
+  )
 }
 
 /** One store's heading and rows. Rows that appear or leave animate (see `usePresence`). */
@@ -359,6 +402,8 @@ export function GroupSection({
   overId,
   strips = [],
   onUndo,
+  fresh,
+  onSend,
   ...actions
 }: GroupProps) {
   const rows = usePresence(g.entries, (e) => e.id)
@@ -371,14 +416,19 @@ export function GroupSection({
       data-over={over ? '' : undefined}
       style={droppable ? ({ '--drop-color': color } as CSSProperties) : undefined}
     >
-      <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
-        <span className="gicon" aria-hidden="true">
-          {g.store ? g.store.emoji : <Icon name="globe" size={18} />}
-          {g.store && !g.store.emoji && <span className="dot" />}
-        </span>
-        {g.store ? g.store.name : 'Any store'}
-        <span className="count">{g.open}</span>
-      </h2>
+      <div className="ghead">
+        <h2 id={`g-${g.key}`} className={`c-${g.store?.color ?? 'gray'}`}>
+          <span className="gicon" aria-hidden="true">
+            {g.store ? g.store.emoji : <Icon name="globe" size={18} />}
+            {g.store && !g.store.emoji && <span className="dot" />}
+          </span>
+          {g.store ? g.store.name : 'Any store'}
+          <span className="count">{g.open}</span>
+        </h2>
+        {onSend && g.open > 0 && (
+          <SendButton name={g.store ? g.store.name : 'Any store'} onClick={() => onSend(g)} />
+        )}
+      </div>
       {g.entries.length === 0 && droppable && <p className="drop-placeholder">Drop here</p>}
       <ul>
         {strips.filter((st) => st.afterId === null).map((st) => strip(st, onUndo))}
@@ -395,6 +445,7 @@ export function GroupSection({
             press={press}
             dropTarget={droppable}
             over={overId === `e:${r.key}`}
+            fresh={fresh?.has(r.key)}
             {...actions}
           />,
           ...(i === 0 ? [<GestureHint key="swipe-hint" />] : []),

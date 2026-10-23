@@ -671,6 +671,109 @@ describe('items', () => {
     await assertFails(deleteDoc(doc(as('mallory', 'm@x.com'), 'families/famA/items/milk')))
     await assertSucceeds(deleteDoc(doc(bob(), 'families/famA/items/milk')))
   })
+
+  it('accepts repeatDays of 7, 14, 30 or null and a lastBoughtAt time, on create', async () => {
+    const ref = (id: string) => doc(bob(), `families/famA/items/${id}`)
+    for (const days of [7, 14, 30, null]) {
+      await assertSucceeds(
+        setDoc(ref(`r${days}`), itemDoc('bob', { repeatDays: days, lastBoughtAt: null })),
+      )
+    }
+    await assertSucceeds(
+      setDoc(ref('bought'), itemDoc('bob', { repeatDays: 7, lastBoughtAt: serverTimestamp() })),
+    )
+  })
+
+  it('rejects other repeatDays values and a lastBoughtAt that is not a time', async () => {
+    const ref = (id: string) => doc(bob(), `families/famA/items/${id}`)
+    await assertFails(setDoc(ref('a'), itemDoc('bob', { repeatDays: 5 })))
+    await assertFails(setDoc(ref('b'), itemDoc('bob', { repeatDays: 0 })))
+    await assertFails(setDoc(ref('c'), itemDoc('bob', { repeatDays: '7' })))
+    await assertFails(setDoc(ref('d'), itemDoc('bob', { repeatDays: true })))
+    await assertFails(setDoc(ref('e'), itemDoc('bob', { lastBoughtAt: 'today' })))
+    await assertFails(setDoc(ref('f'), itemDoc('bob', { lastBoughtAt: 5 })))
+  })
+
+  it('lets a member set repeatDays and lastBoughtAt on an old item with a specific-field update', async () => {
+    const ref = doc(bob(), 'families/famA/items/milk')
+    const stamp = { updatedAt: serverTimestamp(), updatedBy: 'bob' }
+    await assertSucceeds(updateDoc(ref, { repeatDays: 14, ...stamp }))
+    await assertSucceeds(updateDoc(ref, { lastBoughtAt: serverTimestamp(), ...stamp }))
+    await assertSucceeds(updateDoc(ref, { repeatDays: null, ...stamp }))
+    await assertFails(updateDoc(ref, { repeatDays: 10, ...stamp }))
+    await assertFails(updateDoc(ref, { lastBoughtAt: 'x', ...stamp }))
+  })
+})
+
+describe('repeat entries with a deterministic id', () => {
+  it('lets the first create through and refuses a second create of the same id', async () => {
+    const id = 'families/famA/entries/rep-milk-20261022'
+    await assertSucceeds(setDoc(doc(bob(), id), entryDoc('bob', { itemId: 'milk' })))
+    await assertFails(setDoc(doc(alice(), id), entryDoc('alice', { itemId: 'milk' })))
+  })
+})
+
+describe('saved sets', () => {
+  const setDocFor = (uid: string, over: Record<string, unknown> = {}) => ({
+    name: 'Sambar',
+    text: '2 tomato\n1 kg toor dal @indian\nsambar powder',
+    addedBy: uid,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    ...over,
+  })
+  const ref = (db: ReturnType<typeof bob>, id: string) => doc(db, `families/famA/sets/${id}`)
+
+  it('lets any member create, read, update and delete a set', async () => {
+    await assertSucceeds(setDoc(ref(bob(), 's1'), setDocFor('bob')))
+    await assertSucceeds(getDoc(ref(alice(), 's1')))
+    await assertSucceeds(getDocs(collection(alice(), 'families/famA/sets')))
+    const stamp = { updatedAt: serverTimestamp(), updatedBy: 'alice' }
+    await assertSucceeds(updateDoc(ref(alice(), 's1'), { name: 'Sambar 2', ...stamp }))
+    await assertSucceeds(deleteDoc(ref(alice(), 's1')))
+  })
+
+  it('keeps sets away from other families and non-members', async () => {
+    await assertSucceeds(setDoc(ref(bob(), 's1'), setDocFor('bob')))
+    const mallory = as('mallory', 'm@x.com')
+    await assertFails(getDoc(ref(mallory, 's1')))
+    await assertFails(getDoc(ref(carol(), 's1')))
+    await assertFails(setDoc(ref(mallory, 's2'), setDocFor('mallory')))
+    await assertFails(setDoc(ref(carol(), 's2'), setDocFor('carol')))
+    await assertFails(deleteDoc(ref(carol(), 's1')))
+    await assertFails(setDoc(ref(as('bob', 'bob@x.com', false), 's3'), setDocFor('bob')))
+  })
+
+  it('checks name 1-40, text 1-2000, types and extra fields', async () => {
+    await assertFails(setDoc(ref(bob(), 'a'), setDocFor('bob', { name: '' })))
+    await assertFails(setDoc(ref(bob(), 'b'), setDocFor('bob', { name: 'x'.repeat(41) })))
+    await assertFails(setDoc(ref(bob(), 'c'), setDocFor('bob', { text: '' })))
+    await assertFails(setDoc(ref(bob(), 'd'), setDocFor('bob', { text: 'x'.repeat(2001) })))
+    await assertFails(setDoc(ref(bob(), 'e'), setDocFor('bob', { name: 5 })))
+    await assertFails(setDoc(ref(bob(), 'f'), setDocFor('bob', { extra: 1 })))
+    await assertSucceeds(
+      setDoc(ref(bob(), 'g'), setDocFor('bob', { name: 'n'.repeat(40), text: 't'.repeat(2000) })),
+    )
+  })
+
+  it('stops a faked addedBy, a client createdAt, and changes to addedBy or createdAt', async () => {
+    await assertFails(setDoc(ref(bob(), 'a'), setDocFor('bob', { addedBy: 'alice' })))
+    await assertFails(setDoc(ref(bob(), 'b'), setDocFor('bob', { createdAt: NOW })))
+    await assertSucceeds(setDoc(ref(bob(), 'c'), setDocFor('bob')))
+    const stamp = { updatedAt: serverTimestamp(), updatedBy: 'bob' }
+    await assertFails(updateDoc(ref(bob(), 'c'), { addedBy: 'alice', ...stamp }))
+    await assertFails(updateDoc(ref(bob(), 'c'), { createdAt: serverTimestamp(), ...stamp }))
+    await assertFails(
+      updateDoc(ref(bob(), 'c'), { name: 'x', updatedAt: serverTimestamp(), updatedBy: 'alice' }),
+    )
+  })
+
+  it('lets the admin wipe sets once the family is dissolving', async () => {
+    await assertSucceeds(setDoc(ref(bob(), 's1'), setDocFor('bob')))
+    await assertSucceeds(updateDoc(doc(alice(), 'families/famA'), { dissolving: true }))
+    await assertSucceeds(deleteDoc(ref(alice(), 's1')))
+  })
 })
 
 describe('entries', () => {

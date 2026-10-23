@@ -1,6 +1,6 @@
 import { Timestamp, type QueryDocumentSnapshot } from 'firebase/firestore'
 import { afterEach, expect, it, vi } from 'vitest'
-import { entryConverter } from './converters'
+import { entryConverter, itemConverter } from './converters'
 
 /** Just enough of a snapshot: `estimate` reads a pending createdAt rounded to the second. */
 function snap(id: string, pending: boolean, serverMs: number | null) {
@@ -34,4 +34,15 @@ it('orders rows added together by when this device saw them, even after the serv
 
 it('leaves entries from other devices on their server time', () => {
   expect(read(snap('milk', false, 1_700_000_005_123))).toBe(1_700_000_005_123)
+})
+
+it('reads the repeat fields of an item as null when an old document lacks them', () => {
+  const read = (data: object) =>
+    itemConverter.fromFirestore({ data: () => data } as unknown as QueryDocumentSnapshot)
+  expect(read({ canonicalName: 'milk' })).toMatchObject({ repeatDays: null, lastBoughtAt: null })
+  const at = Timestamp.fromMillis(1_700_000_000_000)
+  expect(read({ repeatDays: 7, lastBoughtAt: at })).toMatchObject({
+    repeatDays: 7,
+    lastBoughtAt: at,
+  })
 })

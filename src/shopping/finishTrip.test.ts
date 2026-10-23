@@ -42,3 +42,16 @@ it('sends each moved item to its own target store', () => {
     { id: 'milk', to: 's3' },
   ])
 })
+
+it('stamps each repeating item bought, once, and leaves the others out', () => {
+  const bought = [
+    { id: 'e1', itemId: 'milk' },
+    { id: 'e2', itemId: 'milk' },
+    { id: 'e3', itemId: 'eggs' },
+    { id: 'e4', itemId: null },
+    { id: 'e5' },
+  ]
+  const plan = planTrip(bought, [], {}, {}, new Set(['milk']))
+  expect(plan.stampItemIds).toEqual(['milk'])
+  expect(planTrip(bought, [], {}, {}).stampItemIds).toBeUndefined()
+})

@@ -65,6 +65,7 @@ describe('deleteAccount', () => {
       'batch families/f1/entries/0',
       'batch families/f1/items/0',
       'batch families/f1/stores/0',
+      'batch families/f1/sets/0',
       'batch invites/CODE,families/f1,families/f1/members/u1,users/u1',
       'deleteUser',
     ])

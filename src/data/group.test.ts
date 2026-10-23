@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import {
   groupEntries,
   movedEntryKey,
+  onlyGroup,
   orderedActiveStores,
   summarize,
   summaryLine,
@@ -129,4 +130,14 @@ it('summaryLine never says "0 stores"', () => {
   expect(line([])).toBe('Nothing to buy')
   expect(line([entry('1', 'a'), entry('2', 'a')])).toBe('2 items · 1 store')
   expect(line([entry('1', null), entry('2', null)])).toBe('2 items · 2 need a store')
+})
+
+it('onlyGroup keeps one group, or all when the key is missing', () => {
+  const groups = groupEntries(
+    [entry('a', 's1'), entry('b', 's2')],
+    [store('s1', 0), store('s2', 1)],
+  )
+  expect(onlyGroup(groups, 's2').map((g) => g.key)).toEqual(['s2'])
+  expect(onlyGroup(groups, null)).toHaveLength(2)
+  expect(onlyGroup(groups, 'gone')).toHaveLength(2)
 })

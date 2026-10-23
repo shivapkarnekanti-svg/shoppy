@@ -14,7 +14,7 @@ import seed from '../../seed/seed.json'
 import { countWrites } from '../dev/counters'
 import { mergeFields, type ItemFields } from '../routing'
 import type { DuplicateGroup } from './duplicates'
-import type { StoreColor } from './types'
+import type { RepeatDays, StoreColor } from './types'
 
 /** What a starter store needs; `key` ties it to the seed items. */
 export interface StarterChain {
@@ -42,11 +42,11 @@ export function addEntry(
   a: Actor,
   displayText: string,
   storeId: string | null,
-  extra: { itemId?: string | null; quantity?: string } = {},
+  extra: { itemId?: string | null; quantity?: string; id?: string } = {},
 ): string {
-  const ref = doc(col(a, 'entries'))
+  const ref = extra.id ? doc(col(a, 'entries'), extra.id) : doc(col(a, 'entries'))
   countWrites(1)
-  void setDoc(ref, {
+  const write = setDoc(ref, {
     itemId: extra.itemId ?? null,
     displayText,
     storeId,
@@ -62,6 +62,10 @@ export function addEntry(
     checkedAt: null,
     deletedAt: null,
   })
+  // A fixed id (repeating items) can already exist, made by another phone: the rules refuse the
+  // second create, and that is the answer we want, so it is not an error.
+  if (extra.id) write.catch(() => undefined)
+  else void write
   return ref.id
 }
 
@@ -160,6 +164,8 @@ export function clearEntries(a: Actor, ids: string[]): void {
 export interface TripWrites {
   deleteIds: string[]
   moves: { id: string; to: string }[]
+  /** Repeating items bought on this trip: their `lastBoughtAt` is stamped in the same batch. */
+  stampItemIds?: string[]
 }
 
 /**
@@ -175,7 +181,11 @@ export function writeTrip(a: Actor, trip: TripWrites): void {
   for (const m of trip.moves) {
     batch.update(entryRef(a, m.id), { storeId: m.to, ...stamp(a) })
   }
-  const n = trip.deleteIds.length + trip.moves.length
+  const bought = trip.stampItemIds ?? []
+  for (const id of bought) {
+    batch.update(itemRef(a, id), { lastBoughtAt: serverTimestamp(), ...stamp(a) })
+  }
+  const n = trip.deleteIds.length + trip.moves.length + bought.length
   if (n === 0) return
   countWrites(n)
   void batch.commit()
@@ -278,6 +288,12 @@ export function rememberItem(a: Actor, id: string | null, fields: ItemFields): s
     updatedBy: a.uid,
   })
   return ref.id
+}
+
+/** Turns "repeat" on (7, 14 or 30 days) or off (null) for an item. Never awaited. */
+export function setRepeat(a: Actor, itemId: string, days: RepeatDays | null): void {
+  countWrites(1)
+  void updateDoc(itemRef(a, itemId), { repeatDays: days, ...stamp(a) })
 }
 
 /** Deletes a remembered item. Entries keep their itemId; routing falls back to the name. */

@@ -68,6 +68,8 @@ test('long press an item and drop it on another store, then Undo', async ({ page
 
 test('empty stores show a Drop here target while an item is dragged', async ({ page }) => {
   await setup(page)
+  // The store filter row adds height; keep the whole list on screen so the drop target is reachable.
+  await page.setViewportSize({ width: 390, height: 1000 })
   await expect(page.getByText('Drop here')).toHaveCount(0)
   await lift(page, rowOf(page, 'milk').locator('label.body'))
   // "No store" has no items, so it shows a placeholder, which accepts the drop.

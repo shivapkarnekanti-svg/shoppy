@@ -87,3 +87,50 @@ describe('backup file', () => {
     expect(() => parseBackup(JSON.stringify(bad))).toThrow(BackupError)
   })
 })
+
+describe('backup of sets and repeats', () => {
+  const set = {
+    id: 'x1',
+    name: 'Sambar',
+    text: '2 tomato',
+    addedBy: 'u1',
+    createdAt: t,
+    updatedAt: t,
+    updatedBy: 'u1',
+  }
+  const repeating = { ...item, repeatDays: 14 as const, lastBoughtAt: t }
+
+  it('round-trips sets and the repeat fields of items', () => {
+    const file = buildBackup('fam', [store], [repeating], [entry], now, [set])
+    const back = parseBackup(JSON.stringify(file))
+    expect(back.sets).toEqual([{ id: 'x1', name: 'Sambar', text: '2 tomato' }])
+    expect(back.items[0]).toMatchObject({ repeatDays: 14, lastBoughtAt: t.toDate().toISOString() })
+  })
+
+  it('reads an older file with no sets and no repeat fields', () => {
+    const old = JSON.parse(JSON.stringify(buildBackup('fam', [store], [item], [entry], now)))
+    delete old.sets
+    for (const i of old.items) {
+      delete i.repeatDays
+      delete i.lastBoughtAt
+    }
+    const back = parseBackup(JSON.stringify(old))
+    expect(back.sets).toEqual([])
+    expect(back.items[0]).toMatchObject({ repeatDays: null, lastBoughtAt: null })
+  })
+
+  it('refuses sets and repeats outside the rule limits', () => {
+    const base = JSON.parse(JSON.stringify(buildBackup('fam', [], [repeating], [], now, [set])))
+    const bad = (edit: (b: typeof base) => void) => {
+      const copy = JSON.parse(JSON.stringify(base))
+      edit(copy)
+      return () => parseBackup(JSON.stringify(copy))
+    }
+    expect(bad((b) => (b.sets[0].name = ''))).toThrow(BackupError)
+    expect(bad((b) => (b.sets[0].name = 'x'.repeat(41)))).toThrow(BackupError)
+    expect(bad((b) => (b.sets[0].text = 'x'.repeat(2001)))).toThrow(BackupError)
+    expect(bad((b) => (b.sets[0].id = '../x'))).toThrow(BackupError)
+    expect(bad((b) => (b.sets = 'no'))).toThrow(BackupError)
+    expect(bad((b) => (b.items[0].repeatDays = 5))).toThrow(BackupError)
+  })
+})

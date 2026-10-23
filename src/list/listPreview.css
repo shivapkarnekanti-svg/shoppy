@@ -69,3 +69,21 @@
   min-height: 52px;
   border-radius: 14px;
 }
+.lp-saveset,
+.lp-setform {
+  margin: 0 0 12px;
+}
+.lp-saveset {
+  min-height: 44px;
+}
+.lp-setform {
+  display: flex;
+  gap: 8px;
+}
+.lp-setform input {
+  flex: 1;
+  min-width: 0;
+}
+.lp-setform button {
+  min-height: 44px;
+}

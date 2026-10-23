@@ -35,6 +35,11 @@ it('copies the prompt, shows Copied, then resets after 2 seconds', async () => {
   expect(screen.getByRole('button', { name: 'Copy prompt' })).toBeTruthy()
 })
 
+it('points to the built-in helper', () => {
+  render(<UseWithAi stores={stores} />)
+  expect(screen.getByText('Or use the Ask AI button next to the add bar.')).toBeTruthy()
+})
+
 it('shows the fallback message when the clipboard is unavailable', async () => {
   stubClipboard(undefined)
   render(<UseWithAi stores={stores} />)

@@ -5,13 +5,15 @@ interface Props {
   onSettings: () => void
   /** Leave out when there is nothing to clear (or the list is not showing). */
   onClearList?: () => void
+  /** Opens the saved sets (leave out when the list is not showing). */
+  onSets?: () => void
   onSignOut: () => void
   /** Something new in Settings (a member joined). */
   notice?: boolean
 }
 
 /** Round avatar with the user's initial; opens a small menu with Settings, Clear list and Sign out. */
-export function AccountMenu({ name, onSettings, onClearList, onSignOut, notice }: Props) {
+export function AccountMenu({ name, onSettings, onClearList, onSets, onSignOut, notice }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -55,6 +57,11 @@ export function AccountMenu({ name, onSettings, onClearList, onSignOut, notice }
             Settings
             {notice && <span className="sr"> (a new member joined)</span>}
           </button>
+          {onSets && (
+            <button type="button" role="menuitem" onClick={pick(onSets)}>
+              Saved sets
+            </button>
+          )}
           {onClearList && (
             <button type="button" role="menuitem" className="danger" onClick={pick(onClearList)}>
               Clear list

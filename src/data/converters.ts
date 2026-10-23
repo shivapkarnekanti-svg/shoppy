@@ -5,7 +5,7 @@ import type {
   QueryDocumentSnapshot,
   SnapshotOptions,
 } from 'firebase/firestore'
-import type { Entry, Item, Member, Store } from './types'
+import type { Entry, Item, Member, SavedSet, Store } from './types'
 
 // `serverTimestamps: 'estimate'` makes a pending serverTimestamp() read as a
 // local time instead of null, so a new row shows "just now" straight away.
@@ -20,7 +20,16 @@ function converter<T extends object>(): FirestoreDataConverter<T> {
 
 export const memberConverter = converter<Member>()
 export const storeConverter = converter<Store>()
-export const itemConverter = converter<Item>()
+export const setConverter = converter<SavedSet>()
+
+/** Items written before "repeat" have no repeatDays or lastBoughtAt: they read as null. */
+export const itemConverter: FirestoreDataConverter<Item> = {
+  toFirestore: (value) => value as DocumentData,
+  fromFirestore: (snap: QueryDocumentSnapshot) => {
+    const item = snap.data(OPTIONS) as Item
+    return { ...item, repeatDays: item.repeatDays ?? null, lastBoughtAt: item.lastBoughtAt ?? null }
+  },
+}
 
 /**
  * A pending createdAt reads as an estimate rounded to whole seconds, so rows added together tie, and

@@ -72,3 +72,72 @@ p.warn {
     animation-duration: 150ms;
   }
 }
+
+/* Filter chips, the "Showing X only" line, store header with Send, new-since dot and line */
+.fchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fchip {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-weight: 600;
+}
+.fchip[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.filterline,
+.newline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.filterline > span,
+.newline > span {
+  flex: 1;
+  min-width: 0;
+}
+.linkbtn {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.ghead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ghead h2 {
+  flex: 1;
+  min-width: 0;
+}
+.send {
+  background: none;
+  color: var(--muted);
+}
+.newdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+.ask-ai {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 600;
+}

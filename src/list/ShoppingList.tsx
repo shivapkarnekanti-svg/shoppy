@@ -26,24 +26,29 @@ import {
   setDeleted,
   setEntryOrder,
   setQuantity,
+  setRepeat,
   setStoreOrders,
 } from '../data/actions'
 import type { Actor } from '../data/actions'
+import { addDueRepeats, dueRepeats } from '../data/repeat'
 import { findDuplicates, findOpenSame } from '../data/duplicates'
 import {
   entryOrder,
   groupEntries,
   movedEntryKey,
+  onlyGroup,
   orderedActiveStores,
   summarize,
   summaryLine,
   withDropPlaceholders,
+  type Group,
   type WithId,
 } from '../data/group'
 import { addQuantities, formatQty } from '../data/quantity'
 import { suggestItems, type Suggestion } from '../data/suggest'
+import { saveSet } from '../data/sets'
 import { useFamilyData } from '../data/useFamilyData'
-import { LIMITS, type Entry, type Item, type Role } from '../data/types'
+import { LIMITS, type Entry, type Item, type RepeatDays, type Role } from '../data/types'
 import { InstallPrompt } from '../pwa/InstallPrompt'
 import {
   canon,
@@ -70,9 +75,11 @@ import { Preview, Suggestions } from './AddAssist'
 import { useVoice } from './useVoice'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { DragLayer } from './DragLayer'
-import { GroupSection, type DeletedStrip } from './EntryRow'
+import { GroupSection, SendButton, type DeletedStrip } from './EntryRow'
 import type { EntryFields } from './ItemSheet'
 import { PromptPanel, type Draft, type Prompt, type RowRoute } from './Prompts'
+import { useNewSince } from './newSince'
+import { sendText, shareText } from './shareText'
 import { movedStoreOrders, useLongPressDrag, type DragKind } from './useLongPressDrag'
 import './list.css'
 
@@ -92,7 +99,9 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
 }
 const FILED_KEY = 'shoppy.filedHintSeen'
 const ItemSheet = lazy(() => import('./ItemSheet'))
+const SetsSheet = lazy(() => import('../sets/SetsSheet'))
 const ListPreview = lazy(() => import('./ListPreview'))
+const AiSheet = lazy(() => import('../ai/AiSheet').then((m) => ({ default: m.AiSheet })))
 const Welcome = lazy(() => import('../welcome/Welcome'))
 const StoreSetup = lazy(() => import('../onboarding/StoreSetup'))
 
@@ -160,6 +169,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const [welcomeDone, setWelcomeDone] = useState(welcomeSeen)
   const [welcomeAgain, setWelcomeAgain] = useState(false)
   const [text, setText] = useState('')
+  /** The store the home list is filtered to (this screen only; gone on reload). */
+  const [only, setOnly] = useState<string | null>(null)
   /** A store picked on the preview chip: undefined = decide by the item, null = "Any store". */
   const [pick, setPick] = useState<string | null | undefined>(undefined)
   const [picking, setPicking] = useState(false)
@@ -173,6 +184,9 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const [sheetId, setSheetId] = useState<string | null>(null)
   const [lastSheet, setLastSheet] = useState<WithId<Entry> | undefined>(undefined)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [setsOpen, setSetsOpen] = useState(false)
+  const repeated = useRef(false)
   /** The pasted-list preview, while it is open. */
   const [preview, setPreview] = useState<{ rows: ParsedRow[]; overflow: number } | null>(null)
   /** A pasted list shows flattened in the one-line box; this keeps the real line breaks. */
@@ -250,6 +264,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const groups = useMemo(() => groupEntries(entries, stores), [entries, stores])
   const totals = useMemo(() => summarize(groups), [groups])
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
+  const filterChips = cards.filter((s) => groupByKey.has(s.id))
+  const filter = only && filterChips.some((s) => s.id === only) ? only : null
+  const filterStore = filter ? storeById.get(filter) : undefined
+  const news = useNewSince(uid, entries)
 
   // Row handlers read the latest state from here, so they can keep one identity (memoized rows).
   const live = useRef({ routing, actor, activeIds, storeById })
@@ -278,6 +296,17 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     setToastMsg({ id: toastId.current, text: message, action })
   }, [])
   const dismissToast = useCallback(() => setToastMsg(null), [])
+  // Once per session, when the server has confirmed the list: put due repeating items back.
+  useEffect(() => {
+    if (!loaded || fromCache || repeated.current) return
+    repeated.current = true
+    const due = dueRepeats(items, entries, new Date())
+    if (due.length === 0) return
+    addDueRepeats(actor, due)
+    showToast(
+      `Added ${due.length} repeating ${due.length === 1 ? 'item' : 'items'}: ${due.map((i) => i.canonicalName).join(', ')}`,
+    )
+  }, [loaded, fromCache, items, entries, actor, showToast])
   /** The first time an item is filed under a store, say that Shoppy remembers it (once per device). */
   const filedToast = useCallback(
     (storeId: string) => {
@@ -327,7 +356,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const listy = useMemo(() => looksLikeList(text), [text])
   const parts = useMemo(() => splitQuantity(typed), [typed])
   const found = useMemo(() => (typed ? match(normalize(typed).name, items) : null), [typed, items])
-  const chosenStore = parsed.storeId ?? pick
+  const chosenStore = parsed.storeId ?? (pick !== undefined ? pick : (filter ?? undefined))
   const defaultStore = (() => {
     if (found?.kind !== 'exact') return null
     const where = route(found.item, activeIds)
@@ -622,6 +651,16 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       down: at >= 0 && at < rows.length - 1 ? shift(at + 1) : null,
     }
   }
+  /** The Repeat choice, only for a row that has an item. */
+  const repeatProps = (entry: WithId<Entry>) => {
+    const id = entry.itemId
+    return id
+      ? {
+          onRepeat: (days: RepeatDays | null) => setRepeat(actor, id, days),
+          repeatDays: itemById.get(id)?.repeatDays ?? null,
+        }
+      : {}
+  }
   const dropStrip = useCallback(
     (id: string) => setStrips((all) => all.filter((x) => x.id !== id)),
     [],
@@ -691,7 +730,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   // The hint names one of the family's own stores, so it never shows a store they do not have.
   const hintStore = cards[0]?.name.match(/[p{L}p{N}]+/u)?.[0]?.toLowerCase()
   const addPlaceholder = hintStore ? `Add item, e.g. 2 milk @${hintStore}` : 'Add item, e.g. 2 milk'
-  const itemsOpen = view.kind === 'list' && !sheetId && !confirmClear && !preview
+  const itemsOpen =
+    view.kind === 'list' && !sheetId && !confirmClear && !preview && !asking && !setsOpen
   const entryById = new Map(entries.map((e) => [e.id, e]))
   const itemDrag = useLongPressDrag({
     kind: 'item',
@@ -837,6 +877,14 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     />
   )
   const syncing = pending && !offline
+  const send = (g: Group) => {
+    const body = shareText(g.store?.name ?? 'Any store', g.entries)
+    if (!body) return
+    void sendText(body).then((r) => {
+      if (r === 'copied') showToast('Copied')
+      else if (r === 'failed') showToast('Could not send')
+    })
+  }
 
   if (shopStore) {
     return (
@@ -856,6 +904,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             }
             syncing={syncing}
             offline={offline}
+            repeating={new Set(items.filter((i) => i.repeatDays).map((i) => i.id))}
           />
         </Suspense>
         {toast}
@@ -881,6 +930,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           onClearList={
             view.kind === 'list' && entries.length > 0 ? () => setConfirmClear(true) : undefined
           }
+          onSets={view.kind === 'list' ? () => setSetsOpen(true) : undefined}
           onSignOut={() => void signOut(services().auth)}
           notice={fresh.length > 0}
         />
@@ -931,6 +981,37 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
           {loaded && cards.length > 0 && (
             <>
               <p className="summary">{summaryLine(totals)}</p>
+              {news.line && (
+                <p className="newline" role="status">
+                  <span>{news.line}</span>
+                  <button type="button" className="linkbtn" onClick={news.dismiss}>
+                    Dismiss
+                  </button>
+                </p>
+              )}
+              {filterChips.length > 1 && (
+                <div className="fchips" role="group" aria-label="Show only">
+                  <button
+                    type="button"
+                    className="fchip"
+                    aria-pressed={!filter}
+                    onClick={() => setOnly(null)}
+                  >
+                    All
+                  </button>
+                  {filterChips.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="fchip"
+                      aria-pressed={filter === s.id}
+                      onClick={() => setOnly(filter === s.id ? null : s.id)}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div
                 className="storecards"
                 role="group"
@@ -1007,12 +1088,29 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             <p className="empty fade-in">Nothing on the list. Add your first item below.</p>
           )}
 
+          {filterStore && (
+            <p className="filterline">
+              <span>
+                Showing {filterStore.name} only ·{' '}
+                <button type="button" className="linkbtn" onClick={() => setOnly(null)}>
+                  Show all
+                </button>
+              </span>
+              <SendButton
+                name={filterStore.name}
+                onClick={() => {
+                  const g = groupByKey.get(filterStore.id)
+                  if (g) send(g)
+                }}
+              />
+            </p>
+          )}
           <div
             data-drag-area="list"
             aria-disabled={storeState ? true : undefined}
             style={{ display: 'grid', gap: 16 }}
           >
-            {shownGroups.map((g) => (
+            {onlyGroup(shownGroups, filter).map((g) => (
               <GroupSection
                 key={g.key}
                 group={g}
@@ -1026,6 +1124,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                 overId={itemState?.overId}
                 strips={strips.filter((x) => x.groupKey === g.key)}
                 onUndo={undoDelete}
+                fresh={news.ids}
+                onSend={filter ? undefined : send}
                 {...rowActions}
               />
             ))}
@@ -1072,6 +1172,11 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                     }}
                   />
                 </div>
+              )}
+              {!typed && !offline && (
+                <button type="button" className="ask-ai" onClick={() => setAsking(true)}>
+                  Ask AI
+                </button>
               )}
               <form className="add" onSubmit={submit}>
                 <input
@@ -1120,6 +1225,28 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             stores={active}
             onAdd={addPicked}
             onCancel={() => setPreview(null)}
+            onSaveSet={(name, body) => {
+              saveSet(actor, name, body)
+              showToast('Saved as set')
+            }}
+          />
+        </Suspense>
+      )}
+      {setsOpen && (
+        <Suspense fallback={null}>
+          <SetsSheet
+            actor={actor}
+            onUse={(body) => openPreview(body)}
+            onClose={() => setSetsOpen(false)}
+          />
+        </Suspense>
+      )}
+      {asking && (
+        <Suspense fallback={null}>
+          <AiSheet
+            stores={active}
+            onList={(list) => openPreview(list)}
+            onClose={() => setAsking(false)}
           />
         </Suspense>
       )}
@@ -1136,6 +1263,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             onMove={(storeId) => moveTo(shownEntry, storeId)}
             onQuantity={(q) => setQuantity(actor, shownEntry.id, q)}
             onShift={entryShifts(shownEntry)}
+            {...repeatProps(shownEntry)}
             onDelete={() => remove(shownEntry)}
             onSave={(fields: EntryFields) =>
               editEntry(actor, shownEntry.id, { ...fields, storeId: shownEntry.storeId })

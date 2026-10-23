@@ -50,7 +50,8 @@ test('a family member adds 5, checks 2, undoes a delete, and stays signed in', a
   for (const name of ['milk', 'eggs', 'bread', 'okra', 'yogurt']) {
     await page.getByLabel('Add an item').fill(name)
     await page.getByRole('button', { name: 'Add', exact: true }).click()
-    if (name === 'yogurt') await page.getByRole('button', { name: 'Any store' }).click()
+    if (name === 'yogurt')
+      await page.getByRole('button', { name: 'Any store', exact: true }).click()
     await expect(page.getByRole('checkbox', { name })).toBeVisible()
   }
   await expect(page.getByText('5 items · 3 stores')).toBeVisible()
