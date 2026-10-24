@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ session: { status: 'signedOut' } as { status: string } }))
@@ -11,12 +11,15 @@ vi.mock('./pwa/UpdateNotice', () => ({ UpdateNotice: () => null }))
 
 import { App } from './App'
 
-it('shows the sign-in form when signed out', () => {
+it('shows the welcome screen when signed out, and the email form in a sheet', async () => {
   render(<App />)
-  expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Shoppy' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy()
+  expect(screen.queryByLabelText('Email')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with email' }))
+  expect(await screen.findByRole('dialog', { name: 'Sign in' })).toBeTruthy()
   expect(screen.getByLabelText('Email')).toBeTruthy()
   expect(screen.getByLabelText('Password')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy()
 })
 
 it('shows only the check-your-email screen to an unverified user', () => {

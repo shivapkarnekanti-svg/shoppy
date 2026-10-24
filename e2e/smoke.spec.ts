@@ -13,11 +13,18 @@ test.beforeEach(resetEmulators)
 
 test('login screen is accessible in light and dark', async ({ page }, info) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continue with email' })).toBeVisible()
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await expectNoViolations(page)
     await page.screenshot({ path: `screenshots/${info.project.name}-login-${scheme}.png` })
+  }
+  // The email form opens in a sheet.
+  await page.getByRole('button', { name: 'Continue with email' }).click()
+  await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible()
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await expectNoViolations(page)
   }
 })
 

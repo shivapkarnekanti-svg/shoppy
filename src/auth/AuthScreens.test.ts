@@ -24,3 +24,7 @@ it('stays silent when the person closes the Google window', () => {
 it('falls back to a generic message for unknown errors', () => {
   expect(messageFor(err('auth/nope'))).toMatch(/went wrong/)
 })
+
+it('explains blocked browser storage in plain words', () => {
+  expect(messageFor(err('auth/web-storage-unsupported'))).toMatch(/blocks the storage/)
+})

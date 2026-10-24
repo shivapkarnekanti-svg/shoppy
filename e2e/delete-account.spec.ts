@@ -37,7 +37,9 @@ test('a member deletes their account, lands on sign-in, and can sign up again wi
   await openDelete(page)
   await page.getByLabel('Your password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Delete my account' }).click()
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: 'Continue with email' })).toBeVisible({
+    timeout: 20_000,
+  })
   expect(await documentExists(`users/${uid}`)).toBe(false)
   expect(await documentExists(`families/seed-family/members/${uid}`)).toBe(false)
   // The family keeps its data.
@@ -69,7 +71,9 @@ test('a sole admin deletes the whole family', async ({ page }) => {
   await expect(sheet.getByText(/whole family is erased/)).toBeVisible()
   await page.getByLabel('Your password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Delete my account' }).click()
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: 'Continue with email' })).toBeVisible({
+    timeout: 20_000,
+  })
   expect(await documentExists(`families/${id}`)).toBe(false)
   expect(await documentExists(`families/${id}/members/${uid}`)).toBe(false)
   expect(await documentExists(`invites/${code}`)).toBe(false)

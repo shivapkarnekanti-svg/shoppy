@@ -1,12 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import {
-  createUserWithEmailAndPassword,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signOut,
-  updateProfile,
-} from 'firebase/auth'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { sendEmailVerification, signOut } from 'firebase/auth'
 import { services, startAppCheck } from '../firebase'
 import { redirectPending } from './redirectFlag'
 
@@ -22,6 +15,8 @@ const MESSAGES: Record<string, string> = {
     'That email already has an account with a password. Sign in with your email and password.',
   'auth/operation-not-allowed': 'Google sign-in is not turned on yet. Use your email instead.',
   'auth/unauthorized-domain': 'Google sign-in is not allowed on this web address.',
+  'auth/web-storage-unsupported':
+    'This browser blocks the storage sign-in needs. Try Safari or Chrome, not private mode.',
 }
 
 // The person closed the Google window themselves: nothing to report.
@@ -67,16 +62,12 @@ export function Field(props: {
   )
 }
 
-type Mode = 'login' | 'create' | 'forgot'
+const EmailSheet = lazy(() => import('./EmailSheet'))
 
 export function SignedOutScreen() {
-  const [mode, setMode] = useState<Mode>('login')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [emailOpen, setEmailOpen] = useState(false)
 
   // Back from a Google redirect (the pop-up fallback): finish the sign-in or show why it failed.
   useEffect(() => {
@@ -93,7 +84,6 @@ export function SignedOutScreen() {
   async function continueWithGoogle() {
     setBusy(true)
     setError('')
-    setNotice('')
     startAppCheck()
     try {
       await (await import('./google')).signInWithGoogle(services().auth)
@@ -104,105 +94,51 @@ export function SignedOutScreen() {
     }
   }
 
-  const go = (next: Mode) => {
-    setMode(next)
-    setError('')
-    setNotice('')
-  }
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    setNotice('')
-    const { auth } = services()
-    try {
-      if (mode === 'login') {
-        await signInWithEmailAndPassword(auth, email.trim(), password)
-      } else if (mode === 'create') {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password)
-        await updateProfile(cred.user, { displayName: name.trim().slice(0, 40) })
-        await sendEmailVerification(cred.user)
-      } else {
-        try {
-          await sendPasswordResetEmail(auth, email.trim())
-        } catch (err) {
-          // Never reveal whether an address is registered; only report a dead connection.
-          if ((err as { code?: string }).code === 'auth/network-request-failed') throw err
-        }
-        setNotice('If that email is registered, a reset link is on its way.')
-      }
-    } catch (err) {
-      setError(messageFor(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const title = { login: 'Sign in', create: 'Create account', forgot: 'Reset password' }[mode]
   return (
-    <Shell title={title}>
-      {mode !== 'forgot' && (
-        <>
-          <button
-            className="secondary"
-            type="button"
-            disabled={busy}
-            onClick={() => void continueWithGoogle()}
-          >
-            Continue with Google
-          </button>
-          <p className="divider">or use email</p>
-        </>
-      )}
-      <form onSubmit={(e) => void submit(e)}>
-        {mode === 'create' && (
-          <Field label="Your name" value={name} onChange={setName} autoComplete="name" />
-        )}
-        <Field
-          label="Email"
-          type="email"
-          value={email}
-          onChange={setEmail}
-          autoComplete="username"
-        />
-        {mode !== 'forgot' && (
-          <Field
-            label="Password"
-            type="password"
-            value={password}
-            onChange={setPassword}
-            autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
+    <main className="welcome">
+      <div className="welcome-hero">
+        <svg className="welcome-art" viewBox="0 0 88 88" width="88" height="88" aria-hidden="true">
+          <circle cx="44" cy="44" r="44" fill="var(--accent)" opacity="0.14" />
+          <path
+            d="M27 36h34l-2.6 24.2a4 4 0 0 1-4 3.6H33.6a4 4 0 0 1-4-3.6z"
+            fill="var(--accent)"
           />
-        )}
-        <button className="primary" type="submit" disabled={busy}>
-          {title}
-        </button>
+          <path
+            d="M36 36v-3a8 8 0 0 1 16 0v3"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        </svg>
+        <h1>Shoppy</h1>
+        <p className="tagline">One shopping list for the whole family</p>
+      </div>
+      <div className="welcome-actions">
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        {notice && <p role="status">{notice}</p>}
-      </form>
-      <nav className="links" aria-label="Account">
-        {mode !== 'login' && (
-          <button type="button" className="link" onClick={() => go('login')}>
-            Sign in
-          </button>
-        )}
-        {mode !== 'create' && (
-          <button type="button" className="link" onClick={() => go('create')}>
-            Create account
-          </button>
-        )}
-        {mode !== 'forgot' && (
-          <button type="button" className="link" onClick={() => go('forgot')}>
-            Forgot password
-          </button>
-        )}
-      </nav>
-    </Shell>
+        <button
+          className="primary"
+          type="button"
+          disabled={busy}
+          onClick={() => void continueWithGoogle()}
+        >
+          Continue with Google
+        </button>
+        <button className="secondary" type="button" onClick={() => setEmailOpen(true)}>
+          Continue with email
+        </button>
+        <p className="fine">No ads. No tracking.</p>
+      </div>
+      {emailOpen && (
+        <Suspense fallback={null}>
+          <EmailSheet onClose={() => setEmailOpen(false)} />
+        </Suspense>
+      )}
+    </main>
   )
 }
 

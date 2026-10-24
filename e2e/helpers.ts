@@ -13,11 +13,13 @@ const PASSWORD = 'correct-horse-battery'
 
 export async function createAccount(page: Page, email: string, name = 'Tester') {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Create account' }).click()
+  await page.getByRole('button', { name: 'Continue with email' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Sign in' })
+  await sheet.getByRole('button', { name: 'Create account' }).click()
   await page.getByLabel('Your name').fill(name)
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Create account' }).first().click()
+  await page.getByRole('dialog', { name: 'Create account' }).locator('button[type=submit]').click()
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible()
 }
 

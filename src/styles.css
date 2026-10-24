@@ -1379,3 +1379,56 @@ li.row-wrap.leaving {
     animation: none;
   }
 }
+
+/* Welcome screen (signed out) */
+.welcome {
+  max-width: 32rem;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+.welcome-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.welcome-hero h1 {
+  font-size: 2rem;
+}
+.tagline {
+  color: var(--muted);
+  max-width: 18rem;
+}
+.welcome-actions {
+  display: grid;
+  gap: 8px;
+}
+.welcome-actions button {
+  min-height: 48px;
+  width: 100%;
+  font-weight: 600;
+}
+.welcome-actions button.secondary {
+  background: none;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.fine {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.email-sheet form {
+  display: grid;
+  gap: 12px;
+}
+.email-sheet h2 {
+  font-size: 1.5rem;
+}
