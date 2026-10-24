@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resetEmulators } from './emulator'
-import { addItem, checkBothThemes, createFamily, joinFamily, openSettings } from './helpers'
+import {
+  addItem,
+  checkBothThemes,
+  createFamily,
+  joinFamily,
+  openSettings,
+  swipeDelete,
+} from './helpers'
 
 test.beforeEach(resetEmulators)
 
@@ -210,4 +217,67 @@ test('settings: the emoji picker and the invite code (#26)', async ({ page }, in
   await expect(code).toHaveText(/^[A-Z2-9]{4} [A-Z2-9]{4} [A-Z2-9]{4}$/)
   expect((await code.textContent()) ?? '').not.toMatch(/[BS58]/)
   await checkBothThemes(page, `${info.project.name}-ux-invite`)
+})
+
+test('while filtered, an item open at another store moves here with its quantity; Undo puts it back', async ({
+  page,
+}) => {
+  await start(page)
+  await addItem(page, 'milk @costco')
+  await expect(region(page, /Costco/).getByRole('checkbox', { name: 'milk' })).toBeVisible()
+  await addItem(page, 'pears @tj')
+  await expect(region(page, /Trader Joe/).getByRole('checkbox', { name: 'pears' })).toBeVisible()
+
+  await page
+    .getByRole('heading', { name: /Trader Joe/ })
+    .getByRole('button')
+    .click()
+  await expect(region(page, /Costco/)).toHaveCount(0)
+  await expect(page.getByLabel('Add an item')).toHaveAttribute(
+    'placeholder',
+    /^Add to Trader Joe.*, e.g. 2 milk$/,
+  )
+  await addItem(page, 'milk')
+  const tj = region(page, /Trader Joe/)
+  await expect(tj.getByRole('checkbox', { name: 'milk' })).toBeVisible()
+  await expect(tj.locator('.qty', { hasText: /^×2$/ })).toBeVisible()
+  await expect(
+    page.getByRole('status').filter({ hasText: /Moved milk to Trader Joe.*now ×2/ }),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'Show all' }).click()
+  await expect(page.getByRole('checkbox', { name: 'milk' })).toHaveCount(1)
+  await expect(region(page, /Costco/)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(region(page, /Costco/).getByRole('checkbox', { name: 'milk' })).toBeVisible()
+  await expect(page.locator('.qty')).toHaveCount(0)
+})
+
+test('while filtered, an @tag add to another store says where it went', async ({ page }) => {
+  await start(page)
+  await addItem(page, 'pears @tj')
+  await page
+    .getByRole('heading', { name: /Trader Joe/ })
+    .getByRole('button')
+    .click()
+  await addItem(page, 'rice @costco')
+  const toast = page.getByRole('status').filter({ hasText: /Added to Costco/ })
+  await expect(toast).toBeVisible()
+  await expect(toast.getByRole('button', { name: 'Change' })).toBeVisible()
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible()
+})
+
+test('the filter stays when its store has no rows, and Show all clears it', async ({ page }) => {
+  await start(page)
+  await addItem(page, 'pears @tj')
+  await page
+    .getByRole('heading', { name: /Trader Joe/ })
+    .getByRole('button')
+    .click()
+  await swipeDelete(page, /^pears/)
+  await expect(page.getByText(/Nothing at Trader Joe/)).toBeVisible()
+  await expect(page.getByLabel('Add an item')).toHaveAttribute('placeholder', /^Add to Trader Joe/)
+  await page.getByRole('button', { name: 'Show all' }).click()
+  await expect(page.getByText(/Nothing at Trader Joe/)).toHaveCount(0)
 })

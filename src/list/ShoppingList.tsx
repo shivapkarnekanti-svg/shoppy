@@ -302,7 +302,8 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const groups = useMemo(() => groupEntries(entries, stores), [entries, stores])
   const totals = useMemo(() => summarize(groups), [groups])
   const groupByKey = useMemo(() => new Map(groups.map((g) => [g.key, g])), [groups])
-  const filter = only && activeIds.has(only) && groupByKey.has(only) ? only : null
+  // Held while the store is active, even when it has no rows (then the list says so).
+  const filter = only && activeIds.has(only) ? only : null
   const news = useNewSince(uid, entries)
 
   // Row handlers read the latest state from here, so they can keep one identity (memoized rows).
@@ -475,8 +476,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   function openPreview(source: string) {
     const list = parseList(source, active)
     if (list.rows.length === 0) return
+    // Filtered to a store: rows with no store of their own go there, not to the hidden "No store".
+    const rows = filter ? list.rows.map((r) => ({ ...r, storeId: r.storeId ?? filter })) : list.rows
     const open = entries.filter((e) => !e.checked)
-    setPreview({ rows: markOnList(list.rows, open), overflow: list.overflow })
+    setPreview({ rows: markOnList(rows, open), overflow: list.overflow })
   }
   function onPaste(e: ClipboardEvent<HTMLInputElement>) {
     const full = e.clipboardData.getData('text')
@@ -514,6 +517,29 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     showToast(`Already on the list · now ${formatQty(next) || next}`, {
       label: 'Undo',
       run: () => setQuantity(actor, existing.id, previous),
+    })
+  }
+
+  /** The item is open at another store than the one chosen: move that row here, never a second row. */
+  function moveAndMerge(existing: WithId<Entry>, storeId: string, quantity: string) {
+    const store = storeById.get(storeId)?.name ?? 'that store'
+    const previous = { storeId: existing.storeId ?? null, quantity: existing.quantity }
+    const next = addQuantities(previous.quantity, quantity)
+    const fields = { displayText: existing.displayText, note: existing.note }
+    editEntry(actor, existing.id, { ...fields, quantity: next ?? previous.quantity, storeId })
+    setRouting((m) => withoutRoute(m, existing.id))
+    flashRow(existing.id)
+    window.setTimeout(
+      () =>
+        document
+          .getElementById(`row-${existing.id}`)
+          ?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }),
+      150,
+    )
+    const now = next === null ? '' : ` · now ${formatQty(next) || next}`
+    showToast(`Moved ${existing.displayText} to ${store}${now}`, {
+      label: 'Undo',
+      run: () => editEntry(actor, existing.id, { ...fields, ...previous }),
     })
   }
 
@@ -593,12 +619,13 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     const announce = voiceAdded.current
     voiceAdded.current = false
     /** After a voice add with a known store: say where it went, with Undo. */
+    const offFilter = Boolean(filter && parsed.storeId && parsed.storeId !== filter)
     const told = (f: Filed | undefined) => {
       const name = f?.storeId ? storeById.get(f.storeId)?.name : undefined
-      if (!announce || !f || !name) return
+      if ((!announce && !offFilter) || !f || !name) return
       const id = f.id
       showToast(
-        `Added ${draft.text} to ${name}`,
+        offFilter ? `Added to ${name}` : `Added ${draft.text} to ${name}`,
         { label: 'Undo', run: () => setDeleted(actor, id, true) },
         { label: 'Change', run: () => setSheetId(id) },
       )
@@ -618,7 +645,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
 
     const same = findOpenSame(entries, draft.text)
     if (same) {
-      mergeInto(same, draft.quantity)
+      // A store was chosen (filter, @tag or chip) and the item is open elsewhere: bring it here.
+      if (typeof chosenStore === 'string' && (same.storeId ?? null) !== chosenStore)
+        moveAndMerge(same, chosenStore, draft.quantity)
+      else mergeInto(same, draft.quantity)
       return
     }
     if (chosenStore === null) {
@@ -885,7 +915,12 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   // Long press to move an item to another store, or a store card to another place.
   // The hint names one of the family's own stores, so it never shows a store they do not have.
   const hintStore = cards[0]?.name.match(/[p{L}p{N}]+/u)?.[0]?.toLowerCase()
-  const addPlaceholder = hintStore ? `Add item, e.g. 2 milk @${hintStore}` : 'Add item, e.g. 2 milk'
+  const filterName = filter ? storeById.get(filter)?.name : undefined
+  const addPlaceholder = filterName
+    ? `Add to ${filterName}, e.g. 2 milk`
+    : hintStore
+      ? `Add item, e.g. 2 milk @${hintStore}`
+      : 'Add item, e.g. 2 milk'
   const itemsOpen =
     view.kind === 'list' && !sheetId && !confirmClear && !preview && !asking && !setsOpen
   const entryById = new Map(entries.map((e) => [e.id, e]))
@@ -1227,7 +1262,15 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             aria-disabled={storeState ? true : undefined}
             style={{ display: 'grid', gap: 16 }}
           >
-            {onlyGroup(shownGroups, filter).map((g) => (
+            {filter && !groupByKey.has(filter) && (
+              <p className="empty fade-in">
+                Nothing at {filterName} yet. Add an item below.{' '}
+                <button type="button" className="linkbtn" onClick={() => filterTo(null)}>
+                  Show all
+                </button>
+              </p>
+            )}
+            {(filter && !groupByKey.has(filter) ? [] : onlyGroup(shownGroups, filter)).map((g) => (
               <GroupSection
                 key={g.key}
                 group={g}
