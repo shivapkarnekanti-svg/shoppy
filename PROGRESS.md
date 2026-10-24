@@ -4,6 +4,15 @@
 
 **M6 is live; the phone checks are partly done. Not tagged yet.** The site is at https://shoppy-winr.web.app (Firebase project shoppy-winr, Spark plan). Everything Claude can check is done and recorded in SECURITY-REVIEW.md. M7 (review App Check metrics, then enforce) is about 2026-10-26.
 
+### 2026-10-24: filter adds, empty-card pill, welcome screen, iPhone Google fix (not pushed, not deployed)
+
+- Filtered adds: while the home list is filtered to a store, typed/pasted/AI adds go there. An item already open at another store is moved to the chosen store and its quantity added (Undo restores both), never a second row. Placeholder reads "Add to <Store>, e.g. 2 milk"; an @tag add to another store toasts "Added to <Store>" (Undo, Change); the filter stays when its store has no rows (note and Show all).
+- Empty store card tap: small "Add items first" pill on the card's top edge for 2.5 s plus a screen-reader status line; `.storecards` got 14px top padding.
+- Login redesign: welcome screen (bag art, "Shoppy", tagline, Continue with Google, Continue with email, "No ads. No tracking."). The email form (sign in, create, reset) is a lazy bottom sheet (`src/auth/EmailSheet.tsx`). e2e `createAccount` taps Continue with email first.
+- iPhone Google: service worker denylists `/__/`, CSP `frame-src` adds 'self', installed iOS app skips the pop-up for the redirect, new message for `auth/web-storage-unsupported`.
+- Results: lint, typecheck, 300 unit tests pass. E2E (pixel-390, one worker) passed: ux, home-extras, drag, paste-list, ai-helper, smoke, google, delete-account, invite-link, multi-family, swipe-touch, m6, m5 (the m5 shopping-mode and google tests failed once on load, then passed alone). JS 295.6 KB gz of 300. Full `npm run verify` (rules, both viewports, audit) NOT run.
+- User steps still open: set VITE_FIREBASE_AUTH_DOMAIN=shoppy-winr.web.app in .env.local; add https://shoppy-winr.web.app/__/auth/handler to the Google OAuth client's authorized redirect URIs (Google Cloud console); deploy (rules for Delete account first); then test Google sign-in on a real iPhone in Safari and in the installed app.
+
 Phone checklist (PHONE-TEST-CHECKLIST.md), as reported by the user on 2026-10-19:
 
 - Android (done, passed): install, log in, use the list, restart the phone and open with no login screen. The user said "everything works" on Android.
