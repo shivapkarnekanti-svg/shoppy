@@ -13,6 +13,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'prompt',
+      // Never answer the Firebase auth handler (/__/auth/...) with index.html.
+      workbox: { navigateFallbackDenylist: [/^\/__\//] },
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Shoppy',

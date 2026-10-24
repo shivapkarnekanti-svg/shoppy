@@ -14,17 +14,25 @@ import { setRedirectPending } from './redirectFlag'
 /** Pop-up first; if the browser blocks it, go to Google in this tab and come back. */
 export async function signInWithGoogle(auth: Auth): Promise<void> {
   const provider = new GoogleAuthProvider()
+  // An installed iPhone app opens the pop-up outside the app, so go to Google in this window.
+  if (isIosStandalone()) return redirect(auth, provider)
   try {
     await signInWithPopup(auth, provider, browserPopupRedirectResolver)
   } catch (err) {
     if ((err as { code?: string }).code !== 'auth/popup-blocked') throw err
-    setRedirectPending(true)
-    try {
-      await signInWithRedirect(auth, provider, browserPopupRedirectResolver)
-    } catch (redirectErr) {
-      setRedirectPending(false)
-      throw redirectErr
-    }
+    await redirect(auth, provider)
+  }
+}
+
+const isIosStandalone = () => (navigator as { standalone?: boolean }).standalone === true
+
+async function redirect(auth: Auth, provider: GoogleAuthProvider): Promise<void> {
+  setRedirectPending(true)
+  try {
+    await signInWithRedirect(auth, provider, browserPopupRedirectResolver)
+  } catch (redirectErr) {
+    setRedirectPending(false)
+    throw redirectErr
   }
 }
 
