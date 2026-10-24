@@ -214,3 +214,31 @@ p.warn {
   font-size: 0.9375rem;
   color: var(--muted);
 }
+
+/* "Add items first" pill on the top edge of a tapped empty store card */
+.storetip {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: tip-in 150ms var(--ease-enter) both;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .storetip {
+    animation: none;
+  }
+}

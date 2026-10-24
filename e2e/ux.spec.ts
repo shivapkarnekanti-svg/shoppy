@@ -281,3 +281,26 @@ test('the filter stays when its store has no rows, and Show all clears it', asyn
   await page.getByRole('button', { name: 'Show all' }).click()
   await expect(page.getByText(/Nothing at Trader Joe/)).toHaveCount(0)
 })
+
+test('tapping an empty store card shows the "Add items first" pill, which goes away', async ({
+  page,
+}, info) => {
+  await start(page)
+  const input = page.getByLabel('Add an item')
+  await page.locator('.storecard', { hasText: 'Costco' }).click()
+  const pill = page.locator('.storetip')
+  await expect(pill).toHaveText('Add items first')
+  await expect(
+    page.getByRole('status').filter({ hasText: /Nothing for Costco yet/ }),
+  ).toBeAttached()
+  await expect(input).not.toBeFocused()
+  // Not clipped by the scrolling card row.
+  const tip = (await pill.boundingBox())!
+  const row = (await page.locator('.storecards').boundingBox())!
+  expect(tip.y).toBeGreaterThanOrEqual(row.y)
+  await checkBothThemes(page, `${info.project.name}-ux-empty-tip`)
+
+  await page.locator('.storecard', { hasText: "Trader Joe's" }).click()
+  await expect(pill).toHaveCount(1)
+  await expect(pill).toBeHidden({ timeout: 6000 })
+})

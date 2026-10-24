@@ -637,7 +637,8 @@ ul {
   scroll-snap-type: x proximity;
   scroll-padding-inline: 16px;
   margin: 0 -16px;
-  padding: 0 16px 4px;
+  padding: 14px 16px 4px;
+  margin-top: -14px;
 }
 .storecards::-webkit-scrollbar {
   display: none;
@@ -654,6 +655,8 @@ ul {
   background: var(--surface);
   text-align: left;
   min-height: 8rem;
+  font: inherit;
+  color: inherit;
 }
 .storecard.empty {
   background: none;

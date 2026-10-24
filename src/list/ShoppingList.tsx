@@ -233,6 +233,15 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     void navigator.storage?.persist?.()
   }, [])
   useEffect(() => () => window.clearTimeout(flashTimer.current), [])
+  /** The store whose empty card was tapped: shows the small "Add items first" pill for 2.5 s. */
+  const [emptyTip, setEmptyTip] = useState<string | null>(null)
+  const emptyTipTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(emptyTipTimer.current), [])
+  const tipEmpty = (id: string) => {
+    window.clearTimeout(emptyTipTimer.current)
+    setEmptyTip(id)
+    emptyTipTimer.current = window.setTimeout(() => setEmptyTip(null), 2500)
+  }
   useEffect(() => {
     if (!text) spoken.current = false
   }, [text])
@@ -1190,6 +1199,11 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                 data-drag-area="cards"
                 aria-disabled={itemState ? true : undefined}
               >
+                <span className="sr" role="status">
+                  {emptyTip && storeById.get(emptyTip)
+                    ? `Nothing for ${storeById.get(emptyTip)?.name} yet. Add items first.`
+                    : ''}
+                </span>
                 {cards.map((store, i) => {
                   const g = groupByKey.get(store.id)
                   const open = g?.open ?? 0
@@ -1226,6 +1240,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                       style={
                         {
                           display: 'flex',
+                          position: 'relative',
                           flex: `0 0 ${CARD_SLOT}`,
                           scrollSnapAlign: 'start',
                           '--drop-color': `var(--c-${store.color})`,
@@ -1243,9 +1258,21 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
                           {face}
                         </button>
                       ) : (
-                        <div className="storecard empty" style={cardStyle}>
-                          {face}
-                        </div>
+                        <>
+                          <button
+                            type="button"
+                            className="storecard empty"
+                            style={cardStyle}
+                            onClick={() => tipEmpty(store.id)}
+                          >
+                            {face}
+                          </button>
+                          {emptyTip === store.id && (
+                            <span className="storetip" aria-hidden="true">
+                              Add items first
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   )
