@@ -115,6 +115,21 @@ export function movedStoreOrders(
 }
 
 export type DragKind = 'item' | 'store'
+export type DropSide = 'before' | 'after'
+
+/** Which half of a row (top `top`, height `height`) the pointer height `y` is in. */
+export function dropSide(y: number, top: number, height: number): DropSide {
+  return y < top + height / 2 ? 'before' : 'after'
+}
+
+/**
+ * Index in `ordered` (the target store's rows, without the moved one) where a row dropped
+ * `side` of `targetId` lands. Pass the result to `movedEntryKey` as `toIndex`.
+ */
+export function dropIndex(ordered: { id: string }[], targetId: string, side: DropSide): number {
+  const i = ordered.findIndex((e) => e.id === targetId)
+  return i < 0 ? ordered.length : side === 'before' ? i : i + 1
+}
 
 /** What the DragLayer and the Home container need while a drag is active (null when idle). */
 export interface DragState {
@@ -123,6 +138,8 @@ export interface DragState {
   sourceId: string
   /** Id of the valid target under the pointer, or null. */
   overId: string | null
+  /** Over a row: drop before or after it (the half under the pointer). Null otherwise. */
+  side: DropSide | null
   /** The pressed element; DragLayer clones it for the floating copy. */
   el: HTMLElement
   /** Where inside the element the finger grabbed it. */
@@ -149,7 +166,7 @@ export interface LongPressDragOptions {
    */
   isValidTarget: (sourceId: string, targetId: string) => boolean
   /** Called once on a drop over a valid target. Do not await writes in here. */
-  onDrop: (sourceId: string, targetId: string) => void
+  onDrop: (sourceId: string, targetId: string, side: DropSide | null) => void
   /** Called when a drag ends without a drop (Escape, outside any target, pointer cancelled). */
   onCancel?: (sourceId: string) => void
   /** Called when the hold completes, after the haptic tick. */
@@ -204,23 +221,39 @@ export function useLongPressDrag(opts: LongPressDragOptions): LongPressDrag {
     const stop = (reason: 'drop' | 'cancel') => {
       const o = optsRef.current
       const target = state?.overId ?? null
+      const side = state?.side ?? null
       cancelAnimationFrame(raf)
       cleanup()
+      mark(null, null)
       if (state) {
         o.containerRef.current?.removeAttribute('data-dragging')
         el.removeAttribute('data-drag-source')
         swallowClick.current = true
         setTimeout(() => (swallowClick.current = false), 80)
         setDrag(null)
-        if (reason === 'drop' && target) o.onDrop(sourceId, target)
+        if (reason === 'drop' && target) o.onDrop(sourceId, target, side)
         else o.onCancel?.(sourceId)
       }
     }
 
-    const hit = (x: number, y: number): string | null => {
+    let marked: HTMLElement | null = null
+    const mark = (el: HTMLElement | null, side: DropSide | null) => {
+      if (marked && marked !== el) marked.removeAttribute('data-drop-side')
+      marked = el
+      if (el && side) el.setAttribute('data-drop-side', side)
+      else el?.removeAttribute('data-drop-side')
+    }
+
+    const hit = (x: number, y: number) => {
       const t = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop-target]')
       const id = t?.dataset.dropTarget
-      return id && optsRef.current.isValidTarget(sourceId, id) ? id : null
+      if (!t || !id || !optsRef.current.isValidTarget(sourceId, id)) {
+        return { id: null, side: null as DropSide | null, el: null }
+      }
+      // Over a row, the half of it under the pointer says whether the drop lands before or after.
+      if (!id.startsWith('e:')) return { id, side: null as DropSide | null, el: t }
+      const r = t.getBoundingClientRect()
+      return { id, side: dropSide(y, r.top, r.height), el: t }
     }
 
     const tracker = new PressTracker(() => {
@@ -235,10 +268,13 @@ export function useLongPressDrag(opts: LongPressDragOptions): LongPressDrag {
       navigator.vibrate?.(15)
       el.setAttribute('data-drag-source', '')
       o.containerRef.current?.setAttribute('data-dragging', o.kind)
+      const first = hit(pointer.current.x, pointer.current.y)
+      mark(first.el, first.side)
       state = {
         kind: o.kind,
         sourceId,
-        overId: hit(pointer.current.x, pointer.current.y),
+        overId: first.id,
+        side: first.side,
         el,
         grabX: pointer.current.x - rect.left,
         grabY: pointer.current.y - rect.top,
@@ -266,9 +302,10 @@ export function useLongPressDrag(opts: LongPressDragOptions): LongPressDrag {
 
     const update = () => {
       if (!state) return
-      const overId = hit(pointer.current.x, pointer.current.y)
-      if (overId !== state.overId) {
-        state = { ...state, overId }
+      const { id: overId, side, el: over } = hit(pointer.current.x, pointer.current.y)
+      mark(over, side)
+      if (overId !== state.overId || side !== state.side) {
+        state = { ...state, overId, side }
         setDrag(state)
       }
     }

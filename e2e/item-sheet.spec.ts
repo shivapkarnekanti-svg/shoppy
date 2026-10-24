@@ -111,3 +111,26 @@ test('item sheet: when the sheet is taller than the screen, Close stays on scree
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(sheet).toHaveCount(0)
 })
+
+test('item sheet: pulling it down closes it; a short pull springs back', async ({ page }) => {
+  await start(page)
+  await add(page, 'palak @costco')
+  await page.getByRole('button', { name: /^palak/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'palak in Costco' })
+  const box = (await sheet.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + 8
+
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + 30, { steps: 4 })
+  await page.mouse.up()
+  await expect(sheet).toBeVisible()
+
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + 260, { steps: 10 })
+  await page.mouse.up()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: 'palak' })).not.toBeChecked()
+})

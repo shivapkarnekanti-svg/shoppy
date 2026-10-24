@@ -1099,6 +1099,8 @@ li.row-wrap.leaving {
   position: absolute;
   inset: 0;
   background: rgb(0 0 0 / 0.4);
+  /* Fades out as the sheet is pulled down (see useSwipeDown in ui/Sheet.tsx). */
+  opacity: calc(1 - var(--pull, 0));
   animation: fade-in var(--dur-base) var(--ease-standard);
 }
 .ui-scrim.closing::before {
@@ -1110,6 +1112,7 @@ li.row-wrap.leaving {
   max-width: 32rem;
   max-height: 92dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   gap: 12px;
   padding: 12px 20px max(20px, env(safe-area-inset-bottom));

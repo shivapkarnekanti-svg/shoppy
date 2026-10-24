@@ -20,6 +20,7 @@ import {
   editEntry,
   mergeDuplicates,
   moveEntry,
+  moveEntryTo,
   rememberItem,
   seedStarterStores,
   setChecked,
@@ -35,6 +36,7 @@ import { findDuplicates, findOpenSame } from '../data/duplicates'
 import {
   entryOrder,
   groupEntries,
+  keyAt,
   movedEntryKey,
   onlyGroup,
   orderedActiveStores,
@@ -78,13 +80,12 @@ import { useVoice } from './useVoice'
 import { AddButton } from './AddButton'
 import { OfflineNotice, SyncState, useOffline } from './ConnectionBanner'
 import { DragLayer } from './DragLayer'
-import { StoreDock } from './StoreDock'
 import { GroupSection, type DeletedStrip } from './EntryRow'
 import type { EntryFields } from './ItemSheet'
 import { PromptPanel, type Draft, type Prompt, type RowRoute } from './Prompts'
 import { useNewSince } from './newSince'
 import { sendText, shareText } from './shareText'
-import { movedStoreOrders, useLongPressDrag, type DragKind } from './useLongPressDrag'
+import { dropIndex, movedStoreOrders, useLongPressDrag, type DragKind } from './useLongPressDrag'
 import './list.css'
 
 const ItemsScreen = lazy(() => import('../items/ItemsScreen'))
@@ -766,9 +767,11 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     : undefined
 
   /** Moving a row teaches the item its new store, without asking. The sheet closes itself. */
-  const moveTo = (entry: WithId<Entry>, storeId: string | null) => {
+  const moveTo = (entry: WithId<Entry>, storeId: string | null, key?: number) => {
     const previous = entry.storeId
-    moveEntry(actor, entry.id, storeId)
+    const oldKey = entryOrder(entry)
+    if (key === undefined) moveEntry(actor, entry.id, storeId)
+    else moveEntryTo(actor, entry.id, storeId, key)
     if (storeId) {
       const guess =
         (entry.itemId ? itemById.get(entry.itemId) : undefined) ?? matchExact(entry.displayText)
@@ -785,7 +788,10 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
     scrollTo.current = { id: entry.id, key: storeId ?? 'none', until: Date.now() + 3000 }
     showToast(`Moved to ${(storeId && storeById.get(storeId)?.name) || 'Any store'}`, {
       label: 'Undo',
-      run: () => moveEntry(actor, entry.id, previous),
+      run: () =>
+        key === undefined
+          ? moveEntry(actor, entry.id, previous)
+          : moveEntryTo(actor, entry.id, previous, oldKey),
     })
   }
   /** Move up / down in the store: the same sortKey helper the long-press drag uses. */
@@ -900,30 +906,30 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
       setBusy('item')
       setDragNote('')
     },
-    onDrop: (sourceId, targetId) => {
+    onDrop: (sourceId, targetId, side) => {
       setBusy(null)
       const e = entryById.get(sourceId)
       if (!e) return
       if (targetId.startsWith('e:')) {
         const t = entryById.get(targetId.slice(2))
         if (!t) return
+        const place = side ?? 'after'
+        const group = groups.find((g) => g.entries.some((x) => x.id === t.id))?.entries ?? []
+        const rest = group.filter((x) => x.id !== e.id)
+        const to = dropIndex(rest, t.id, place)
         if ((t.storeId ?? null) !== (e.storeId ?? null)) {
-          moveTo(e, t.storeId ?? null)
+          const key = keyAt(rest, to)
+          moveTo(e, t.storeId ?? null, key ?? undefined)
           setDragNote(
             `Moved ${e.displayText} to ${(t.storeId && storeById.get(t.storeId)?.name) || 'No store'}.`,
           )
           return
         }
-        const group = groups.find((g) => g.entries.some((x) => x.id === e.id))?.entries ?? []
-        const key = movedEntryKey(
-          group,
-          e.id,
-          group.findIndex((x) => x.id === t.id),
-        )
+        const key = movedEntryKey(group, e.id, to)
         if (key === null) return
         const old = entryOrder(e)
         setEntryOrder(actor, e.id, key)
-        setDragNote(`Moved ${e.displayText} to ${t.displayText}'s place.`)
+        setDragNote(`Moved ${e.displayText} ${place} ${t.displayText}.`)
         showToast(`Moved ${e.displayText}`, {
           label: 'Undo',
           run: () => setEntryOrder(actor, e.id, old),
@@ -980,7 +986,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
         : itemState.overId
           ? (storeById.get(itemState.overId)?.name ?? 'No store')
           : null
-      return over ? `Picked up ${name}. Over ${over}.` : `Drop on a store to move ${name}`
+      return over ? `Picked up ${name}. Over ${over}.` : `Drag ${name} to where it should go`
     }
     if (storeState) {
       const name = storeById.get(storeState.sourceId)?.name ?? 'store'
@@ -993,7 +999,7 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
   const dragLabel = (() => {
     if (itemState?.overId?.startsWith('e:')) {
       const t = entryById.get(itemState.overId.slice(2))
-      return t ? `Place at ${t.displayText}` : null
+      return t ? `Place ${itemState.side ?? 'after'} ${t.displayText}` : null
     }
     if (itemState?.overId) return `Move to ${storeById.get(itemState.overId)?.name ?? 'No store'}`
     if (storeState && overIndex >= 0) return `Move to position ${overIndex + 1}`
@@ -1221,7 +1227,6 @@ export function ShoppingList({ uid, familyId, displayName, role }: Props) {
             aria-disabled={storeState ? true : undefined}
             style={{ display: 'grid', gap: 16 }}
           >
-            {itemState && <StoreDock stores={cards} overId={itemState.overId} />}
             {onlyGroup(shownGroups, filter).map((g) => (
               <GroupSection
                 key={g.key}

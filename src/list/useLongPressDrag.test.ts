@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   autoScrollStep,
+  dropIndex,
+  dropSide,
   EDGE_PX,
   LONG_PRESS_MS,
   MAX_SCROLL_STEP,
@@ -158,5 +160,19 @@ describe('movedStoreOrders', () => {
     ]
     const { changes } = movedStoreOrders(tied, 'b', 0)
     expect(changes).toEqual([{ id: 'b', sortOrder: 0 }])
+  })
+})
+
+describe('dropSide and dropIndex', () => {
+  it('splits a row in two halves', () => {
+    expect(dropSide(110, 100, 40)).toBe('before')
+    expect(dropSide(130, 100, 40)).toBe('after')
+  })
+
+  it('finds where a row dropped before or after a target lands', () => {
+    const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    expect(dropIndex(rows, 'b', 'before')).toBe(1)
+    expect(dropIndex(rows, 'b', 'after')).toBe(2)
+    expect(dropIndex(rows, 'zzz', 'before')).toBe(3)
   })
 })

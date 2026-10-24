@@ -188,39 +188,25 @@ body {
   overscroll-behavior-x: none;
 }
 
-/* Store dock: drop pills at the top of the list while an item is dragged. */
-.storedock {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg);
-  animation: dock-in var(--dur-base) var(--ease-standard);
+/* Over a row the drop spot is a line above or below it, in the row's store colour. */
+[data-dragging] li.row-wrap[data-drop-target][data-over] {
+  outline: none;
+  background: none;
+  border-radius: 0;
 }
-.dockpill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 2px solid var(--drop-color, var(--line));
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--fg);
-  font-weight: 600;
+[data-dragging] li.row-wrap[data-drop-side]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--drop-color, var(--accent));
+  pointer-events: none;
 }
-@keyframes dock-in {
-  from {
-    opacity: 0;
-    transform: translateY(-12px);
-  }
+[data-dragging] li.row-wrap[data-drop-side='before']::after {
+  top: -2px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .storedock {
-    animation: none;
-  }
+[data-dragging] li.row-wrap[data-drop-side='after']::after {
+  bottom: -2px;
 }

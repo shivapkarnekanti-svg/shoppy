@@ -100,3 +100,42 @@ it('closed by its own button, it takes its history entry away once', () => {
   act(() => void vi.runAllTimers())
   expect(back).toHaveBeenCalledTimes(1)
 })
+
+const pull = (el: HTMLElement, from: number, to: number) => {
+  fireEvent.touchStart(el, { touches: [{ clientY: from }] })
+  fireEvent.touchMove(el, { touches: [{ clientY: to }] })
+  fireEvent.touchEnd(el)
+}
+
+it('closes when pulled down past the threshold', () => {
+  const onClose = vi.fn()
+  render(<Demo onClose={onClose} />)
+  pull(screen.getByRole('dialog'), 100, 300)
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it('springs back, and stays open, on a short pull or an upward swipe', () => {
+  const onClose = vi.fn()
+  render(<Demo onClose={onClose} />)
+  const dialog = screen.getByRole('dialog')
+  pull(dialog, 100, 120)
+  expect(dialog.style.transform).toBe('')
+  pull(dialog, 300, 100)
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+it('does not start a pull on a text field', () => {
+  const onClose = vi.fn()
+  render(
+    <Sheet labelledBy="t" onClose={onClose}>
+      {() => (
+        <>
+          <h2 id="t">Title</h2>
+          <input aria-label="Name" />
+        </>
+      )}
+    </Sheet>,
+  )
+  pull(screen.getByLabelText('Name'), 100, 400)
+  expect(onClose).not.toHaveBeenCalled()
+})

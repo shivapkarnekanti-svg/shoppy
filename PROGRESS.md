@@ -338,3 +338,7 @@ Quick e2e (pixel-390, all specs): 87 passed; new drag test with axe in light and
 Phone checks open: voice auto-add, hold-to-talk and slide-to-cancel on Android, dock drag on a real phone, pulse feel, ticked-row look.
 
 DEPLOYED 2026-10-23 (user said "deploy now"): hosting only to https://shoppy-winr.web.app, pushed to origin. Full `npm run verify` was NOT run first (low RAM); instead lint, typecheck, 292 unit, build (293.1 KB gz) passed, plus the quick e2e (87). Still open: full verify (both phones), phone checks.
+
+## Free drag, swipe-down sheets, bubble tour (2026-10-23)
+
+Built on main, not committed, not deployed. Long-press drag no longer shows the store dock (StoreDock.tsx removed): drop anywhere between rows (a line shows before/after), across stores in one write (`moveEntryTo`, no rules change), Undo restores store and place. Every sheet closes by pulling it down (`useSwipeDown` in ui/Sheet.tsx: touch native listeners, mouse pointer events). The welcome tour is now a blue cartoon speech bubble with a tail at its target and progress dots. Checked: typecheck, eslint, full unit, e2e drag/welcome/item-sheet on pixel-390 (axe both themes). Not run: full verify, 412 px, real phones (drag line feel, swipe-down on iOS/Android). With a store filter on, other stores are hidden, so a drag cannot reach them (use Show all).

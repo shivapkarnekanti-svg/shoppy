@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
 } from 'react'
 import { reducedMotion } from '../ui/motion'
@@ -49,6 +50,10 @@ interface Pos {
   left: number
   top?: number
   bottom?: number
+  /** The bubble sits below its target (tail on top) or above it (tail underneath). */
+  below: boolean
+  /** Where the tail's tip is, measured from the bubble's left edge. */
+  tail: number
 }
 
 interface Box {
@@ -59,6 +64,10 @@ interface Box {
 }
 
 const GUTTER = 16
+/** Keeps the tail clear of the bubble's rounded corners. */
+const TAIL_EDGE = 32
+/** Gap between the target and the bubble, room for the tail. */
+const TAIL_GAP = 18
 const PAD = 6
 
 /** Walks the person through the real controls, one at a time. Closing it remembers that on this device. */
@@ -104,12 +113,16 @@ export default function Welcome({ onClose }: { onClose: () => void }) {
 
   // The card sits under the target when it is in the top half of the screen, above it otherwise.
   const width = Math.min(window.innerWidth - 2 * GUTTER, 360)
+  const below = box ? box.top + box.height / 2 < window.innerHeight / 2 : false
+  const left = box ? Math.min(Math.max(GUTTER, box.left), window.innerWidth - width - GUTTER) : 0
   const pos: Pos | null = box && {
     width,
-    left: Math.min(Math.max(GUTTER, box.left), window.innerWidth - width - GUTTER),
-    ...(box.top + box.height / 2 < window.innerHeight / 2
-      ? { top: box.top + box.height + 12 }
-      : { bottom: window.innerHeight - box.top + 12 }),
+    left,
+    below,
+    tail: Math.min(Math.max(box.left + box.width / 2 - left, TAIL_EDGE), width - TAIL_EDGE),
+    ...(below
+      ? { top: box.top + box.height + TAIL_GAP }
+      : { bottom: window.innerHeight - box.top + TAIL_GAP }),
   }
 
   useEffect(() => next.current?.focus(), [i])
@@ -147,14 +160,32 @@ export default function Welcome({ onClose }: { onClose: () => void }) {
       )}
       <div
         ref={card}
-        className={`tour-card${pos ? '' : ' tour-center'}`}
-        style={pos ? { top: pos.top, left: pos.left, width: pos.width } : undefined}
+        className={`tour-card${pos ? (pos.below ? ' tail-up' : ' tail-down') : ' tour-center'}`}
+        key={i}
+        style={
+          pos
+            ? ({
+                top: pos.top,
+                bottom: pos.bottom,
+                left: pos.left,
+                width: pos.width,
+                '--tail': `${pos.tail}px`,
+              } as CSSProperties)
+            : undefined
+        }
         role="dialog"
         aria-modal="true"
         aria-labelledby="tour-h"
       >
         <p className="tour-count">
-          Step {i + 1} of {STEPS.length}
+          <span className="sr-only">
+            Step {i + 1} of {STEPS.length}
+          </span>
+          <span className="tour-dots" aria-hidden="true">
+            {STEPS.map((s, n) => (
+              <span key={s.title} className={n <= i ? 'on' : undefined} />
+            ))}
+          </span>
         </p>
         <h2 id="tour-h">{step.title}</h2>
         <p aria-live="polite">{step.text}</p>

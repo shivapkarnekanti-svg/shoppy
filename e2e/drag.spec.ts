@@ -164,38 +164,39 @@ test('long press an item and drop it on another row of the same store to reorder
   await expect.poll(names).toEqual(['milk', 'eggs', 'bread'])
 
   const at = await lift(page, rowOf(page, 'bread'))
-  const to = await center(rowOf(page, 'milk'))
-  await page.mouse.move(at.x, (at.y + to.y) / 2, { steps: 4 })
-  await page.mouse.move(to.x, to.y, { steps: 4 })
+  const target = (await rowOf(page, 'milk').boundingBox())!
+  await page.mouse.move(at.x, (at.y + target.y) / 2, { steps: 4 })
+  // The top half of "milk" means before it.
+  await page.mouse.move(at.x, target.y + target.height * 0.2, { steps: 4 })
   await page.mouse.up()
   await expect.poll(names).toEqual(['bread', 'milk', 'eggs'])
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect.poll(names).toEqual(['milk', 'eggs', 'bread'])
 })
 
-test('with a store filter on, the dock lets a dragged item reach another store', async ({
+test('dragging shows no store pills; dropping between rows of another store keeps the place', async ({
   page,
 }) => {
-  await setup(page)
-  await page
-    .getByRole('heading', { name: /Costco/ })
-    .getByRole('button')
-    .click()
-  await expect(sectionOf(page, 'Indian store')).toHaveCount(0)
+  await joinFamily(page, 'Ada')
+  await page.getByRole('button', { name: 'Set up starter stores' }).click()
+  await addItem(page, 'milk @costco')
+  await addItem(page, 'eggs @indian')
+  await addItem(page, 'atta @indian')
+  const indian = () => sectionOf(page, 'Indian store').locator('li.row-wrap .row-name')
+  await expect.poll(() => indian().allTextContents()).toEqual(['eggs', 'atta'])
 
   await lift(page, rowOf(page, 'milk').locator('label.body'))
-  const dock = page.getByRole('list', { name: 'Move to a store' })
-  await expect(dock).toBeVisible()
-  await expect(dock.getByRole('listitem')).toHaveCount(4)
-  await checkBothThemes(page, 'drag-dock')
+  await expect(page.getByRole('list', { name: 'Move to a store' })).toHaveCount(0)
+  await checkBothThemes(page, 'drag-free')
 
-  const pill = dock.locator('[data-drop-target]', { hasText: 'Indian store' })
-  const to = await center(pill)
-  await page.mouse.move(to.x, to.y, { steps: 8 })
+  // The bottom half of "eggs" means after it: milk lands between eggs and atta.
+  const box = (await rowOf(page, 'eggs').boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.8, { steps: 8 })
+  await expect(rowOf(page, 'eggs')).toHaveAttribute('data-drop-side', 'after')
   await page.mouse.up()
 
+  await expect.poll(() => indian().allTextContents()).toEqual(['eggs', 'milk', 'atta'])
   await expect(page.getByText('Moved to Indian store')).toBeVisible()
-  await expect(dock).toHaveCount(0)
-  await expect(rowOf(sectionOf(page, 'Indian store'), 'milk')).toBeVisible()
-  await expect(rowOf(sectionOf(page, 'Costco'), 'milk')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(rowOf(sectionOf(page, 'Costco'), 'milk')).toBeVisible()
 })

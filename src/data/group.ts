@@ -58,6 +58,11 @@ export function movedEntryKey(
   const rest = ordered.filter((e) => e.id !== id)
   const to = Math.max(0, Math.min(rest.length, toIndex))
   if (to === from) return null
+  return keyAt(rest, to)
+}
+
+/** The `sortKey` that puts a row at `to` among `rest` (a store's other rows, in display order). */
+export function keyAt(rest: WithId<Entry>[], to: number): number | null {
   const before = rest[to - 1]
   const after = rest[to]
   if (before && after) return (entryOrder(before) + entryOrder(after)) / 2

@@ -13,7 +13,7 @@
   position: absolute;
   border-radius: var(--radius);
   box-shadow:
-    0 0 0 2px var(--accent),
+    0 0 0 3px #7fb0ff,
     0 0 0 100vmax rgb(0 0 0 / 0.6);
   pointer-events: none;
   transition:
@@ -22,28 +22,93 @@
     width 0.25s,
     height 0.25s;
 }
+/* Cartoon speech bubble: bright blue, navy outline, a hard shadow and a tail pointing at the target.
+   The colours are fixed so it reads the same in light and dark. */
+.tour {
+  --bub: #2563eb;
+  --bub-ink: #0b2a6b;
+}
 .tour-card {
   position: absolute;
   display: grid;
   gap: 8px;
-  padding: 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--fg);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.35);
+  padding: 14px 16px 12px;
+  border: 3px solid var(--bub-ink);
+  border-radius: 26px;
+  background: var(--bub);
+  color: #fff;
+  box-shadow: 3px 5px 0 var(--bub-ink);
+  animation: bubble-pop 320ms var(--ease-spring);
+}
+.tour-card.tail-up {
+  transform-origin: var(--tail) 0;
+}
+.tour-card.tail-down {
+  transform-origin: var(--tail) 100%;
+}
+.tour-card.tail-up::after,
+.tour-card.tail-down::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail) - 11px);
+  width: 20px;
+  height: 20px;
+  background: var(--bub);
+  border: 3px solid var(--bub-ink);
+  border-radius: 4px 0 8px 0;
+}
+.tour-card.tail-up::after {
+  top: -12px;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 8px 0 0 0;
+  transform: rotate(45deg);
+}
+.tour-card.tail-down::after {
+  bottom: -12px;
+  border-left: none;
+  border-top: none;
+  transform: rotate(45deg);
+  box-shadow: 3px 3px 0 var(--bub-ink);
 }
 .tour-center {
   top: 50%;
   left: 50%;
   width: min(calc(100vw - 32px), 360px);
   transform: translate(-50%, -50%);
+  animation-name: bubble-pop-center;
+}
+.tour-card h2,
+.tour-card p {
+  color: #fff;
 }
 .tour-card h2 {
   font-size: 1.25rem;
+  color: #fff;
 }
 .tour-count {
-  color: var(--muted);
-  font-size: 0.875rem;
+  margin: 0;
+}
+.tour-dots {
+  display: flex;
+  gap: 5px;
+}
+.tour-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #93b4f5;
+}
+.tour-dots span.on {
+  background: #fff;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .tour-actions {
   display: flex;
@@ -56,8 +121,43 @@
   display: flex;
   gap: 8px;
 }
+.tour-card button {
+  border-radius: 999px;
+  font-weight: 700;
+}
+.tour-card .primary {
+  border: 2px solid var(--bub-ink);
+  background: #fff;
+  color: var(--bub-ink);
+  box-shadow: 0 2px 0 var(--bub-ink);
+}
+.tour-card .secondary {
+  border: 2px solid #fff;
+  background: transparent;
+  color: #fff;
+}
+.tour-card .link {
+  background: transparent;
+  color: #fff;
+  text-decoration: underline;
+}
+@keyframes bubble-pop {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+@keyframes bubble-pop-center {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .tour-spot {
     transition: none;
+  }
+  .tour-card {
+    animation: none;
   }
 }

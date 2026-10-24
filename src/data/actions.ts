@@ -260,6 +260,12 @@ export function moveEntry(a: Actor, id: string, storeId: string | null): void {
   void updateDoc(entryRef(a, id), { storeId, ...stamp(a) })
 }
 
+/** Moves a row to another store at a given place in it, in one write. Never awaited. */
+export function moveEntryTo(a: Actor, id: string, storeId: string | null, sortKey: number): void {
+  countWrites(1)
+  void updateDoc(entryRef(a, id), { storeId, sortKey, ...stamp(a) })
+}
+
 /** Puts a row at a new place in its store's list. Never awaited. */
 export function setEntryOrder(a: Actor, id: string, sortKey: number): void {
   countWrites(1)
